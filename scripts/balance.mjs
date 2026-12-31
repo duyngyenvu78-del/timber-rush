@@ -6,8 +6,12 @@ import { createState, step } from '../src/game/sim.ts'
 import { botInput } from '../src/game/bot.ts'
 import { CANNON_MAX, CANNON_MIN, W, H, STEP } from '../src/game/types.ts'
 
-export const BALANCE_LEVELS = [1, 2, 3, 4, 5, 10, 15, 20, 25]
-const RUNS = Number(process.env.RUNS) || 20
+export const BALANCE_LEVELS = Array.from({ length: 25 }, (_, i) => i + 1)
+
+/** What each level should feel like: [careless win min, max, smart win min]. AFK always loses. */
+export const targets = (level) =>
+  level === 1 ? [0.8, 1, 1] : level === 2 ? [0.5, 0.8, 0.95] : level === 3 ? [0.25, 0.55, 0.85] : [0, 0.35, 0.8]
+const RUNS = Number(process.env.RUNS) || 40
 const LIMIT = 150
 
 /** Small seeded generator, so every run of the table is the same. */
@@ -52,9 +56,10 @@ export function play(level, player, seed) {
   const s = createState(level)
   s.seed += seed * 7919
   const input = PLAYERS[player](seed * 31 + level)
-  let deepest = 0, peak = 0, crowd = 0, steps = 0
+  let deepest = 0, peak = 0, crowd = 0, steps = 0, giants = 0
   while (s.time < LIMIT && (s.phase === 'play' || s.phase === 'loot')) {
     step(s, input(s))
+    for (const e of s.events) if (e.type === 'scarab') giants++
     s.events.length = 0
     if (s.phase === 'play') {
       steps++
@@ -62,7 +67,7 @@ export function play(level, player, seed) {
     }
     if (s.units.length > peak) peak = s.units.length
   }
-  return { won: s.phase === 'win', lost: s.phase === 'lose', time: s.phase === 'win' ? s.time - 6 : s.time, deepest, peak, crowd: crowd / Math.max(1, steps) }
+  return { giants, won: s.phase === 'win', lost: s.phase === 'lose', time: s.phase === 'win' ? s.time - 6 : s.time, deepest, peak, crowd: crowd / Math.max(1, steps) }
 }
 
 export function measure(level, player, runs = RUNS) {
@@ -74,18 +79,30 @@ export function measure(level, player, runs = RUNS) {
     winTime: avg(wins, 'time'), loseTime: avg(losses, 'time'),
     /** Share of runs in which a beetle got past the middle of the field. */
     pushed: all.filter((r) => r.deepest > H / 2).length / all.length,
-    deepest: avg(all, 'deepest'), crowd: avg(all, 'crowd'), peak: Math.max(...all.map((r) => r.peak)),
+    giants: avg(all, 'giants'), deepest: avg(all, 'deepest'), crowd: avg(all, 'crowd'), peak: Math.max(...all.map((r) => r.peak)),
   }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const pct = (v) => `${Math.round(v * 100)}%`.padStart(4)
   const sec = (v) => (v ? `${v.toFixed(0)}s` : '-').padStart(4)
-  console.log(`runs per player: ${RUNS}   (win% · time · beetles past mid-field)`)
-  console.log('level | AFK lose%  time | Careless win%  win/lose time | Smart win%  time  pushed  beetles on field | peak units')
+  console.log(`runs per player: ${RUNS}   (AFK/Careless/Smart = beetle idle, careless and autopilot; wins exclude the 6s loot time)`)
+  console.log('level | AFK lose%  time | Careless win%  win/lose time  giants | Smart win%  time  giants | peak | result')
+  let failed = 0
   for (const level of BALANCE_LEVELS) {
     const a = measure(level, 'afk'), c = measure(level, 'careless'), m = measure(level, 'smart')
-    console.log(`${String(level).padStart(5)} | ${pct(a.loss)}     ${sec(a.loseTime)} | ${pct(c.win)}           ${sec(c.winTime)} /${sec(c.loseTime)} | ` +
-      `${pct(m.win)}     ${sec(m.winTime)}  ${pct(m.pushed)}         ${m.crowd.toFixed(0).padStart(3)}       | ${Math.max(a.peak, c.peak, m.peak)}`)
+    const [low, high, smart] = targets(level)
+    const bad = []
+    if (a.loss < 1) bad.push('AFK survives')
+    if (level === 1 && (a.loseTime < 15 || a.loseTime > 35)) bad.push('AFK time')
+    if (level === 1 && (m.winTime < 22 || m.winTime > 40)) bad.push('smart time')
+    if (level === 1 && c.giants < 1) bad.push('no giant')
+    if (c.win < low || c.win > high) bad.push('careless')
+    if (m.win < smart) bad.push('smart')
+    if (bad.length) failed++
+    console.log(`${String(level).padStart(5)} | ${pct(a.loss)}     ${sec(a.loseTime)} | ${pct(c.win)}           ${sec(c.winTime)} /${sec(c.loseTime)}   ${c.giants.toFixed(1)} | ` +
+      `${pct(m.win)}     ${sec(m.winTime)}  ${m.giants.toFixed(1)} | ${String(Math.max(a.peak, c.peak, m.peak)).padStart(4)} | ${bad.length ? `FAIL ${bad.join(', ')}` : 'PASS'}`)
   }
+  console.log(failed ? `\n${failed} level(s) off target` : '\nall levels on target')
+  if (failed) process.exitCode = 1
 }

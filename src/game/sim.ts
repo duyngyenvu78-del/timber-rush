@@ -18,6 +18,12 @@ export const SURGE_WARN = 1
 /** A wave is this many ordinary volleys from every cannon at once. */
 export const SURGE_SIZE = 1.8
 const REINFORCE_AT = [0.65, 0.3]
+/** Quiet time after a counter-attack pours out, so two never pile on each other. */
+export const SURGE_GAP = 6
+/** How far past its edge a helpful gate still catches a soldier. */
+export const GATE_GRACE = 8
+/** Scales every source of rage: the giant should answer about twice in a battle. */
+const RAGE_GAIN = 1.25
 /** A red gate is hungry again this soon after eating its fill. */
 const SUB_REFILL = 0.45
 const WEB_TIME = 4
@@ -63,7 +69,7 @@ export function createState(def: LevelDef | number, loadout: Loadout = {}): Stat
       webT: (level.boss.web ?? 0) * 0.8, kamiT: (level.boss.kami ?? 0) * 0.9, hurt: 0,
     } : null,
     cannon, champ, soldier, mods: cardMods(soldier, cannonLv, soldierLv, champLv), warnings: [], web: null, bombs: [],
-    surgeT: level.surge?.first ?? 0, incoming: null, surgeFx: 0, reinforced: 0,
+    surgeT: level.surge?.first ?? 0, surgeGap: 0, incoming: null, surgeFx: 0, reinforced: 0,
     fortHp: level.fortHp, crack: 0,
     cannonX: W / 2, recoil: 0, firing: false, fireCool: 0,
     rage: 0, lootT: 0, coins: 0, shots: 0, nextId: 1, seed: 20260101 + level.id, events: [],
@@ -91,7 +97,7 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
 
 function addRage(s: State, v: number) {
   if (s.rage >= 1) return
-  s.rage = Math.min(1, s.rage + v * s.mods.rage)
+  s.rage = Math.min(1, s.rage + v * RAGE_GAIN * s.mods.rage)
   if (s.rage >= 1) emit(s, 'rage', s.cannonX, CANNON_Y)
 }
 
@@ -132,7 +138,7 @@ export function spawn(s: State, kind: UnitKind, x: number, y: number, from?: Uni
 /** A unit moved upward from prevY: apply every gate it just crossed, once each. */
 export function passGates(s: State, u: Unit, prevY: number) {
   for (const g of s.gates) {
-    if (!(prevY >= g.y && u.y < g.y) || Math.abs(u.x - g.x) > g.w / 2 || u.passedGateIds.includes(g.id)) continue
+    if (!(prevY >= g.y && u.y < g.y) || Math.abs(u.x - g.x) > g.w / 2 + (g.op === 'sub' ? 0 : GATE_GRACE) || u.passedGateIds.includes(g.id)) continue
     if (gateLocked(s, g)) continue
     u.passedGateIds.push(g.id)
     applyGate(s, g, u)
@@ -460,7 +466,7 @@ function moveEnemy(s: State, u: Unit) {
   u.vx *= 0.97
   u.x = clamp(u.x + u.vx * STEP, u.r, W - u.r)
   const prevY = u.y
-  u.y += STATS[u.kind].speed * STEP * frozen
+  u.y += STATS[u.kind].speed * (s.level.march ?? 1) * STEP * frozen
   for (const w of s.walls) {
     if (w.type === 'bridge' && Math.abs(u.x - w.x) > w.w / 2 && u.y > w.y - 18 && prevY <= w.y + 18) funnel(u, w, w.y - 18)
   }
@@ -525,13 +531,16 @@ function counterAttack(s: State) {
   if (!def) return
   s.surgeFx = Math.max(0, s.surgeFx - STEP)
   s.surgeT -= STEP
+  s.surgeGap = Math.max(0, s.surgeGap - STEP)
   const health = targetHealth(s)
   if (!s.incoming) {
     // Reinforcements answer each health mark once; a slain boss leaves the fortress its own two.
     const mark = REINFORCE_AT[s.reinforced % 2]
     const boss = s.level.boss !== undefined && s.boss === null
     if (boss && s.reinforced < 2) s.reinforced = 2
-    if (s.reinforced < (boss ? 4 : 2) && health <= mark) {
+    // A counter-attack that falls due too soon after the last one waits its turn.
+    if (s.surgeGap > 0) return
+    if (s.reinforced < (boss ? 2 : 0) + (def.marks ?? 2) && health <= mark) {
       s.reinforced++
       s.incoming = { t: SURGE_WARN, kind: 'rush' }
     } else if (s.surgeT <= 0) {
@@ -545,6 +554,8 @@ function counterAttack(s: State) {
   const { kind } = s.incoming
   s.incoming = null
   s.surgeFx = 1.4
+  s.surgeGap = SURGE_GAP
+  s.surgeT = Math.max(s.surgeT, SURGE_GAP)
   const lanes = s.spawners.map((sp) => sp.x)
   if (!lanes.length) lanes.push(W / 2)
   const size = Math.round(s.spawners.reduce((n, sp) => n + (sp.kind === 'enemy' ? sp.count : 0), 0) * SURGE_SIZE)

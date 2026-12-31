@@ -1,5 +1,5 @@
 /** 25 levels in five areas of five. Every area brings one new idea; every fifth level is a boss. */
-import type { GateDef, GateOp, LevelDef, SpawnerDef, WallDef } from './types.ts'
+import type { GateDef, GateOp, LevelDef, SpawnerDef, SurgeDef, WallDef } from './types.ts'
 
 export const AREA_SIZE = 5
 
@@ -131,23 +131,37 @@ const DEFS: Def[] = [
 export type Pressure = [count: number, every: number, tough: number, fortHp: number]
 
 const PRESSURE: Pressure[] = [
-  [6, 0.77, 2.3, 600], [6, 0.6, 2.9, 1300], [4, 0.6, 1.7, 1500], [6, 0.6, 2.5, 1600], [7, 0.73, 2.5, 600],
-  [5, 0.79, 2.4, 1900], [5, 0.7, 1.1, 2100], [5, 0.75, 1.3, 2200], [6, 0.76, 1.6, 2400], [8, 1.73, 2.1, 900],
-  [6, 1.15, 2.2, 2700], [8, 1.08, 1.6, 2800], [9, 1.06, 3, 3000], [7, 0.81, 1.6, 3100], [9, 0.7, 2, 500],
+  [5, 1, 1.4, 900], [6, 0.8, 2.5, 1200], [5, 1.1, 1.5, 1200], [6, 0.6, 1.9, 1850], [7, 0.95, 1.9, 600],
+  [5, 0.79, 2.4, 1900], [5, 0.7, 1.32, 2400], [5, 0.75, 1.3, 2200], [6, 0.76, 1.6, 2400], [8, 1.73, 2.1, 900],
+  [6, 1.15, 2.2, 2700], [8, 1.08, 1.6, 2800], [10, 0.95, 4.2, 3000], [7, 0.81, 1.6, 3100], [9, 0.63, 2.4, 500],
   [6, 1.03, 1.4, 3400], [6, 0.94, 2.4, 3600], [6, 0.6, 1.5, 3700], [6, 0.88, 2, 3900], [10, 0.86, 1.7, 1500],
-  [6, 0.97, 1.8, 4200], [6, 0.62, 2.9, 4300], [6, 1.1, 1.8, 4500], [9, 0.95, 3, 4600], [7, 1.24, 2.6, 1800],
+  [6, 0.97, 2.16, 4200], [6, 0.62, 2.9, 4300], [6, 1.1, 1.8, 4500], [9, 0.85, 4.2, 4600], [7, 1.24, 2.6, 1800],
+]
+
+/**
+ * The opening levels ease the player in: beetles march slower, the first volley comes later and the
+ * counter-attacks arrive one idea at a time. `surge: null` means none at all; left out, the usual ones.
+ */
+const OPENING: { march: number; delay?: number; surge?: SurgeDef | null }[] = [
+  { march: 0.55, delay: 3, surge: null },
+  { march: 0.75, delay: 2, surge: { first: 12, every: 11, armored: 0, marks: 1 } },
+  { march: 0.8, delay: 2, surge: { first: 12, every: 11, armored: 1 } },
+  { march: 0.9 },
+  { march: 0.9 },
 ]
 
 /** A level with its plain cannons re-timed, and counter-attacks that quicken as the levels climb. */
 export function withPressure(level: LevelDef, [count, every, tough, fortHp]: Pressure): LevelDef {
+  const opening = OPENING[level.id - 1]
   let k = 0
-  const spawners = level.spawners.map((s) => (s.kind === 'enemy' ? { ...s, count, every, delay: 1 + (k++ * every) / 2 } : s))
+  const spawners = level.spawners.map((s) => (s.kind === 'enemy' ? { ...s, count, every, delay: (opening?.delay ?? 1) + (k++ * every) / 2 } : s))
   const surge = {
-    first: level.id === 1 ? 9 : 7,
+    first: 7,
     every: level.boss ? 8 : Math.max(8.5, 11 - (level.id - 1) * 0.12),
     armored: level.id >= 8 ? 2 : 1,
   }
-  return { ...level, fortHp, tough, spawners, surge }
+  if (!opening) return { ...level, fortHp, tough, spawners, surge }
+  return { ...level, fortHp, tough, spawners, march: opening.march, surge: opening.surge === undefined ? surge : (opening.surge ?? undefined) }
 }
 
 export const LEVELS: LevelDef[] = DEFS.map((d, i) => {

@@ -103,9 +103,9 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
 
       <nav>
         {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} className={`${tab === id ? 'on' : ''} ${id === 'shop' && alert ? 'alert' : ''}`} aria-current={tab === id ? 'page' : undefined}
+          <button key={id} className={`${id === 'arena' ? 'hub' : ''} ${tab === id ? 'on' : ''} ${id === 'shop' && alert ? 'alert' : ''}`} aria-current={tab === id ? 'page' : undefined}
             onClick={() => { click(); onTab(id) }}>
-            <Icon size="1.7em" />
+            <Icon size={id === 'arena' ? '28px' : '1.7em'} />
             <span>{t(label)}</span>
           </button>
         ))}

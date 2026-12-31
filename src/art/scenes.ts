@@ -175,8 +175,8 @@ function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, 
   glow(x, w * 0.5, h * 0.22, w * 0.75, '255,232,170', 0.6)
   autumnWindow(x, w * 0.5, h * 0.13, 130 * u, 180 * u, t)
   // The shelves stand clear of the lobby's side buttons, which keep to the two edges.
-  toyShelf(x, 66, h * 0.23, 54 * u, 22 * u, 4)
-  toyShelf(x, w - 66 - 54 * u, h * 0.23, 54 * u, 22 * u, 9)
+  toyShelf(x, 76, h * 0.23, 50 * u, 22 * u, 4)
+  toyShelf(x, w - 76 - 50 * u, h * 0.23, 50 * u, 22 * u, 9)
   planks(x, 0, floor, w, h - floor, '#a86d3d', 24 * u + 6, 21)
   x.fillStyle = 'rgba(70,35,10,.28)'
   x.fillRect(0, floor, w, 6 * u)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { LEVELS, springFor } from '../src/game/levels.ts'
 import {
-  SHIELD_HALF, SURGE_SIZE, SURGE_WARN, WARN_TIME, createLootState, createState, gateLocked, heat, nearMiss, revive, passGates, reward, shieldAngle, spawn, step, summonChamp,
+  SHIELD_HALF, SURGE_GAP, SURGE_SIZE, SURGE_WARN, WARN_TIME, createLootState, createState, gateLocked, heat, nearMiss, revive, passGates, reward, shieldAngle, spawn, step, summonChamp,
 } from '../src/game/sim.ts'
 import { CANNONS, CHAMPS, DRAGONFLY_BOMBS, isCannon, isChampId } from '../src/game/arsenal.ts'
 import { loadSave, recordWin, writeSave } from '../src/storage.ts'
@@ -189,7 +189,8 @@ test('5 biomes × 5 levels are well formed', () => {
   const ops = (n) => LEVELS[n - 1].gates.map((g) => g.op + g.n)
   assert.deepEqual(ops(2), ['mul3', 'mul2', 'sub4'])
   assert.ok(LEVELS.slice(1).every((l) => l.gates.some((g) => g.op === 'sub')), 'a red gate from level 2 on')
-  assert.ok(LEVELS.every((l) => l.surge && l.surge.every >= 8 && l.surge.every <= 11))
+  assert.equal(LEVELS[0].surge, undefined, 'no counter-attack on the first level')
+  assert.ok(LEVELS.slice(1).every((l) => l.surge && l.surge.every >= 8 && l.surge.every <= 11))
   assert.deepEqual(ops(3), ['mul3', 'sub4'])
   assert.ok(ops(4).includes('fire1') && LEVELS[3].walls.some((w) => w.type === 'bar'))
   const has = (area, type) => LEVELS.filter((l) => l.area === area).every((l) => l.walls.some((w) => w.type === type) || l.id % 5 === 1)
@@ -417,6 +418,7 @@ test('balance: the autopilot wins every level; doing nothing loses where beetles
 })
 
 /* ---------- counter-attacks ---------- */
+
 const besieged = () => bare({
   fortHp: 1000, spawners: [{ x: 210, every: 999, delay: 999, count: 5, kind: 'enemy' }],
   surge: { first: 9, every: 9, armored: 2 },
@@ -438,6 +440,7 @@ test('falling to 65% and 30% health calls reinforcements, once each', () => {
   for (const [hp, count] of [[660, 0], [640, 1], [500, 1], [290, 2], [100, 2]]) {
     s.fortHp = hp
     s.surgeT = 99
+    s.surgeGap = 0
     run(s, SURGE_WARN + 0.1)
     assert.equal(s.reinforced, count, `at ${hp}`)
     s.units = []
@@ -446,6 +449,20 @@ test('falling to 65% and 30% health calls reinforcements, once each', () => {
   t.fortHp = 640
   run(t, SURGE_WARN + 0.1)
   assert.ok(beetles(t, 'bomber') && beetles(t, 'armored'), 'runners and armour')
+})
+
+test('two counter-attacks never pour out within the gap of each other', () => {
+  const s = besieged()
+  const poured = []
+  s.fortHp = 100 // both reinforcements are due at once, with the regular wave close behind
+  for (let i = 0; i < 40 / STEP; i++) {
+    step(s, { x: 210, firing: false, summon: false })
+    if (s.events.some((e) => e.type === 'wave')) poured.push(s.time)
+    s.events.length = 0
+    s.units = []
+  }
+  assert.ok(poured.length >= 3, `waves ${poured.length}`)
+  for (let i = 1; i < poured.length; i++) assert.ok(poured[i] - poured[i - 1] >= SURGE_GAP, `${poured}`)
 })
 
 test('beetles past the cap are folded together, keeping their strength', () => {

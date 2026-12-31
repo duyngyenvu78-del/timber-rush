@@ -137,6 +137,8 @@ export interface SurgeDef {
   every: number
   /** Armoured beetles leading each wave. */
   armored: number
+  /** Reinforcement marks answered (65%, then 30%); 2 when absent. */
+  marks?: number
 }
 
 export interface LevelDef {
@@ -151,6 +153,8 @@ export interface LevelDef {
   gears: number
   /** Health of one plain beetle; 1 when absent. */
   tough?: number
+  /** Multiplies how fast beetles march; 1 when absent. */
+  march?: number
   /** Counter-attacks: regular waves, plus reinforcements at 65% and 30% health. */
   surge?: SurgeDef
 }
@@ -196,6 +200,8 @@ export interface State {
   bombs: Bomb[]
   /** Seconds to the next regular wave. */
   surgeT: number
+  /** Seconds before another counter-attack may be announced. */
+  surgeGap: number
   /** A counter-attack on its way: it pours out when `t` runs out. */
   incoming: { t: number; kind: 'wave' | 'rush' } | null
   /** Seconds the fortress keeps flashing after a wave leaves it. */
