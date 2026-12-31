@@ -164,14 +164,14 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     }
   }
 
-  function drawUnit(u: Unit) {
+  function drawUnit(u: Unit, pine: boolean) {
     const big = Math.min(1.45, 1 + (u.hp - 1) * 0.05) // merged units look a bit stronger
     if (u.kind === 'soldier') {
       if (u.cone) return put(x, troops.pinecone, u.x, u.y, 1, 1)
       if (u.age < 0.14) return put(x, troops.chestnut, u.x, u.y)
       const k = Math.sin(u.age * 17 + u.id)
       const hop = Math.abs(k) * 3
-      const sprite = u.fire ? troops.fireSoldier : u.ice ? troops.iceSoldier : u.brass && !u.dented ? troops.brassSoldier : troops.soldier
+      const sprite = u.fire ? troops.fireSoldier : u.ice ? troops.iceSoldier : u.brass && !u.dented ? troops.brassSoldier : pine ? troops.pineSoldier : troops.soldier
       put(x, sprite, u.x, u.y + 10 - hop, big * (1 - k * k * 0.12 + 0.06), big * (1 + k * k * 0.14 - 0.07))
       if (u.shielded) {
         x.strokeStyle = 'rgba(255,232,140,.8)'
@@ -521,11 +521,11 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     drawShadows(s)
     const order = s.units.slice().sort((a, b) => a.y - b.y)
     // Gate glass sits over the troops walking under it.
-    for (const u of order) if (!isChamp(u.kind)) drawUnit(u)
+    for (const u of order) if (!isChamp(u.kind)) drawUnit(u, s.soldier === 'pine')
     drawGates(s)
     drawBoss(s)
     // The giant is the star of its moment: nothing covers it.
-    for (const u of order) if (isChamp(u.kind)) drawUnit(u)
+    for (const u of order) if (isChamp(u.kind)) drawUnit(u, false)
     for (const m of s.bombs) put(x, troops.bombSeed, m.x, m.y - m.t * 190)
     drawCannon(s)
     drawFx()

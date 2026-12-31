@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '../app-context.ts'
-import { SceneCanvas } from '../ui/SceneCanvas.tsx'
 import { Modal } from '../ui/Modal.tsx'
-import { AmberIcon, ArenaIcon, BookIcon, BoxIcon, CardsIcon, ChestIcon, GearIcon, ShopIcon, WorkshopIcon } from '../ui/Icons.tsx'
-import { workshopScene } from '../art/scenes.ts'
-import { SPRING_PIECES, STORY } from '../data/story.ts'
+import { AmberIcon, ArenaIcon, BookIcon, BoxIcon, CardsIcon, GearIcon, ShopIcon, WorkshopIcon } from '../ui/Icons.tsx'
+import { SPRING_PIECES } from '../data/story.ts'
+import { ArenaTab } from './ArenaTab.tsx'
 import { BookTab, CardsTab, ShopTab, WorkshopTab } from './tabs.tsx'
+import { DailyModal, LootModal, QuestModal } from './rewards.tsx'
+import type { Actions } from './actions.ts'
+import type { Loot } from '../game/meta.ts'
 import { click } from '../audio.ts'
 import type { Key } from '../i18n.ts'
-import { loadSave, patchSave } from '../storage.ts'
-import { getLevel } from '../game/levels.ts'
+import { loadSave, patchSave, writeSave } from '../storage.ts'
 
 const TABS = [
   { id: 'shop', label: 'tabShop', icon: ShopIcon },
@@ -23,14 +24,31 @@ type TabId = (typeof TABS)[number]['id']
 export function LobbyScreen({ onReplayIntro, onFight }: { onReplayIntro: () => void; onFight: (level: number) => void }) {
   const { t, lang, sound, toggleLang, toggleSound } = useApp()
   const [tab, setTab] = useState<TabId>('arena')
-  const [modal, setModal] = useState<'settings' | null>(null)
+  const [modal, setModal] = useState<'settings' | 'daily' | 'quests' | null>(null)
+  const [got, setGot] = useState<{ loot: Loot; title?: string } | null>(null)
   const close = useCallback(() => setModal(null), [])
-  const [{ level, gears, springs, springsSeen }] = useState(loadSave)
+  const closeLoot = useCallback(() => setGot(null), [])
+  const [save, setSave] = useState(loadSave)
   const [shake, setShake] = useState(() => loadSave().shake)
-  const area = getLevel(level).area
+  const act = useCallback<Actions['act']>((rule) => {
+    const next = rule(loadSave(), Date.now())
+    if (!next) return
+    writeSave(next)
+    setSave(next)
+  }, [])
+  const take = useCallback<Actions['take']>((rule, title) => {
+    const result = rule(loadSave(), Date.now())
+    if (!result) return
+    writeSave(result.meta)
+    setSave(result.meta)
+    setGot({ loot: result.loot, title })
+  }, [])
+  const actions = { save, act, take }
+  const { gears, amber, springs } = save
   const count = springs.length
-  const fitting = count > springsSeen
-  const scene = useMemo(() => workshopScene(count, count - springsSeen), [count, springsSeen])
+  // Fixed for this visit, so re-reading the save does not replay the flash.
+  const [fresh] = useState(() => Math.max(0, count - save.springsSeen))
+  const fitting = fresh > 0
   // The new piece flashes into place once; later visits just show it fitted.
   useEffect(() => { if (fitting) patchSave({ springsSeen: count }) }, [fitting, count])
 
@@ -38,7 +56,7 @@ export function LobbyScreen({ onReplayIntro, onFight }: { onReplayIntro: () => v
     <div className="screen lobby">
       <header className="topbar">
         <span className="chip gears" title={t('gears')} aria-label={`${t('gears')}: ${gears}`}><GearIcon size="1.3em" />{gears}</span>
-        <span className="chip amber" title={t('amber')} aria-label={`${t('amber')}: 0`}><AmberIcon size="1.3em" />0</span>
+        <span className="chip amber" title={t('amber')} aria-label={`${t('amber')}: ${amber}`}><AmberIcon size="1.3em" />{amber}</span>
         <span className={`chip box ${fitting ? 'flash' : ''}`} title={t('musicBox')} aria-label={`${t('musicBox')}: ${count}/${SPRING_PIECES}`}>
           <BoxIcon size="1.3em" />{count}/{SPRING_PIECES}
         </span>
@@ -47,23 +65,12 @@ export function LobbyScreen({ onReplayIntro, onFight }: { onReplayIntro: () => v
 
       <main>
         {tab === 'arena' && (
-          <div className="arena">
-            <div className="diorama">
-              <SceneCanvas draw={scene} className="fill" label={STORY[lang].title} />
-              <div className="area-sign"><small>{t('area', area)}</small> · {STORY[lang].areas[area - 1]}</div>
-            </div>
-            <div className="chests">
-              {[0, 1, 2].map((i) => (
-                <div className="slot" key={i} aria-label={t('chest')}><ChestIcon size="1.8em" /></div>
-              ))}
-            </div>
-            <button className="cta" onClick={() => { click(); onFight(level) }}>{t('fight', level)}</button>
-          </div>
+          <ArenaTab {...actions} fitting={fresh} onFight={onFight} onDaily={() => setModal('daily')} onQuests={() => setModal('quests')} />
         )}
-        {tab === 'shop' && <ShopTab />}
-        {tab === 'cards' && <CardsTab />}
-        {tab === 'workshop' && <WorkshopTab />}
-        {tab === 'book' && <BookTab />}
+        {tab === 'shop' && <ShopTab {...actions} />}
+        {tab === 'cards' && <CardsTab {...actions} />}
+        {tab === 'workshop' && <WorkshopTab {...actions} />}
+        {tab === 'book' && <BookTab {...actions} />}
       </main>
 
       <nav>
@@ -76,6 +83,9 @@ export function LobbyScreen({ onReplayIntro, onFight }: { onReplayIntro: () => v
         ))}
       </nav>
 
+      {modal === 'daily' && <DailyModal {...actions} onClose={close} />}
+      {modal === 'quests' && <QuestModal {...actions} onClose={close} />}
+      {got && <LootModal loot={got.loot} title={got.title} onClose={closeLoot} />}
       {modal === 'settings' && (
         <Modal title={t('settings')} closeLabel={t('close')} onClose={close}>
           <button className="row" onClick={toggleSound}><span>{t('sound')}</span><b>{t(sound ? 'soundOn' : 'soundOff')}</b></button>

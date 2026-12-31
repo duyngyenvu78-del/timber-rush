@@ -29,3 +29,5 @@ export const ChestIcon = icon(<><path {...soft} d="M3 11V9a5 5 0 0 1 5-5h8a5 5 0
 export const CloseIcon = icon(<path d="M6 6l12 12M18 6L6 18" />)
 export const SkipIcon = icon(<path d="M5 5l8 7-8 7zM17 5v14" />)
 export const LockIcon = icon(<><rect {...soft} x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>)
+export const CalendarIcon = icon(<><rect {...soft} x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4M9 13h6l-3 6" /></>)
+export const QuestIcon = icon(<><rect {...soft} x="5" y="4" width="14" height="17" rx="2" /><path d="M9 3h6v3H9zM8.5 11l1.5 1.5 3-3M8.5 17l1.5 1.5 3-3" /></>)

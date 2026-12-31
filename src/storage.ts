@@ -1,7 +1,8 @@
 import { isLang, type Lang } from './i18n.ts'
 import { LEVELS, springFor } from './game/levels.ts'
+import { normalizeMeta, winBattle, type ChestTier, type Meta } from './game/meta.ts'
 
-export interface Save {
+export interface Save extends Meta {
   seenIntro: boolean
   lang: Lang
   sound: boolean
@@ -13,51 +14,62 @@ export interface Save {
   springsSeen: number
   /** Camera shake. */
   shake: boolean
-  gears: number
   /** Live battle behind the entry gate. */
   demo: boolean
 }
 
 const KEY = 'timber-rush:v1'
+/** Test links (?play, ?loot, ?intro, ?auto) read the real save but keep their changes in memory. */
+const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|auto)=/.test(location.search)
+let memory: string | null = null
+const read = () => memory ?? localStorage.getItem(KEY)
 
-export function loadSave(): Save {
-  const def: Save = { seenIntro: false, lang: navigator.language.startsWith('vi') ? 'vi' : 'en', sound: true, level: 1, springs: [], springsSeen: 0, shake: true, gears: 0, demo: true }
+export function loadSave(now = Date.now()): Save {
+  let raw: Record<string, unknown> = {}
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    const springs = Array.isArray(raw.springs)
-      ? [...new Set<number>(raw.springs.filter((n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 5))]
-      : []
-    return {
-      springs,
-      springsSeen: Number.isInteger(raw.springsSeen) ? Math.min(Math.max(raw.springsSeen, 0), springs.length) : 0,
-      shake: typeof raw.shake === 'boolean' ? raw.shake : def.shake,
-      seenIntro: raw.seenIntro === true,
-      lang: isLang(raw.lang) ? raw.lang : def.lang,
-      sound: typeof raw.sound === 'boolean' ? raw.sound : def.sound,
-      level: Number.isInteger(raw.level) ? Math.min(Math.max(raw.level, 1), LEVELS.length) : def.level,
-      gears: Number.isInteger(raw.gears) && raw.gears >= 0 ? raw.gears : def.gears,
-      demo: typeof raw.demo === 'boolean' ? raw.demo : def.demo,
-    }
+    raw = JSON.parse(read() ?? '{}') ?? {}
   } catch {
-    return def
+    /* unreadable or private mode: start fresh */
+  }
+  const springs = Array.isArray(raw.springs)
+    ? [...new Set<number>(raw.springs.filter((n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 5))]
+    : []
+  const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback)
+  return {
+    ...normalizeMeta(raw, now),
+    springs,
+    musicShards: springs.length,
+    springsSeen: Number.isInteger(raw.springsSeen) ? Math.min(Math.max(raw.springsSeen as number, 0), springs.length) : 0,
+    shake: bool(raw.shake, true),
+    seenIntro: raw.seenIntro === true,
+    lang: isLang(raw.lang) ? raw.lang : navigator.language.startsWith('vi') ? 'vi' : 'en',
+    sound: bool(raw.sound, true),
+    level: Number.isInteger(raw.level) ? Math.min(Math.max(raw.level as number, 1), LEVELS.length) : 1,
+    demo: bool(raw.demo, true),
   }
 }
 
-export function patchSave(patch: Partial<Save>) {
+export function writeSave(save: Save) {
+  const text = JSON.stringify(save)
+  if (sandbox) {
+    memory = text
+    return
+  }
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...loadSave(), ...patch }))
+    localStorage.setItem(KEY, text)
   } catch {
     /* private mode: the game still works, it just forgets */
   }
 }
 
-/** Bank a victory: gears are added and the next level opens. */
-export function recordWin(level: number, gears: number) {
-  const save = loadSave()
+export const patchSave = (patch: Partial<Save>) => writeSave({ ...loadSave(), ...patch })
+
+/** Bank a victory: gears are added, the next level opens and a chest drops (null: no free slot). */
+export function recordWin(level: number, gears: number, now = Date.now()): ChestTier | null {
+  const save = loadSave(now)
   const area = springFor(level)
-  patchSave({
-    gears: save.gears + gears,
-    level: Math.max(save.level, Math.min(level + 1, LEVELS.length)),
-    springs: area && !save.springs.includes(area) ? [...save.springs, area] : save.springs,
-  })
+  const springs = area && !save.springs.includes(area) ? [...save.springs, area] : save.springs
+  const { meta, chest } = winBattle(save, level, gears, now)
+  writeSave({ ...meta, springs, musicShards: springs.length, level: Math.max(save.level, Math.min(level + 1, LEVELS.length)) })
+  return chest
 }

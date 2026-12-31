@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppContext, type App as AppValue } from './app-context.ts'
 import { isLang, LANGS, translate, type Lang } from './i18n.ts'
-import { loadSave, patchSave } from './storage.ts'
+import { loadSave, patchSave, writeSave } from './storage.ts'
 import { getLevel } from './game/levels.ts'
 import { click, setSound } from './audio.ts'
 import { BattleScreen } from './screens/BattleScreen.tsx'
@@ -26,7 +26,12 @@ const testBattle: Battle | null = testLevel || testLoot
   : null
 
 export function App() {
-  const [initial] = useState(loadSave)
+  // Written straight back so a first visit starts the idle timer and the starter chest.
+  const [initial] = useState(() => {
+    const save = loadSave()
+    writeSave(save)
+    return save
+  })
   const [lang, setLang] = useState<Lang>(() => {
     const q = query.get('lang')
     return isLang(q) ? q : initial.lang

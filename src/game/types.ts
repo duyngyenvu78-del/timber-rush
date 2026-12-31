@@ -14,6 +14,7 @@ export const FIRE_MULT = 1.6
 
 export type ChampKind = 'scarab' | 'turtle' | 'dragonfly'
 export type CannonKind = 'chestnut' | 'twin' | 'ember'
+export type SoldierKind = 'wood' | 'pine' | 'bronze'
 export type EnemyKind = 'enemy' | 'armored' | 'bomber'
 export type UnitKind = 'soldier' | EnemyKind | ChampKind
 export const isChamp = (k: UnitKind): k is ChampKind => k === 'scarab' || k === 'turtle' || k === 'dragonfly'
@@ -148,6 +149,19 @@ export interface GameEvent { type: EventType; x: number; y: number; n?: number }
 
 export type Phase = 'play' | 'loot' | 'win' | 'lose'
 
+export interface Mods {
+  /** Multiplies the seconds between volleys. */
+  every: number
+  /** Health (and so damage) of one soldier. */
+  unit: number
+  /** Giant health and damage. */
+  champ: number
+  /** Rage filling speed. */
+  rage: number
+  /** Bombs per dragonfly. */
+  bombs: number
+}
+
 export interface State {
   level: LevelDef
   phase: Phase
@@ -159,6 +173,9 @@ export interface State {
   boss: Boss | null
   cannon: CannonKind
   champ: ChampKind
+  soldier: SoldierKind
+  /** What the equipped cards' levels add; all 1 at level 1. */
+  mods: Mods
   warnings: Warning[]
   /** A web currently locking one side's gates. */
   web: { side: -1 | 1; t: number } | null

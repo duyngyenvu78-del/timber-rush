@@ -1,8 +1,8 @@
 /**
- * The three cannons and three giants. Prompt 4 will let cards unlock and upgrade them;
- * until then `?cannon=` and `?champ=` pick one to try.
+ * The three cannons, three soldiers and three giants, and what their card levels add.
+ * Cards (game/meta.ts) unlock and upgrade them.
  */
-import type { CannonKind, ChampKind } from './types.ts'
+import type { CannonKind, ChampKind, Mods, SoldierKind } from './types.ts'
 
 export interface CannonDef {
   /** Seconds between volleys. */
@@ -30,10 +30,39 @@ export const CHAMPS: Record<ChampKind, { r: number; hp: number; speed: number; /
   dragonfly: { r: 22, hp: 1, speed: 150, fort: 0.024 },
 }
 
+export interface SoldierDef {
+  hp: number
+  speed: number
+  /** Extra distance at which it strikes a beetle. */
+  reach: number
+  /** Share of a beetle's blow that gets through. */
+  guard: number
+  /** Leaves the barrel already coated in brass. */
+  brass?: boolean
+}
+export const SOLDIERS: Record<SoldierKind, SoldierDef> = {
+  wood: { hp: 1, speed: 98, reach: 0, guard: 1 },
+  /** Throws pine nuts: hits from further off and takes half the blow. */
+  pine: { hp: 1, speed: 92, reach: 26, guard: 0.5 },
+  /** The first clash costs nothing, at a heavier step. */
+  bronze: { hp: 1, speed: 82, reach: 0, guard: 1, brass: true },
+}
+
+export function cardMods(soldier: SoldierKind, cannonLv = 1, soldierLv = 1, champLv = 1): Mods {
+  return {
+    every: 1 / (1 + 0.025 * (cannonLv - 1)),
+    unit: SOLDIERS[soldier].hp * (1 + 0.04 * (soldierLv - 1)),
+    champ: 1 + 0.07 * (champLv - 1),
+    rage: 1 + 0.03 * (champLv - 1),
+    bombs: DRAGONFLY_BOMBS + Math.floor((champLv - 1) / 4),
+  }
+}
+
 export const DRAGONFLY_BOMBS = 8
 /** Half width and depth of the turtle's cover. */
 export const COVER_W = 58
 export const COVER_DEPTH = 130
 
 export const isCannon = (v: unknown): v is CannonKind => typeof v === 'string' && Object.hasOwn(CANNONS, v)
+export const isSoldier = (v: unknown): v is SoldierKind => typeof v === 'string' && Object.hasOwn(SOLDIERS, v)
 export const isChampId = (v: unknown): v is ChampKind => typeof v === 'string' && Object.hasOwn(CHAMPS, v)

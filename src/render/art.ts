@@ -70,10 +70,11 @@ const slab = (x: Ctx, px: number, py: number, w: number, h: number, r: number, c
 /* ---------- troops ---------- */
 
 /** Orange wooden soldier under a carved leaf hat. Anchor = feet. */
-function soldier(x: Ctx, coat: 'wood' | 'fire' | 'ice' | 'brass') {
+export type Coat = 'wood' | 'fire' | 'ice' | 'brass' | 'pine'
+function soldier(x: Ctx, coat: Coat) {
   const fire = coat === 'fire'
   for (const d of [-1, 1]) oval(x, d * 3.6, -1.4, 3.2, 2.2, '#7a4420', 3)
-  const body = fire ? '#e8502a' : coat === 'ice' ? '#57b9d9' : coat === 'brass' ? '#b86b32' : C.amber
+  const body = fire ? '#e8502a' : coat === 'ice' ? '#57b9d9' : coat === 'brass' ? '#b86b32' : coat === 'pine' ? '#5f8f4e' : C.amber
   slab(x, -7.5, -13.5, 15, 13, 6, body, 4)
   x.fillStyle = '#f6c453'
   x.fillRect(-7, -7.4, 14, 1.8)
@@ -89,7 +90,7 @@ function soldier(x: Ctx, coat: 'wood' | 'fire' | 'ice' | 'brass') {
     x.quadraticCurveTo(8, -19, 0, -19.5)
     x.quadraticCurveTo(-3, -19.5, -7.5, -19.5)
   }
-  wood(x, leaf, fire ? '#ffd23f' : coat === 'ice' ? '#bdefff' : coat === 'brass' ? '#e8a860' : '#e0521c', 0, -23, 8, 6)
+  wood(x, leaf, fire ? '#ffd23f' : coat === 'ice' ? '#bdefff' : coat === 'brass' ? '#e8a860' : coat === 'pine' ? '#3f7a45' : '#e0521c', 0, -23, 8, 6)
   x.strokeStyle = 'rgba(255,240,190,.85)'
   x.lineWidth = 0.9
   x.beginPath()
@@ -104,6 +105,10 @@ function soldier(x: Ctx, coat: 'wood' | 'fire' | 'ice' | 'brass') {
   }
   if (coat === 'ice') for (const d of [-1, 1]) { poly(x, [d * 7, -12, d * 12, -18, d * 9, -9]); paint(x, '#d8f7ff', d * 9, -13, 5, 0.8) }
   if (fire) flame(x, 2, -26, 4, 10)
+  if (coat === 'pine') { // the pine nut he is about to throw
+    ball(x, 9, -10, 3.6, 4.4, '#8a5430', 1)
+    gloss(x, 8, -12, 1, 1.6, -0.4, 0.6)
+  }
 }
 
 /** Navy beetle seen head-down: wide shell, legs, red eyes. Anchor = body centre. */
@@ -481,6 +486,7 @@ export function bakeTroops(S: number) {
     fireSoldier: bake(S, 30, 44, 15, 40, (x) => soldier(x, 'fire')),
     iceSoldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'ice')),
     brassSoldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'brass')),
+    pineSoldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'pine')),
     pinecone: bake(S, 24, 40, 12, 22, pinecone),
     turtle: bake(S, 124, 96, 62, 56, turtle),
     dragonfly: bake(S, 34, 68, 17, 28, dragonflyBody),

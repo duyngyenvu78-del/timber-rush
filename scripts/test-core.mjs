@@ -6,7 +6,11 @@ import {
   SHIELD_HALF, WARN_TIME, createLootState, createState, gateLocked, heat, passGates, reward, shieldAngle, spawn, step, summonChamp,
 } from '../src/game/sim.ts'
 import { CANNONS, CHAMPS, DRAGONFLY_BOMBS, isCannon, isChampId } from '../src/game/arsenal.ts'
-import { loadSave, recordWin } from '../src/storage.ts'
+import { loadSave, recordWin, writeSave } from '../src/storage.ts'
+import {
+  AFK_CAP, CARD_IDS, CHEST_TIME, LOGIN_GIFTS, MAX_LEVEL, QUEST_IDS, addChest, afkPending, afkRate, buyOffer, cardCost, chestFor, claimAfk,
+  claimLogin, claimQuest, equipCard, loadoutOf, normalizeMeta, openChest, questState, rushCost, startUnlock, upgradeCard, upgradeWork, winBattle, workCost,
+} from '../src/game/meta.ts'
 import { botInput } from '../src/game/bot.ts'
 import {
   CANNON_MAX, CANNON_MIN, FIRE_MULT, FORT_Y, LOOT_TIME, MAX_UNITS, RED_Y, STEP, W,
@@ -358,6 +362,8 @@ test('each area boss awards its Spring Piece exactly once', () => {
   assert.deepEqual(loadSave().springs, [])
   for (let level = 1; level <= 25; level++) recordWin(level, 1)
   recordWin(5, 1)
+  assert.equal(loadSave().chestSlots.filter(Boolean).length, 3, 'wins fill the three chest slots and no more')
+  assert.equal(recordWin(1, 1), null)
   assert.deepEqual(loadSave().springs, [1, 2, 3, 4, 5])
   assert.equal(loadSave().level, 25)
   delete globalThis.localStorage
@@ -391,4 +397,172 @@ test('balance: the autopilot wins every level; doing nothing loses where beetles
       assert.equal(lazy.phase, 'lose', `level ${level.id} should punish idling`)
     }
   }
+})
+
+/* ---------- retention loop ---------- */
+const NOON = new Date(2027, 0, 10, 12).getTime()
+const HOUR = 3_600_000
+const fresh = (extra = {}) => normalizeMeta(extra, NOON)
+
+test('a new player, and a Prompt 3 save, get complete data without losing progress', () => {
+  const m = fresh()
+  assert.deepEqual(m.chestSlots, [{ tier: 'wood', readyAt: 0 }, null, null])
+  assert.deepEqual(m.equipped, { cannon: 'chestnut', soldier: 'wood', champ: 'scarab' })
+  assert.deepEqual(CARD_IDS.filter((id) => m.cards[id].level), ['chestnut', 'wood', 'scarab'])
+  const store = new Map([['timber-rush:v1', JSON.stringify({ level: 12, gears: 900, springs: [1, 2], seenIntro: true })]])
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+  const save = loadSave(NOON)
+  assert.deepEqual([save.level, save.gears, save.musicShards, save.seenIntro], [12, 900, 2, true])
+  writeSave(save)
+  assert.deepEqual(loadSave(NOON), save)
+  delete globalThis.localStorage
+  // Damaged data and a locked card as equipment fall back safely.
+  const bad = fresh({ gears: -5, equipped: { cannon: 'ember' }, cards: { chestnut: { level: 99 } }, chestSlots: [{ tier: 'gold' }], afkLastClaimAt: NOON + HOUR })
+  assert.deepEqual([bad.gears, bad.equipped.cannon, bad.cards.chestnut.level, bad.chestSlots[0], bad.afkLastClaimAt], [0, 'chestnut', MAX_LEVEL, null, NOON])
+})
+
+test('cards: unlock, upgrade to 15, equip, and the levels reach the battle', () => {
+  let m = fresh({ gears: 1e6, cards: Object.fromEntries(CARD_IDS.map((id) => [id, { shards: 1e4 }])) })
+  assert.equal(equipCard(m, 'twin'), null)
+  const cost = cardCost(0)
+  m = upgradeCard(m, 'twin', NOON)
+  assert.deepEqual([m.cards.twin.level, m.cards.twin.shards, m.gears], [1, 1e4 - cost.shards, 1e6 - cost.gears])
+  for (const id of ['twin', 'pine', 'turtle']) {
+    while (m.cards[id].level < MAX_LEVEL) m = upgradeCard(m, id, NOON)
+    m = equipCard(m, id)
+  }
+  assert.equal(upgradeCard(m, 'twin', NOON), null)
+  assert.equal(upgradeCard(fresh(), 'twin', NOON), null, 'no shards, no unlock')
+
+  const base = createState(1), max = createState(1, loadoutOf(m))
+  assert.deepEqual([max.cannon, max.soldier, max.champ], ['twin', 'pine', 'turtle'])
+  const volley = (s) => { run(s, 0.02, () => ({ ...idle, firing: true })); return s }
+  volley(base); volley(max)
+  assert.ok(max.fireCool < base.fireCool, 'faster fire')
+  assert.ok(max.units[0].hp > base.units[0].hp, 'tougher soldiers')
+  for (const s of [base, max]) { s.rage = 1; assert.ok(summonChamp(s)) }
+  const champ = (s) => s.units.find((u) => u.kind === s.champ)
+  assert.ok(Math.abs(champ(max).hp - CHAMPS.turtle.hp * (1 + 0.07 * 14)) < 1e-6, 'stronger giant')
+  const charge = (s) => { s.rage = 0; spawn(s, 'enemy', 210, 500); spawn(s, 'soldier', 210, 502); run(s, 0.02); return s.rage }
+  assert.ok(charge(createState(1, { champLv: 15 })) > charge(createState(1)), 'faster rage')
+})
+
+test('soldier cards behave differently, and −N still eats whole soldiers when they are trained', () => {
+  const trained = gate('sub', 4)
+  trained.mods.unit = 1.56
+  for (let i = 0; i < 6; i++) { const u = spawn(trained, 'soldier', 210, 399, undefined, 1.56); passGates(trained, u, 401) }
+  assert.equal(trained.units.filter((u) => !u.dead).length, 2)
+
+  const hit = (soldier) => {
+    const s = createState({ id: 1, area: 1, fortHp: 100, gears: 1, gates: [], walls: [], spawners: [] }, { soldier })
+    const u = spawn(s, 'soldier', 210, 500), e = spawn(s, 'enemy', 210, 465)
+    u.age = 1
+    step(s, idle)
+    return { u, e }
+  }
+  assert.ok(!hit('wood').e.dead, 'wood cannot reach yet')
+  const ranged = hit('pine')
+  assert.ok(ranged.e.dead && !ranged.u.dead && ranged.u.hp === 0.5)
+  const s = createState(1, { soldier: 'bronze' })
+  step(s, { ...idle, firing: true })
+  assert.ok(s.units.every((u) => u.brass))
+})
+
+test('every soldier can clear every boss at level 1', () => {
+  for (const soldier of ['pine', 'bronze']) for (const id of [5, 10, 15, 20, 25]) {
+    const s = createState(id, { soldier })
+    for (let i = 0; i < 180 / STEP && (s.phase === 'play' || s.phase === 'loot'); i++) { step(s, botInput(s)); s.events.length = 0 }
+    assert.equal(s.phase, 'win', `level ${id} with ${soldier}`)
+  }
+})
+
+test('chests: three slots, timers, amber rush and loot', () => {
+  assert.deepEqual([1, 3, 5].map(chestFor), ['wood', 'bronze', 'royal'])
+  let m = fresh({ amber: 3 })
+  const first = openChest(m, 0, NOON)
+  assert.equal(first.meta.chestSlots[0], null)
+  assert.equal(first.meta.gears, first.loot.gears)
+  assert.deepEqual([first.meta.cards.twin.shards, questState(first.meta, 'chest', NOON).ready], [10, true])
+  assert.equal(openChest(first.meta, 0, NOON), null)
+
+  m = winBattle(first.meta, 1, 20, NOON).meta
+  m = winBattle(m, 3, 20, NOON).meta
+  m = winBattle(m, 5, 20, NOON).meta
+  assert.deepEqual(m.chestSlots.map((c) => c.tier), ['wood', 'bronze', 'royal'])
+  const full = winBattle(m, 1, 20, NOON)
+  assert.deepEqual([full.chest, full.meta.gears, addChest(m, 'wood')], [null, m.gears + 20, null])
+
+  assert.equal(openChest(m, 0, NOON), null, 'locked')
+  m = startUnlock(m, 0, NOON)
+  assert.equal(m.chestSlots[0].readyAt, NOON + CHEST_TIME.wood)
+  assert.equal(openChest(m, 0, NOON + CHEST_TIME.wood - 1), null)
+  assert.ok(openChest(m, 0, NOON + CHEST_TIME.wood))
+  assert.equal(rushCost(m.chestSlots[2], NOON), 12)
+  assert.equal(openChest({ ...m, amber: 11 }, 2, NOON, true), null)
+  const rushed = openChest({ ...m, amber: 12 }, 2, NOON, true)
+  assert.equal(rushed.meta.amber, rushed.loot.amber)
+})
+
+test('workshop upgrades cost gears, respect progress, and speed up idle income capped at 12h', () => {
+  let m = fresh({ gears: 1000, afkLastClaimAt: NOON })
+  assert.equal(upgradeWork(m, 2, 0, 1, NOON), null, 'area not reached')
+  const rate = afkRate(m)
+  m = upgradeWork(m, 1, 0, 1, NOON)
+  assert.deepEqual([m.workshopLevels[0][0], m.gears], [1, 1000 - workCost(1, 0)])
+  assert.ok(afkRate(m) > rate)
+  for (let i = 0; i < 2; i++) m = upgradeWork(m, 1, 0, 1, NOON)
+  assert.equal(upgradeWork(m, 1, 0, 1, NOON), null, 'maxed')
+
+  assert.equal(AFK_CAP, 12 * HOUR)
+  assert.equal(afkPending(m, NOON + 12 * HOUR), afkRate(m) * 12)
+  assert.equal(afkPending(m, NOON + 500 * HOUR), afkRate(m) * 12)
+  assert.equal(afkPending(m, NOON - HOUR), 0)
+  const got = claimAfk(m, NOON + 500 * HOUR)
+  assert.equal(got.meta.gears, m.gears + afkRate(m) * 12)
+  assert.equal(claimAfk(got.meta, NOON + 500 * HOUR), null)
+})
+
+test('7-day gift: once a day, in order, then wraps', () => {
+  let m = fresh()
+  const day = (i) => NOON + i * 24 * HOUR
+  const got = []
+  for (let i = 0; i < 7; i++) {
+    const r = claimLogin(m, day(i))
+    assert.equal(claimLogin(r.meta, day(i) + HOUR), null)
+    m = r.meta
+    got.push(r.loot)
+  }
+  assert.equal(LOGIN_GIFTS.length, 7)
+  assert.equal(got[1].unlocked, 'twin')
+  assert.equal(got[4].chest, 'royal')
+  assert.equal(got[6].unlocked, 'turtle')
+  assert.equal(m.loginDay, 1)
+  assert.equal(claimLogin(m, day(3)), null, 'a clock set back gives nothing')
+  // Day 5 with every slot taken still pays out.
+  const full = fresh({ loginDay: 5, chestSlots: [{ tier: 'wood' }, { tier: 'wood' }, { tier: 'wood' }] })
+  assert.ok(claimLogin(full, NOON).loot.gears > 0)
+})
+
+test('daily quests pay once and reset at the next day', () => {
+  let m = fresh()
+  assert.equal(QUEST_IDS.length, 5)
+  assert.equal(claimQuest(m, 'win1', NOON), null)
+  for (let i = 0; i < 3; i++) m = winBattle(m, 1, 0, NOON).meta
+  m = claimQuest(m, 'win1', NOON)
+  m = claimQuest(m, 'win3', NOON)
+  assert.deepEqual([m.gears, m.amber], [180, 5])
+  assert.equal(claimQuest(m, 'win1', NOON), null)
+  const tomorrow = NOON + 24 * HOUR
+  assert.deepEqual(questState(m, 'win1', tomorrow), { have: 0, goal: 1, claimed: false, ready: false })
+  assert.deepEqual(normalizeMeta(m, tomorrow).dailyQuests, { date: '2027-01-11', progress: {}, claimed: [] })
+})
+
+test('market trades only gears and amber, and never overfills', () => {
+  const m = fresh({ gears: 400, amber: 8 })
+  const chest = buyOffer(m, 'bronzeChest')
+  assert.deepEqual([chest.meta.amber, chest.meta.chestSlots[1].tier], [0, 'bronze'])
+  const pack = buyOffer(m, 'cannonShards')
+  assert.deepEqual([pack.meta.cards.twin.shards, pack.meta.gears], [10, 200])
+  assert.equal(buyOffer(m, 'royalChest'), null)
+  assert.equal(buyOffer({ ...m, chestSlots: chest.meta.chestSlots.map((c) => c ?? { tier: 'wood', readyAt: null }) }, 'woodChest'), null)
 })

@@ -1,0 +1,11 @@
+import type { Loot } from '../game/meta.ts'
+import type { Save } from '../storage.ts'
+
+/** How lobby tabs change the save: the lobby reads it fresh, applies the rule, writes and re-renders. */
+export interface Actions {
+  save: Save
+  /** A rule that returns the new save, or null when refused. */
+  act: (rule: (s: Save, now: number) => Save | null) => void
+  /** A rule that also hands something over: its loot is shown in a popup. */
+  take: (rule: (s: Save, now: number) => { meta: Save; loot: Loot } | null, title?: string) => void
+}

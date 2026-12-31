@@ -19,7 +19,9 @@ export function SceneCanvas({ draw, className = '', label }: { draw: Draw; class
       look.px += (target.px + (calm ? 0 : Math.sin(t * 0.45) * 0.35) - look.px) * 0.08
       look.py += (target.py - look.py) * 0.08
       x.clearRect(0, 0, w, h)
+      x.save()
       draw(x, w, h, t, look)
+      x.restore()
     }
     const resize = () => {
       const dpr = Math.min(devicePixelRatio || 1, 2)

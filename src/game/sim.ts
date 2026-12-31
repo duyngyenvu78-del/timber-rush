@@ -2,10 +2,10 @@
 import {
   CANNON_MAX, CANNON_MIN, CANNON_Y, ENEMY_RESERVE, FIRE_MULT, FORT_Y, H, LOOT_TIME, MAX_UNITS, RED_Y, STEP, W,
   isChamp, type Boss, type CannonKind, type ChampKind, type EnemyKind, type EventType, type Gate, type Input,
-  type LevelDef, type State, type Unit, type UnitKind, type Wall,
+  type LevelDef, type SoldierKind, type State, type Unit, type UnitKind, type Wall,
 } from './types.ts'
 import { getLevel } from './levels.ts'
-import { CANNONS, CHAMPS, COVER_DEPTH, COVER_W, DRAGONFLY_BOMBS } from './arsenal.ts'
+import { CANNONS, CHAMPS, COVER_DEPTH, COVER_W, SOLDIERS, cardMods } from './arsenal.ts'
 
 const MUZZLE_Y = CANNON_Y - 44
 const BOSS_Y = 262
@@ -35,9 +35,17 @@ export function heat(w: Wall, time: number) {
   return { on: t >= 1.9, glowing: t >= 1.3 && t < 1.9 }
 }
 
-export interface Loadout { cannon?: CannonKind; champ?: ChampKind }
+export interface Loadout {
+  cannon?: CannonKind
+  champ?: ChampKind
+  soldier?: SoldierKind
+  cannonLv?: number
+  soldierLv?: number
+  champLv?: number
+}
 
-export function createState(def: LevelDef | number, { cannon = 'chestnut', champ = 'scarab' }: Loadout = {}): State {
+export function createState(def: LevelDef | number, loadout: Loadout = {}): State {
+  const { cannon = 'chestnut', champ = 'scarab', soldier = 'wood', cannonLv, soldierLv, champLv } = loadout
   const level = typeof def === 'number' ? getLevel(def) : def
   return {
     level, phase: 'play', time: 0, units: [],
@@ -48,7 +56,7 @@ export function createState(def: LevelDef | number, { cannon = 'chestnut', champ
       ...level.boss, x: W / 2, y: BOSS_Y, max: level.boss.hp, t: 0, fireT: 3,
       webT: (level.boss.web ?? 0) * 0.8, kamiT: (level.boss.kami ?? 0) * 0.9, hurt: 0,
     } : null,
-    cannon, champ, warnings: [], web: null, bombs: [],
+    cannon, champ, soldier, mods: cardMods(soldier, cannonLv, soldierLv, champLv), warnings: [], web: null, bombs: [],
     fortHp: level.fortHp, crack: 0,
     cannonX: W / 2, recoil: 0, firing: false, fireCool: 0,
     rage: 0, lootT: 0, coins: 0, shots: 0, nextId: 1, seed: 20260101 + level.id, events: [],
@@ -76,7 +84,7 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
 
 function addRage(s: State, v: number) {
   if (s.rage >= 1) return
-  s.rage = Math.min(1, s.rage + v)
+  s.rage = Math.min(1, s.rage + v * s.mods.rage)
   if (s.rage >= 1) emit(s, 'rage', s.cannonX, CANNON_Y)
 }
 
@@ -161,8 +169,8 @@ function applyGate(s: State, g: Gate, u: Unit) {
       g.charge = 0
     } else {
       g.charge--
-      u.hp -= 1
-      if (u.hp <= 0) u.dead = true
+      u.hp -= s.mods.unit // one soldier's worth, however well trained
+      if (u.hp <= 0.001) u.dead = true
       emit(s, 'eat', u.x, g.y)
     }
     if (g.charge === 0) g.cool = g.op === 'add' ? 1.3 : 1.6
@@ -172,8 +180,8 @@ function applyGate(s: State, g: Gate, u: Unit) {
 export function summonChamp(s: State): boolean {
   if (s.phase !== 'play' || s.rage < 1) return false
   s.rage = 0
-  const u = spawn(s, s.champ, s.cannonX, MUZZLE_Y - 10)!
-  if (s.champ === 'dragonfly') { u.bombs = DRAGONFLY_BOMBS; u.cool = 0 }
+  const u = spawn(s, s.champ, s.cannonX, MUZZLE_Y - 10, undefined, CHAMPS[s.champ].hp * s.mods.champ)!
+  if (s.champ === 'dragonfly') { u.bombs = s.mods.bombs; u.cool = 0 }
   emit(s, 'scarab', s.cannonX, MUZZLE_Y)
   return true
 }
@@ -249,9 +257,10 @@ function explode(s: State, x: number, y: number) {
 /** One soldier or giant trades blows with the beetles touching it. */
 function fight(s: State, u: Unit) {
   const scarab = u.kind === 'scarab', turtle = u.kind === 'turtle'
-  near(u.x, u.y, turtle ? COVER_W + 20 : u.r + 20, (e) => {
+  const { reach, guard } = SOLDIERS[u.kind === 'soldier' && !u.cone ? s.soldier : 'wood']
+  near(u.x, u.y, turtle ? COVER_W + 20 : u.r + 20 + reach, (e) => {
     if (u.dead || e.dead) return
-    const dx = e.x - u.x, dy = e.y - u.y, min = u.r + e.r
+    const dx = e.x - u.x, dy = e.y - u.y, min = u.r + e.r + reach
     // The turtle's opened shell is far wider than its body.
     if (turtle ? Math.abs(dx) > COVER_W + e.r || Math.abs(dy) > min : dx * dx + dy * dy > min * min) return
     const mult = u.fire ? FIRE_MULT : 1
@@ -266,7 +275,7 @@ function fight(s: State, u: Unit) {
       hurt(s, e, 6)
       if (u.hp <= 0) u.dead = true
     } else {
-      const give = u.hp * mult, take = e.hp
+      const give = u.hp * mult, take = e.hp * guard
       hurt(s, e, give)
       if (u.ice) frost(e.x, e.y)
       if (u.shielded) { /* covered by the turtle */ }
@@ -288,7 +297,7 @@ function frost(x: number, y: number) {
 /** Flies over everything, hovers over a target and drops its bombs. */
 function moveDragonfly(s: State, u: Unit) {
   const b = s.boss
-  const post = s.spawners.length ? s.spawners[((DRAGONFLY_BOMBS - u.bombs) >> 1) % s.spawners.length].x : W / 2
+  const post = s.spawners.length ? s.spawners[((s.mods.bombs - u.bombs) >> 1) % s.spawners.length].x : W / 2
   const tx = b ? b.x : post, ty = b ? b.y : FORT_Y + 8
   const dx = tx - u.x, dy = ty + 70 - u.y, d = Math.hypot(dx, dy)
   const go = Math.min(d, CHAMPS.dragonfly.speed * STEP)
@@ -310,10 +319,10 @@ function dropBombs(s: State) {
     if ((m.t -= STEP) > 0) continue
     s.bombs.splice(i, 1)
     emit(s, 'bomb', m.x, m.y)
-    near(m.x, m.y, 46, (e) => { if (Math.hypot(e.x - m.x, e.y - m.y) < 46 + e.r) hurt(s, e, 4) })
+    near(m.x, m.y, 46, (e) => { if (Math.hypot(e.x - m.x, e.y - m.y) < 46 + e.r) hurt(s, e, 4 * s.mods.champ) })
     for (const sp of s.spawners) if (m.y < FORT_Y + 40 && Math.abs(sp.x - m.x) < 40) sp.stun = 3
-    if (s.boss) { if (Math.hypot(s.boss.x - m.x, s.boss.y - m.y) < BOSS_R + 24) hitBoss(s, s.boss, 14) }
-    else if (s.phase === 'play' && m.y < FORT_Y + 40) hitFort(s, s.level.fortHp * CHAMPS.dragonfly.fort, m.x)
+    if (s.boss) { if (Math.hypot(s.boss.x - m.x, s.boss.y - m.y) < BOSS_R + 24) hitBoss(s, s.boss, 14 * s.mods.champ) }
+    else if (s.phase === 'play' && m.y < FORT_Y + 40) hitFort(s, s.level.fortHp * CHAMPS.dragonfly.fort * s.mods.champ, m.x)
   }
 }
 
@@ -323,7 +332,7 @@ function moveSoldier(s: State, u: Unit, cover: Unit[]) {
   if (u.kind === 'dragonfly' && !loot) return moveDragonfly(s, u)
   let speed = STATS[u.kind].speed
   if (u.kind === 'soldier') {
-    if (u.cone) speed = CANNONS.ember.speed
+    speed = u.cone ? CANNONS.ember.speed : SOLDIERS[s.soldier].speed
     u.shielded = cover.some((t) => u.y >= t.y - 6 && u.y - t.y < COVER_DEPTH && Math.abs(u.x - t.x) < COVER_W)
     if (u.shielded) speed = CHAMPS.turtle.speed // march in step behind the shell
     if (u.age < 0.18) speed = 250 // still flying out of the barrel
@@ -405,7 +414,7 @@ function moveSoldier(s: State, u: Unit, cover: Unit[]) {
     }
     emit(s, 'clash', u.x, u.y)
     if (u.fire) explode(s, u.x, u.y)
-    hitBoss(s, b, champ ? 110 : u.hp * (u.fire ? FIRE_MULT : 1))
+    hitBoss(s, b, champ ? 110 * s.mods.champ : u.hp * (u.fire ? FIRE_MULT : 1))
     return
   }
   if (u.y <= FORT_Y + u.r) {
@@ -413,7 +422,7 @@ function moveSoldier(s: State, u: Unit, cover: Unit[]) {
     if (s.boss) return // the fortress stays sealed while its boss stands
     if (u.fire) explode(s, u.x, u.y)
     const share = isChamp(u.kind) ? CHAMPS[u.kind].fort : 0
-    hitFort(s, share ? Math.max(40, s.level.fortHp * share) : u.hp * (u.fire ? FIRE_MULT : 1), u.x)
+    hitFort(s, share ? Math.max(40, s.level.fortHp * share) * s.mods.champ : u.hp * (u.fire ? FIRE_MULT : 1), u.x)
   }
 }
 
@@ -550,13 +559,14 @@ export function step(s: State, input: Input) {
   s.firing = input.firing || s.phase === 'loot'
   if (s.firing && s.fireCool <= 0) {
     const gun = CANNONS[s.cannon]
-    s.fireCool = gun.every
+    s.fireCool = gun.every * s.mods.every
     s.recoil = 1
     s.shots++
     for (const lane of gun.lanes) {
-      const u = spawn(s, 'soldier', s.cannonX + lane + (random(s) - 0.5) * 8, MUZZLE_Y - random(s) * 6, undefined, gun.hp)
+      const u = spawn(s, 'soldier', s.cannonX + lane + (random(s) - 0.5) * 8, MUZZLE_Y - random(s) * 6, undefined, gun.hp * s.mods.unit)
       if (!u) continue
       u.shot = true
+      if (SOLDIERS[s.soldier].brass && !gun.cone) u.brass = true
       if (gun.cone) u.cone = u.fire = true
     }
     emit(s, 'shot', s.cannonX, MUZZLE_Y)

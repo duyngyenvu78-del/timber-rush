@@ -4,23 +4,30 @@ import { click, setMusic } from '../audio.ts'
 import { coinSound, playEvents } from '../audio/sound.ts'
 import { botInput } from '../game/bot.ts'
 import { LEVELS, springFor } from '../game/levels.ts'
-import { isCannon, isChampId } from '../game/arsenal.ts'
-import { createLootState, createState, reward, step } from '../game/sim.ts'
+import { isCannon, isChampId, isSoldier } from '../game/arsenal.ts'
+import { bumpQuest, chestFor, loadoutOf, type ChestTier } from '../game/meta.ts'
+import { createLootState, createState, reward, step, type Loadout } from '../game/sim.ts'
 import { CANNON_MAX, CANNON_MIN, W, type Phase } from '../game/types.ts'
 import { createRenderer } from '../render/canvas.ts'
-import { loadSave, recordWin } from '../storage.ts'
+import { loadSave, recordWin, writeSave } from '../storage.ts'
 import { runLoop } from '../ui/runLoop.ts'
 
-interface Hud { phase: Phase; rage: number; fortPct: number; gears: number; hint: boolean; springs: number }
+interface Hud { phase: Phase; rage: number; fortPct: number; gears: number; hint: boolean; springs: number
+  /** Chest dropped by a win; null when all slots were taken. */
+  chest: ChestTier | null }
 
 /** A short freeze when a boss falls, in seconds. */
 const HIT_STOP = 0.14
 const CHAMP_NAME = { scarab: 'scarab', turtle: 'turtle', dragonfly: 'dragonfly' } as const
-/** ?cannon= and ?champ= try out the arsenal until cards unlock it. */
-function loadout() {
+/** Battles use the equipped cards. Test links (?play, ?loot) pick with ?cannon=, ?soldier= and ?champ=. */
+function loadout(test: boolean): Loadout {
+  if (!test) return loadoutOf(loadSave())
   const q = new URLSearchParams(location.search)
-  const cannon = q.get('cannon'), champ = q.get('champ')
-  return { cannon: isCannon(cannon) ? cannon : 'chestnut', champ: isChampId(champ) ? champ : 'scarab' } as const
+  const cannon = q.get('cannon'), soldier = q.get('soldier'), champ = q.get('champ')
+  return {
+    cannon: isCannon(cannon) ? cannon : 'chestnut', soldier: isSoldier(soldier) ? soldier : 'wood',
+    champ: isChampId(champ) ? champ : 'scarab',
+  }
 }
 
 const KEYS: Record<string, 'left' | 'right' | 'fire'> = {
@@ -32,14 +39,15 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
   level: number; loot: boolean; test: boolean; onPlay: (level: number) => void; onLeave: () => void
 }) {
   const { t } = useApp()
-  const [{ cannon, champ }] = useState(loadout)
+  const [cards] = useState(() => loadout(test))
+  const champ = cards.champ ?? 'scarab'
   const area = LEVELS[level - 1].area
   const boss = LEVELS[level - 1].boss?.kind
   const canvas = useRef<HTMLCanvasElement>(null)
   const input = useRef({ x: W / 2, pointer: -1, lastX: 0, keys: new Set<string>(), summon: false, moved: false, tapAt: 0, tapX: 0 })
   const paused = useRef(false)
   const [isPaused, setPaused] = useState(false)
-  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot, springs: 0 })
+  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot, springs: 0, chest: null })
   const over = hud.phase === 'win' || hud.phase === 'lose'
 
   const pause = useCallback((on: boolean) => {
@@ -51,7 +59,7 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
 
   useEffect(() => {
     const el = canvas.current!
-    const s = loot ? createLootState() : createState(level, { cannon, champ })
+    const s = loot ? createLootState() : createState(level, cards)
     const auto = test && new URLSearchParams(location.search).get('auto') === '1'
     const renderer = createRenderer(el, {
       labels: {
@@ -62,6 +70,7 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
       onCoin: coinSound,
     })
     let shown = '', endedFor = 0, hold = 0
+    let chest: ChestTier | null = test ? chestFor(level) : null
     setMusic(false)
     // Test links expose the live state so the screenshot script can stage a moment.
     if (test) Object.assign(window, { __battle: s })
@@ -75,7 +84,9 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
       const before = s.phase
       step(s, wanted)
       if (s.events.some((e) => e.type === 'bossDown')) hold = HIT_STOP
-      if (s.phase === 'win' && before !== 'win' && !test) recordWin(level, reward(s))
+      if (s.phase === 'win' && before !== 'win' && !test) chest = recordWin(level, reward(s))
+      // 'scarab' is the event for any giant being called.
+      if (!test && s.events.some((e) => e.type === 'scarab')) writeSave(bumpQuest(loadSave(), ['summon'], Date.now()))
       renderer.handle(s.events)
       playEvents(s.events)
       s.events.length = 0
@@ -91,6 +102,7 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
         hint: level === 1 && !loot && s.time < 2 && !i.moved,
         // A test battle shows what the win would give without banking it.
         springs: s.phase === 'win' ? new Set([...loadSave().springs, springFor(level)].filter(Boolean)).size : 0,
+        chest: s.phase === 'win' ? chest : null,
       }
       const key = JSON.stringify(next)
       if (key !== shown) { shown = key; setHud(next) }
@@ -197,6 +209,7 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
             <h2>{t(hud.phase === 'win' ? 'winTitle' : 'loseTitle')}</h2>
             <p>{hud.phase === 'win' ? t('reward', hud.gears) : t('fortLeft', hud.fortPct)}</p>
             {hud.phase === 'win' && springFor(level) > 0 && <p className="spring-won">{t('springWon', hud.springs)}</p>}
+            {hud.phase === 'win' && <p>{hud.chest ? t('chestWon', t(`chest_${hud.chest}`)) : t('chestFull')}</p>}
             {hud.phase === 'win' && level < LEVELS.length
               ? <button className="cta" onClick={() => { click(); onPlay(level + 1) }}>{t('next')}</button>
               : <button className="cta" onClick={() => { click(); onPlay(level) }}>{t('retry')}</button>}
