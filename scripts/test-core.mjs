@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { LEVELS, springFor } from '../src/game/levels.ts'
 import {
-  SHIELD_HALF, WARN_TIME, createLootState, createState, gateLocked, heat, nearMiss, revive, passGates, reward, shieldAngle, spawn, step, summonChamp,
+  SHIELD_HALF, SURGE_SIZE, SURGE_WARN, WARN_TIME, createLootState, createState, gateLocked, heat, nearMiss, revive, passGates, reward, shieldAngle, spawn, step, summonChamp,
 } from '../src/game/sim.ts'
 import { CANNONS, CHAMPS, DRAGONFLY_BOMBS, isCannon, isChampId } from '../src/game/arsenal.ts'
 import { loadSave, recordWin, writeSave } from '../src/storage.ts'
@@ -14,7 +14,7 @@ import {
 } from '../src/game/meta.ts'
 import { botInput } from '../src/game/bot.ts'
 import {
-  CANNON_MAX, CANNON_MIN, FIRE_MULT, FORT_Y, LOOT_TIME, MAX_UNITS, RED_Y, STEP, W,
+  CANNON_MAX, CANNON_MIN, FIRE_MULT, FORT_Y, LOOT_TIME, MAX_ENEMIES, MAX_UNITS, RED_Y, STEP, W,
 } from '../src/game/types.ts'
 
 const idle = { x: W / 2, firing: false, summon: false }
@@ -182,7 +182,9 @@ test('5 biomes × 5 levels are well formed', () => {
     assert.equal(!!l.boss, l.id % 5 === 0, `level ${l.id} boss`)
   })
   const ops = (n) => LEVELS[n - 1].gates.map((g) => g.op + g.n)
-  assert.deepEqual(ops(2), ['mul3', 'mul2'])
+  assert.deepEqual(ops(2), ['mul3', 'mul2', 'sub4'])
+  assert.ok(LEVELS.slice(1).every((l) => l.gates.some((g) => g.op === 'sub')), 'a red gate from level 2 on')
+  assert.ok(LEVELS.every((l) => l.surge && l.surge.every >= 8 && l.surge.every <= 11))
   assert.deepEqual(ops(3), ['mul3', 'sub4'])
   assert.ok(ops(4).includes('fire1') && LEVELS[3].walls.some((w) => w.type === 'bar'))
   const has = (area, type) => LEVELS.filter((l) => l.area === area).every((l) => l.walls.some((w) => w.type === type) || l.id % 5 === 1)
@@ -299,6 +301,15 @@ test('dragonfly: flies over spike walls, bombs the enemy cannons and the fortres
   assert.equal(s.units.length, 0)
 })
 
+test('a bomb that fells the fortress while others are in the air does not crash', () => {
+  const s = bare({ fortHp: 100 })
+  s.fortHp = 1
+  s.bombs.push({ x: 210, y: FORT_Y + 8, t: 1 }, { x: 210, y: FORT_Y + 8, t: 0 })
+  step(s, idle)
+  assert.equal(s.phase, 'loot')
+  assert.equal(s.bombs.length, 0)
+})
+
 test('boss shield turns soldiers away, but not from the open side', () => {
   const s = createState(5)
   const b = s.boss
@@ -398,6 +409,46 @@ test('balance: the autopilot wins every level; doing nothing loses where beetles
       assert.equal(lazy.phase, 'lose', `level ${level.id} should punish idling`)
     }
   }
+})
+
+/* ---------- counter-attacks ---------- */
+const besieged = () => bare({
+  fortHp: 1000, spawners: [{ x: 210, every: 999, delay: 999, count: 5, kind: 'enemy' }],
+  surge: { first: 9, every: 9, armored: 2 },
+})
+const beetles = (s, kind) => s.units.filter((u) => u.team === 1 && u.kind === kind).length
+
+test('a wave is announced, then pours out 1.8× a volley behind armour', () => {
+  const s = besieged()
+  run(s, 9.1)
+  assert.equal(s.incoming?.kind, 'wave')
+  assert.equal(s.units.length, 0)
+  run(s, SURGE_WARN)
+  assert.equal(s.incoming, null)
+  assert.deepEqual([beetles(s, 'enemy'), beetles(s, 'armored')], [Math.round(5 * SURGE_SIZE), 2])
+})
+
+test('falling to 65% and 30% health calls reinforcements, once each', () => {
+  const s = besieged()
+  for (const [hp, count] of [[660, 0], [640, 1], [500, 1], [290, 2], [100, 2]]) {
+    s.fortHp = hp
+    s.surgeT = 99
+    run(s, SURGE_WARN + 0.1)
+    assert.equal(s.reinforced, count, `at ${hp}`)
+    s.units = []
+  }
+  const t = besieged()
+  t.fortHp = 640
+  run(t, SURGE_WARN + 0.1)
+  assert.ok(beetles(t, 'bomber') && beetles(t, 'armored'), 'runners and armour')
+})
+
+test('beetles past the cap are folded together, keeping their strength', () => {
+  const s = bare()
+  for (let i = 0; i < MAX_ENEMIES + 40; i++) spawn(s, 'enemy', 100, 300)
+  assert.equal(s.units.length, MAX_ENEMIES)
+  assert.equal(s.units.reduce((n, u) => n + u.hp, 0), MAX_ENEMIES + 40)
+  assert.ok(spawn(s, 'armored', 100, 300), 'armour keeps its own shape')
 })
 
 /* ---------- retention loop ---------- */

@@ -11,7 +11,7 @@ import {
 } from './art.ts'
 import { ambient, bakeBoard, sky } from './biomes.ts'
 
-export interface Labels { level: string; fire: string; ice: string; brass: string; boss: string; loot: string; gears: number }
+export interface Labels { level: string; fire: string; ice: string; brass: string; boss: string; loot: string; gears: number; surge: string }
 export interface RendererOptions {
   labels: Labels
   /** Demo mode: no HUD, red line or warning. */
@@ -119,6 +119,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
       else if (e.type === 'bossShot') { puff(e.x, e.y, 22, '150,165,200'); shake = Math.max(shake, 4) }
       else if (e.type === 'bossDown') { burst(e.x, e.y, 46, 260, ['#8b97ae', '#4b566f', '#eef2fb', '#d9a441'], 'plank', 6); ring(e.x, e.y, 120, '255,230,150'); shake = 12 }
       else if (e.type === 'enemyShot') puff(e.x, e.y + 28, 14, '150,165,200')
+      else if (e.type === 'wave') { burst(e.x, e.y, 22, 190, ['#ff6a4a', '#d62f1c', '#ffd15a']); ring(e.x, e.y, 130, '235,60,40'); shake = Math.max(shake, 7) }
       else if (e.type === 'break') {
         for (let i = 0; i < 9; i++) burst(40 + i * 42, FORT_Y - 30 - Math.random() * 60, 7, 320, CHIP_COLORS, 'plank', 8)
         ring(W / 2, FORT_Y - 50, 220, '255,230,150')
@@ -429,6 +430,51 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     if (r > 0.6) glow(x, px, CANNON_Y - 40, 24, '255,226,120', (r - 0.6) * 1.8)
   }
 
+  /** The fortress flashes while a counter-attack gathers and pours out. */
+  function drawSurge(s: State) {
+    if (s.phase !== 'play' || (!s.incoming && s.surgeFx <= 0)) return
+    const beat = 0.5 + 0.5 * Math.sin(clock * 16)
+    glow(x, W / 2, FORT_Y - 24, 190, '235,45,25', 0.35 + beat * 0.4)
+    const g = x.createLinearGradient(0, FORT_Y, 0, FORT_Y + 74)
+    g.addColorStop(0, `rgba(225,40,22,${0.25 + beat * 0.3})`)
+    g.addColorStop(1, 'rgba(225,40,22,0)')
+    x.fillStyle = g
+    x.fillRect(0, FORT_Y, W, 74)
+  }
+
+  function drawSurgeLabel(s: State) {
+    if (s.phase !== 'play' || (!s.incoming && s.surgeFx <= 0)) return
+    x.font = `800 21px 'Baloo 2', system-ui, sans-serif`
+    const half = Math.min(W - 24, x.measureText(L.surge).width + 40) / 2
+    const y = FORT_Y + 30
+    x.save()
+    x.translate(W / 2, y)
+    const grow = 1 + 0.05 * Math.sin(clock * 16)
+    x.scale(grow, grow)
+    rrect(x, -half, -17, half * 2, 34, 12)
+    x.fillStyle = '#b92d20'
+    x.fill()
+    x.lineWidth = 3
+    x.strokeStyle = '#ffd977'
+    x.stroke()
+    text(L.surge, 0, 1, 21, '#fff4df', '#5a1008')
+    x.restore()
+  }
+
+  /** A beetle in the last quarter of the field: the line throbs. */
+  function drawDanger(s: State) {
+    if (s.phase !== 'play') return
+    const last = RED_Y - (RED_Y - FORT_Y) * 0.25
+    if (!s.units.some((u) => u.team === 1 && u.y > last)) return
+    warn = 1
+    const beat = 0.5 + 0.5 * Math.sin(clock * 10)
+    const g = x.createLinearGradient(0, RED_Y, 0, RED_Y - 54)
+    g.addColorStop(0, `rgba(230,35,20,${0.3 + beat * 0.35})`)
+    g.addColorStop(1, 'rgba(230,35,20,0)')
+    x.fillStyle = g
+    x.fillRect(0, RED_Y - 54, W, 54)
+  }
+
   function drawLine() {
     const pulse = 0.55 + warn * 0.45 * Math.abs(Math.sin(clock * 14))
     x.setLineDash([14, 9])
@@ -496,7 +542,6 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     if (!troops || !cw) return
     if (s.level.area !== area) { area = s.level.area; bakeArea() }
     tick(dt)
-    if (s.units.some((u) => u.team === 1 && u.y > RED_Y - 80)) warn = 1
     x.setTransform(1, 0, 0, 1, 0, 0)
     x.clearRect(0, 0, canvas.width, canvas.height)
     x.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -518,7 +563,11 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     }
     sky(x, area)
     drawWalls(s)
-    if (!opts.bare && !fallen) drawLine()
+    if (!opts.bare && !fallen) {
+      drawSurge(s)
+      drawDanger(s)
+      drawLine()
+    }
     drawWarnings(s)
     drawShadows(s)
     const order = s.units.slice().sort((a, b) => a.y - b.y)
@@ -536,6 +585,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
       text(p.text, p.x, p.y, p.size * (1 + Math.max(0, p.life - 0.65) * 2), p.color, '#4a1e06')
     }
     x.globalAlpha = 1
+    if (!opts.bare) drawSurgeLabel(s)
     for (const c of coins) {
       const t = c.t * c.t * (3 - 2 * c.t), m = 1 - t
       put(x, troops.coin, m * m * c.x + 2 * m * t * c.cx + t * t * WALLET.x, m * m * c.y + 2 * m * t * c.cy + t * t * WALLET.y,

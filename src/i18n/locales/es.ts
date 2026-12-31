@@ -49,6 +49,8 @@ const locale: Locale = {
     resume: "SEGUIR",
     retry: "REPETIR",
     next: "SIGUIENTE NIVEL",
+    enemyHpLeft: "Fuerte enemigo {n} %",
+    waveSurge: "¡CONTRAATAQUE!",
     toLobby: "Al vestíbulo",
     winTitle: "¡VICTORIA!",
     loseTitle: "DERROTA",

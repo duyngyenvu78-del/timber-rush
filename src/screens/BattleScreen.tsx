@@ -8,10 +8,11 @@ import { isCannon, isChampId, isSoldier } from '../game/arsenal.ts'
 import { bumpQuest, chestFor, loadoutOf, tripleGears, type ChestTier } from '../game/meta.ts'
 import { createLootState, createState, nearMiss, reward, revive, step, type Loadout } from '../game/sim.ts'
 import { CANNON_MAX, CANNON_MIN, W, type Phase, type State } from '../game/types.ts'
-import { createRenderer } from '../render/canvas.ts'
-import { loadSave, recordWin, writeSave } from '../storage.ts'
+import { createRenderer, type RendererOptions } from '../render/canvas.ts'
+import { loadSave, patchSave, recordWin, writeSave } from '../storage.ts'
 import { runLoop } from '../ui/runLoop.ts'
 import { RewardMark } from '../ui/RewardMark.tsx'
+import { ChampIcon, CloseIcon, GateIcon, MuteIcon, PlayIcon, RetryIcon, ShakeIcon, SoundIcon } from '../ui/Icons.tsx'
 import { useReward } from '../ui/useReward.ts'
 import { adsAvailable } from '../monetization/hooks.ts'
 import type { Trial } from './actions.ts'
@@ -25,6 +26,7 @@ interface Hud { phase: Phase; rage: number; fortPct: number; gears: number; hint
 /** A short freeze when a boss falls, in seconds. */
 const HIT_STOP = 0.14
 const CHAMP_NAME = { scarab: 'scarab', turtle: 'turtle', dragonfly: 'dragonfly' } as const
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 /** Battles use the equipped cards. Test links (?play, ?loot) pick with ?cannon=, ?soldier= and ?champ=. */
 function loadout(test: boolean): Loadout {
   if (!test) return loadoutOf(loadSave())
@@ -44,7 +46,9 @@ const clampX = (x: number) => Math.min(CANNON_MAX, Math.max(CANNON_MIN, x))
 export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
   level: number; loot: boolean; test: boolean; trial?: Trial; onPlay: (level: number) => void; onLeave: () => void
 }) {
-  const { t } = useApp()
+  const { t, sound, toggleSound } = useApp()
+  const [shake, setShake] = useState(() => loadSave().shake)
+  const options = useRef<RendererOptions | null>(null)
   const [cards] = useState(() => ({ ...loadout(test), ...(trial && { champ: trial.champ, champLv: trial.lv }) }))
   const [perks] = useState(() => loadSave())
   const noAds = perks.noAds
@@ -78,15 +82,17 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
     if (trial) s.rage = 1
     battle.current = s
     const auto = test && new URLSearchParams(location.search).get('auto') === '1'
-    const renderer = createRenderer(el, {
+    const opts: RendererOptions = {
       labels: {
         level: t('levelShort', level), fire: t('fireGate'), ice: t('iceGate'), brass: t('brassGate'),
-        boss: boss ? t(`boss_${boss}`) : '', loot: t('lootTime'), gears: loadSave().gears,
+        boss: boss ? t(`boss_${boss}`) : '', loot: t('lootTime'), gears: loadSave().gears, surge: t('waveSurge'),
       },
-      shake: loadSave().shake && !matchMedia('(prefers-reduced-motion: reduce)').matches,
+      shake: loadSave().shake && !calm(),
       onCoin: coinSound,
       gold: perks.goldOn,
-    })
+    }
+    options.current = opts
+    const renderer = createRenderer(el, opts)
     let shown = '', endedFor = 0, hold = 0
     let chest: ChestTier | null = test ? chestFor(level) : null
     setMusic(false)
@@ -138,7 +144,8 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Escape') return pause(!paused.current)
-      if (e.code === 'Space') {
+      // While paused, Space belongs to the focused dialog button.
+      if (e.code === 'Space' && !paused.current) {
         e.preventDefault()
         if (!e.repeat) input.current.summon = true
       }
@@ -197,6 +204,12 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
     input.current.pointer = -1
     setHud((h) => ({ ...h, phase: 'play', close: false }))
   })
+  const toggleShake = () => {
+    click()
+    patchSave({ shake: !shake })
+    setShake(!shake)
+    if (options.current) options.current.shake = !shake && !calm()
+  }
   const toggleSpeed = () => {
     speed.current = fast ? 1 : 2
     writeSave({ ...loadSave(), speed2: !fast })
@@ -217,8 +230,8 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
           <button className={`scarab-btn ${hud.rage >= 1 && hud.phase === 'play' ? 'ready' : ''}`}
             aria-disabled={hud.rage < 1} aria-label={`${t(CHAMP_NAME[champ])} ${Math.round(hud.rage * 100)}%`}
             onPointerDown={() => { input.current.summon = true }}>
-            <i style={{ width: `${hud.rage * 100}%` }} />
-            <span>{t(CHAMP_NAME[champ])}</span>
+            <i className="rage-ring" style={{ '--rage': hud.rage } as React.CSSProperties}><ChampIcon champ={champ} /></i>
+            <span><b>{t(CHAMP_NAME[champ])}</b><em>{Math.round(hud.rage * 100)}%</em></span>
           </button>
         </>
       )}
@@ -227,7 +240,7 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
           ×2
         </button>
       )}
-      {hud.hint && (
+      {hud.hint && !isPaused && (
         <div className="drag-hint">
           <b>{t('dragHint')}</b>
           <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -237,12 +250,29 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
         </div>
       )}
       {isPaused && !over && (
-        <div className="veil">
-          <div className="modal result" role="dialog" aria-modal="true" aria-label={t('pause')}>
-            <h2>{t('pause')}</h2>
-            <button className="cta" onClick={() => { click(); pause(false) }}>{t('resume')}</button>
-            <button className="row" onClick={() => onPlay(level)}><span>{t('retry')}</span><b>↻</b></button>
-            <button className="link" onClick={onLeave}>{t('toLobby')}</button>
+        <div className="veil pause-veil">
+          <div className="pause-panel" role="dialog" aria-modal="true" aria-label={t('pause')}>
+            <h2 className="pause-ribbon"><span>{t('pause')}</span></h2>
+            <p className="pause-badge">{t('levelShort', level)} · {t('enemyHpLeft', hud.fortPct)}</p>
+            <div className="pause-quick">
+              <button className="pause-tool" aria-pressed={sound} onClick={() => { click(); toggleSound() }}>
+                <i>{sound ? <SoundIcon /> : <MuteIcon />}</i>
+                <span>{t('sound')}</span><b>{t(sound ? 'soundOn' : 'soundOff')}</b>
+              </button>
+              <button className="pause-tool" aria-pressed={shake} onClick={toggleShake}>
+                <i><ShakeIcon /></i>
+                <span>{t('shake')}</span><b>{t(shake ? 'soundOn' : 'soundOff')}</b>
+              </button>
+              <button className="pause-tool close" onClick={() => { click(); pause(false) }}>
+                <i><CloseIcon /></i>
+                <span>{t('close')}</span><b>ESC</b>
+              </button>
+            </div>
+            <button className="bevel amber" onClick={() => { click(); pause(false) }}><PlayIcon size={26} /><span>{t('resume')}</span></button>
+            <div className="pause-pair">
+              <button className="bevel sage" onClick={() => { click(); onPlay(level) }}><RetryIcon size={20} /><span>{t('retry')}</span></button>
+              <button className="bevel brick" onClick={() => { click(); onLeave() }}><GateIcon size={22} /><span>{t('toLobby')}</span></button>
+            </div>
           </div>
         </div>
       )}

@@ -49,6 +49,8 @@ const locale: Locale = {
     resume: "계속하기",
     retry: "다시 하기",
     next: "다음 단계",
+    enemyHpLeft: "적 요새 {n}%",
+    waveSurge: "적의 반격!",
     toLobby: "로비로",
     winTitle: "승리!",
     loseTitle: "패배…",

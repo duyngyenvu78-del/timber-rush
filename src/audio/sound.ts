@@ -135,6 +135,10 @@ export function playEvents(events: GameEvent[]) {
     else if (type === 'bomb' || type === 'burn') sfx.boom(ctx)
     else if (type === 'warn' && ready(ctx, 'warn', 0.5)) sfx.chime(ctx, [880, 880, 880], 0.16)
     else if (type === 'web') sfx.crack(ctx)
+    // War drums: a counter-attack is coming.
+    else if (type === 'surge' && ready(ctx, 'surge', 0.8)) {
+      for (const d of [0, 0.22, 0.44]) { tone(ctx, 'sine', 140, 55, 0.2, 0.3, d); hiss(ctx, 'lowpass', 420, 1, 0.09, 0.12, d) }
+    } else if (type === 'wave') sfx.slam(ctx)
     else if (type === 'break' || type === 'bossDown') { sfx.slam(ctx); sfx.crack(ctx) }
     else if (type === 'rage') sfx.chime(ctx, [523, 784], 0.09)
     else if (type === 'near' && ready(ctx, 'near', 1)) sfx.chime(ctx, [311, 262], 0.14)

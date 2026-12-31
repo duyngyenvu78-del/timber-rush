@@ -33,6 +33,9 @@ export const SkipIcon = icon(<path d="M5 5l8 7-8 7zM17 5v14" />)
 export const LockIcon = icon(<><rect {...soft} x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>)
 export const CalendarIcon = icon(<><rect {...soft} x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4M9 13h6l-3 6" /></>)
 export const QuestIcon = icon(<><rect {...soft} x="5" y="4" width="14" height="17" rx="2" /><path d="M9 3h6v3H9zM8.5 11l1.5 1.5 3-3M8.5 17l1.5 1.5 3-3" /></>)
+export const PlayIcon = icon(<path fill="currentColor" d="M8 5l11 7-11 7z" />)
+export const RetryIcon = icon(<path strokeWidth="2.8" d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M18.5 2.5v4.8h-4.8" />)
+export const ShakeIcon = icon(<><rect {...soft} x="8" y="4" width="8" height="16" rx="2" /><path d="M4.5 8v8M2 10.5v3M19.5 8v8M22 10.5v3" /></>)
 export const BackIcon = icon(<path strokeWidth="3" d="M19 12H6M11 5.500L4.500 12l6.500 6.500" />)
 
 /* ---------- shop illustrations: layered toy pieces, dark wood outline, light from the top left ---------- */
@@ -132,3 +135,35 @@ export const PassArt = () => <Art body={(p) => <>
   <circle fill="#fff" stroke="none" cx="30" cy="48" r="2" />
   {shine('M13 39v11M11 30h10')}
 </>} />
+
+/* ---------- the giant on the battle button ---------- */
+
+export function ChampIcon({ champ }: { champ: 'scarab' | 'turtle' | 'dragonfly' }) {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true" stroke="#3d2413" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
+      {champ === 'scarab' ? (
+        <>
+          <path fill="none" d="M12 24l-7-3M12 31l-8 1M15 37l-6 7M36 24l7-3M36 31l8 1M33 37l6 7" />
+          <path fill="#ffd45a" d="M21 15C16 12 14 8 15 3c3 4 5 5 7 6l2 4 2-4c2-1 4-2 7-6 1 5-1 9-6 12z" />
+          <ellipse fill="#c97a1e" cx="24" cy="19" rx="10" ry="6" />
+          <path fill="#f4a632" d="M12 27c0-5 5-7 12-7s12 2 12 7c0 10-5 17-12 17S12 37 12 27z" />
+          <path fill="none" d="M24 21v22" />
+          <path fill="none" stroke="#fff1b8" d="M17 28c0 4 1 7 3 9" />
+        </>
+      ) : champ === 'turtle' ? (
+        <>
+          <ellipse fill="#b5cf7e" cx="24" cy="9" rx="7" ry="7" />
+          <path fill="#b5cf7e" d="M10 18l-6-3 2 9zM38 18l6-3-2 9zM11 36l-5 7 9-2zM37 36l5 7-9-2z" />
+          <ellipse fill="#8a5c2e" cx="24" cy="28" rx="16" ry="15" />
+          <path fill="#c99a62" d="M24 18l8 5v10l-8 5-8-5V23z" />
+        </>
+      ) : (
+        <>
+          <path fill="#bfeee8" d="M24 19C14 8 3 8 4 15s10 9 20 8zM24 19c10-11 21-11 20-4s-10 9-20 8zM24 25c-9-1-18 3-16 8s11 1 16-6zM24 25c9-1 18 3 16 8s-11 1-16-6z" />
+          <rect fill="#2f9c93" x="20.500" y="17" width="7" height="27" rx="3.500" />
+          <circle fill="#46c2b5" cx="24" cy="13" r="7" />
+        </>
+      )}
+    </svg>
+  )
+}

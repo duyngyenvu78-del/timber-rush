@@ -6,9 +6,11 @@ export const RED_Y = 640
 export const CANNON_Y = 690
 export const CANNON_MIN = 36
 export const CANNON_MAX = W - 36
-export const MAX_UNITS = 280
+export const MAX_UNITS = 340
+/** Plain beetles beyond this are folded into one already marching. */
+export const MAX_ENEMIES = 150
 /** Slots the player may not fill, so enemies can always arrive. */
-export const ENEMY_RESERVE = 40
+export const ENEMY_RESERVE = 100
 export const LOOT_TIME = 6
 export const FIRE_MULT = 1.6
 
@@ -129,6 +131,14 @@ export interface Boss extends Omit<BossDef, 'web' | 'kami'> {
 export interface Warning { type: 'web' | 'kami'; x: number; side: -1 | 1; t: number }
 export interface Bomb { x: number; y: number; t: number }
 
+export interface SurgeDef {
+  /** Seconds to the first wave, then between waves. */
+  first: number
+  every: number
+  /** Armoured beetles leading each wave. */
+  armored: number
+}
+
 export interface LevelDef {
   id: number
   /** 1..5: which of the five toy biomes. */
@@ -139,12 +149,16 @@ export interface LevelDef {
   spawners: SpawnerDef[]
   boss?: BossDef
   gears: number
+  /** Health of one plain beetle; 1 when absent. */
+  tough?: number
+  /** Counter-attacks: regular waves, plus reinforcements at 65% and 30% health. */
+  surge?: SurgeDef
 }
 
 export type EventType =
   | 'shot' | 'gate' | 'eat' | 'clash' | 'kill' | 'boom' | 'wall' | 'fort' | 'crack' | 'scarab'
   | 'bossShot' | 'bossDown' | 'enemyShot' | 'near' | 'break' | 'coin' | 'win' | 'lose' | 'rage'
-  | 'charge' | 'blocked' | 'warn' | 'web' | 'bomb' | 'bossHit' | 'burn' 
+  | 'charge' | 'blocked' | 'warn' | 'web' | 'bomb' | 'bossHit' | 'burn' | 'surge' | 'wave'
 export interface GameEvent { type: EventType; x: number; y: number; n?: number }
 
 export type Phase = 'play' | 'loot' | 'win' | 'lose'
@@ -180,6 +194,14 @@ export interface State {
   /** A web currently locking one side's gates. */
   web: { side: -1 | 1; t: number } | null
   bombs: Bomb[]
+  /** Seconds to the next regular wave. */
+  surgeT: number
+  /** A counter-attack on its way: it pours out when `t` runs out. */
+  incoming: { t: number; kind: 'wave' | 'rush' } | null
+  /** Seconds the fortress keeps flashing after a wave leaves it. */
+  surgeFx: number
+  /** Health marks (65%, 30%) already answered with reinforcements. */
+  reinforced: number
   fortHp: number
   crack: number
   cannonX: number

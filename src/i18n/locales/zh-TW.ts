@@ -49,6 +49,8 @@ const locale: Locale = {
     resume: "繼續",
     retry: "再玩一次",
     next: "下一關",
+    enemyHpLeft: "敵方堡壘 {n}%",
+    waveSurge: "敵軍反撲！",
     toLobby: "返回大廳",
     winTitle: "勝利！",
     loseTitle: "失敗了",

@@ -15,7 +15,7 @@ export function DemoBattle() {
     const order = [2, 4, 3]
     let round = 0, over = 0
     let s = createState(order[0])
-    const renderer = createRenderer(el, { bare: true, labels: { level: '', fire, ice, brass, boss: '', loot: '', gears: 0 } })
+    const renderer = createRenderer(el, { bare: true, labels: { level: '', fire, ice, brass, boss: '', loot: '', gears: 0, surge: '' } })
     return runLoop(el, renderer, (dt) => {
       step(s, botInput(s))
       renderer.handle(s.events)

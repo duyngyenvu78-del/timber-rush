@@ -49,6 +49,8 @@ const locale: Locale = {
     resume: "เล่นต่อ",
     retry: "เล่นอีกครั้ง",
     next: "ด่านถัดไป",
+    enemyHpLeft: "ป้อมศัตรู {n}%",
+    waveSurge: "ศัตรูบุกกลับ!",
     toLobby: "กลับล็อบบี้",
     winTitle: "ชนะแล้ว!",
     loseTitle: "พ่ายแพ้",

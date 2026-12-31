@@ -1,6 +1,6 @@
 /** Deterministic battle simulation. No DOM: the renderer and audio only read State and its events. */
 import {
-  CANNON_MAX, CANNON_MIN, CANNON_Y, ENEMY_RESERVE, FIRE_MULT, FORT_Y, H, LOOT_TIME, MAX_UNITS, RED_Y, STEP, W,
+  CANNON_MAX, CANNON_MIN, CANNON_Y, ENEMY_RESERVE, FIRE_MULT, FORT_Y, H, LOOT_TIME, MAX_ENEMIES, MAX_UNITS, RED_Y, STEP, W,
   isChamp, type Boss, type CannonKind, type ChampKind, type EnemyKind, type EventType, type Gate, type Input,
   type LevelDef, type SoldierKind, type State, type Unit, type UnitKind, type Wall,
 } from './types.ts'
@@ -14,6 +14,12 @@ const BOSS_R = 46
 export const SHIELD_HALF = 1.05
 export const shieldAngle = (b: Boss) => b.t * 1.5
 export const WARN_TIME = 1.2
+export const SURGE_WARN = 1
+/** A wave is this many ordinary volleys from every cannon at once. */
+export const SURGE_SIZE = 1.8
+const REINFORCE_AT = [0.65, 0.3]
+/** A red gate is hungry again this soon after eating its fill. */
+const SUB_REFILL = 0.45
 const WEB_TIME = 4
 const SLOW_TIME = 2.5
 const SLOW = 0.45
@@ -57,6 +63,7 @@ export function createState(def: LevelDef | number, loadout: Loadout = {}): Stat
       webT: (level.boss.web ?? 0) * 0.8, kamiT: (level.boss.kami ?? 0) * 0.9, hurt: 0,
     } : null,
     cannon, champ, soldier, mods: cardMods(soldier, cannonLv, soldierLv, champLv), warnings: [], web: null, bombs: [],
+    surgeT: level.surge?.first ?? 0, incoming: null, surgeFx: 0, reinforced: 0,
     fortHp: level.fortHp, crack: 0,
     cannonX: W / 2, recoil: 0, firing: false, fireCool: 0,
     rage: 0, lootT: 0, coins: 0, shots: 0, nextId: 1, seed: 20260101 + level.id, events: [],
@@ -101,8 +108,9 @@ export function spawn(s: State, kind: UnitKind, x: number, y: number, from?: Uni
   const st = STATS[kind]
   const hp = share ?? st.hp
   let mine = 0
-  if (team === 0) for (const u of s.units) if (u.team === 0 && !u.dead) mine++
-  const full = s.units.length >= MAX_UNITS || (team === 0 && mine >= MAX_UNITS - ENEMY_RESERVE)
+  for (const u of s.units) if (u.team === team && !u.dead) mine++
+  // Armoured beetles keep their own shape until the field itself is full.
+  const full = s.units.length >= MAX_UNITS || (team === 0 ? mine >= MAX_UNITS - ENEMY_RESERVE : kind !== 'armored' && mine >= MAX_ENEMIES)
   if (full && !champ) {
     const host = from ?? s.units.findLast((u) => u.team === team && !isChamp(u.kind) && !u.dead)
     if (host) { host.hp += hp; return null }
@@ -173,7 +181,7 @@ function applyGate(s: State, g: Gate, u: Unit) {
       if (u.hp <= 0.001) u.dead = true
       emit(s, 'eat', u.x, g.y)
     }
-    if (g.charge === 0) g.cool = g.op === 'add' ? 1.3 : 1.6
+    if (g.charge === 0) g.cool = g.op === 'add' ? 1.3 : SUB_REFILL
   }
 }
 
@@ -194,26 +202,30 @@ function breakFort(s: State) {
   s.warnings = []
   s.web = null
   s.bombs = []
+  s.incoming = null
+  s.surgeFx = 0
   for (const u of s.units) if (u.team === 1) { u.dead = true; emit(s, 'kill', u.x, u.y) }
   s.units = s.units.filter((u) => !u.dead)
   emit(s, 'break', W / 2, FORT_Y - 60)
 }
 
-function hitFort(s: State, dmg: number, x: number) {
+/** A giant's own blows (`rage` false) never charge the call for the next one. */
+function hitFort(s: State, dmg: number, x: number, rage = true) {
   const before = s.fortHp
   s.fortHp = Math.max(0, s.fortHp - dmg)
-  addRage(s, (before - s.fortHp) * 0.0006)
+  // By share of the fortress, so a tougher one does not hand out giants faster.
+  if (rage) addRage(s, ((before - s.fortHp) / s.level.fortHp) * 0.3)
   emit(s, 'fort', x, FORT_Y, before - s.fortHp)
   const stage = Math.min(3, Math.floor((1 - s.fortHp / s.level.fortHp) * 4))
   if (stage > s.crack) { s.crack = stage; emit(s, 'crack', x, FORT_Y - 40) }
   if (s.fortHp <= 0) breakFort(s)
 }
 
-function hitBoss(s: State, b: Boss, dmg: number) {
+function hitBoss(s: State, b: Boss, dmg: number, rage = true) {
   emit(s, 'bossHit', b.x, b.y - 30, Math.min(dmg, b.hp))
   b.hp = Math.max(0, b.hp - dmg)
   b.hurt = 1
-  addRage(s, dmg * 0.0008)
+  if (rage) addRage(s, dmg * 0.0008)
   if (b.hp <= 0) {
     emit(s, 'bossDown', b.x, b.y)
     s.boss = null
@@ -245,7 +257,7 @@ function hurt(s: State, u: Unit, dmg: number) {
   u.hp -= dmg
   if (u.hp > 0.001 || u.dead) return
   u.dead = true
-  if (u.team === 1) addRage(s, u.kind === 'armored' ? 0.06 : 0.012)
+  if (u.team === 1) addRage(s, u.kind === 'armored' ? 0.035 : 0.0065)
   emit(s, 'kill', u.x, u.y, u.team)
 }
 
@@ -314,15 +326,16 @@ function moveDragonfly(s: State, u: Unit) {
 }
 
 function dropBombs(s: State) {
-  for (let i = s.bombs.length - 1; i >= 0; i--) {
+  // A bomb that fells the fortress clears the rest of the list under our feet.
+  for (let i = s.bombs.length - 1; i >= 0 && i < s.bombs.length; i--) {
     const m = s.bombs[i]
     if ((m.t -= STEP) > 0) continue
     s.bombs.splice(i, 1)
     emit(s, 'bomb', m.x, m.y)
     near(m.x, m.y, 46, (e) => { if (Math.hypot(e.x - m.x, e.y - m.y) < 46 + e.r) hurt(s, e, 4 * s.mods.champ) })
     for (const sp of s.spawners) if (m.y < FORT_Y + 40 && Math.abs(sp.x - m.x) < 40) sp.stun = 3
-    if (s.boss) { if (Math.hypot(s.boss.x - m.x, s.boss.y - m.y) < BOSS_R + 24) hitBoss(s, s.boss, 14 * s.mods.champ) }
-    else if (s.phase === 'play' && m.y < FORT_Y + 40) hitFort(s, s.level.fortHp * CHAMPS.dragonfly.fort * s.mods.champ, m.x)
+    if (s.boss) { if (Math.hypot(s.boss.x - m.x, s.boss.y - m.y) < BOSS_R + 24) hitBoss(s, s.boss, 14 * s.mods.champ, false) }
+    else if (s.phase === 'play' && m.y < FORT_Y + 40) hitFort(s, s.level.fortHp * CHAMPS.dragonfly.fort * s.mods.champ, m.x, false)
   }
 }
 
@@ -414,7 +427,7 @@ function moveSoldier(s: State, u: Unit, cover: Unit[]) {
     }
     emit(s, 'clash', u.x, u.y)
     if (u.fire) explode(s, u.x, u.y)
-    hitBoss(s, b, champ ? 110 * s.mods.champ : u.hp * (u.fire ? FIRE_MULT : 1))
+    hitBoss(s, b, champ ? 110 * s.mods.champ : u.hp * (u.fire ? FIRE_MULT : 1), !champ)
     return
   }
   if (u.y <= FORT_Y + u.r) {
@@ -422,7 +435,7 @@ function moveSoldier(s: State, u: Unit, cover: Unit[]) {
     if (s.boss) return // the fortress stays sealed while its boss stands
     if (u.fire) explode(s, u.x, u.y)
     const share = isChamp(u.kind) ? CHAMPS[u.kind].fort : 0
-    hitFort(s, share ? Math.max(40, s.level.fortHp * share) * s.mods.champ : u.hp * (u.fire ? FIRE_MULT : 1), u.x)
+    hitFort(s, share ? Math.max(40, s.level.fortHp * share) * s.mods.champ : u.hp * (u.fire ? FIRE_MULT : 1), u.x, !share)
   }
 }
 
@@ -490,7 +503,60 @@ function moveWorld(s: State) {
 }
 
 function launch(s: State, kind: EnemyKind, x: number, y: number) {
-  spawn(s, kind, x, y)
+  const tough = s.level.tough ?? 1
+  // Armour and speed grow more slowly than a plain beetle's shell.
+  const hp = kind === 'enemy' ? tough : STATS[kind].hp * (1 + (tough - 1) * 0.5)
+  spawn(s, kind, x, y, undefined, hp)
+}
+
+/** A cluster fans out from its cannon in ranks of four. */
+function volley(s: State, kind: EnemyKind, x: number, count: number) {
+  for (let i = 0; i < count; i++) {
+    const wide = Math.min(4, count - ((i / 4) | 0) * 4)
+    launch(s, kind, x + ((i % 4) - (wide - 1) / 2) * 24 + (random(s) - 0.5) * 12, FORT_Y + 14 + ((i / 4) | 0) * 17 + random(s) * 10)
+  }
+}
+
+/** Health of whatever the army is attacking right now, 0..1. */
+export const targetHealth = (s: State) => (s.boss ? s.boss.hp / s.boss.max : s.fortHp / s.level.fortHp)
+
+function counterAttack(s: State) {
+  const def = s.level.surge
+  if (!def) return
+  s.surgeFx = Math.max(0, s.surgeFx - STEP)
+  s.surgeT -= STEP
+  const health = targetHealth(s)
+  if (!s.incoming) {
+    // Reinforcements answer each health mark once; a slain boss leaves the fortress its own two.
+    const mark = REINFORCE_AT[s.reinforced % 2]
+    const boss = s.level.boss !== undefined && s.boss === null
+    if (boss && s.reinforced < 2) s.reinforced = 2
+    if (s.reinforced < (boss ? 4 : 2) && health <= mark) {
+      s.reinforced++
+      s.incoming = { t: SURGE_WARN, kind: 'rush' }
+    } else if (s.surgeT <= 0) {
+      s.surgeT += def.every
+      s.incoming = { t: SURGE_WARN, kind: 'wave' }
+    } else return
+    emit(s, 'surge', W / 2, FORT_Y)
+    return
+  }
+  if ((s.incoming.t -= STEP) > 0) return
+  const { kind } = s.incoming
+  s.incoming = null
+  s.surgeFx = 1.4
+  const lanes = s.spawners.map((sp) => sp.x)
+  if (!lanes.length) lanes.push(W / 2)
+  const size = Math.round(s.spawners.reduce((n, sp) => n + (sp.kind === 'enemy' ? sp.count : 0), 0) * SURGE_SIZE)
+  // Armour leads the way.
+  for (let i = 0; i < def.armored; i++) launch(s, 'armored', W / 2 + (i - (def.armored - 1) / 2) * 120 + (random(s) - 0.5) * 40, FORT_Y + 58)
+  if (kind === 'wave') lanes.forEach((x, i) => volley(s, 'enemy', x, Math.floor((size + i) / lanes.length)))
+  else {
+    // Reinforcements are fast: runners down every lane, and a smaller pack behind them.
+    for (const x of lanes) volley(s, 'bomber', x, 2)
+    lanes.forEach((x, i) => volley(s, 'enemy', x, Math.floor((size / 2 + i) / lanes.length)))
+  }
+  emit(s, 'wave', W / 2, FORT_Y)
 }
 
 function enemyFire(s: State) {
@@ -499,7 +565,7 @@ function enemyFire(s: State) {
     if (sp.stun > 0) { sp.stun -= STEP; continue }
     if ((sp.t -= STEP) > 0) continue
     sp.t += sp.every
-    for (let i = 0; i < sp.count; i++) launch(s, sp.kind, sp.x + (i - (sp.count - 1) / 2) * 22 + (random(s) - 0.5) * 14, FORT_Y + 14 + random(s) * 18)
+    volley(s, sp.kind, sp.x, sp.count)
     sp.recoil = 1
     emit(s, 'enemyShot', sp.x, FORT_Y)
   }
@@ -562,6 +628,8 @@ export function revive(s: State): boolean {
   s.web = null
   for (const sp of s.spawners) sp.t = Math.max(sp.t, 2.5)
   if (s.boss) { s.boss.fireT += 2.5; s.boss.kamiT += 2.5; s.boss.webT += 2.5 }
+  s.incoming = null
+  s.surgeT = Math.max(s.surgeT, 5)
   emit(s, 'bomb', W / 2, RED_Y - 60)
   return true
 }
@@ -593,7 +661,10 @@ export function step(s: State, input: Input) {
     emit(s, 'shot', s.cannonX, MUZZLE_Y)
   }
   if (input.summon) summonChamp(s)
-  if (s.phase === 'play') enemyFire(s)
+  if (s.phase === 'play') {
+    enemyFire(s)
+    counterAttack(s)
+  }
 
   fillGrid(s)
   const cover = s.units.filter((u) => u.kind === 'turtle')

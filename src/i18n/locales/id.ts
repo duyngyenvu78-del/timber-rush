@@ -49,6 +49,8 @@ const locale: Locale = {
     resume: "LANJUTKAN",
     retry: "MAIN LAGI",
     next: "LEVEL BERIKUTNYA",
+    enemyHpLeft: "Benteng musuh {n}%",
+    waveSurge: "SERANGAN BALIK!",
     toLobby: "Ke lobi",
     winTitle: "MENANG!",
     loseTitle: "KALAH",

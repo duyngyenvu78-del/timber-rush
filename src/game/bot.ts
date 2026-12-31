@@ -1,5 +1,5 @@
 /** A plain autopilot: drives the background demo, ?auto=1 and the balance tests. */
-import { CANNON_Y, RED_Y, W, type Gate, type Input, type State } from './types.ts'
+import { CANNON_MAX, CANNON_MIN, CANNON_Y, RED_Y, W, type Gate, type Input, type State } from './types.ts'
 import { chargeBonus, gateLocked } from './sim.ts'
 
 const worth = (g: Gate) =>
@@ -27,5 +27,16 @@ export function botInput(s: State): Input {
   const lane = s.warnings.find((w) => w.type === 'kami')
   if (lane) target = lane.x
   if (threat) target = threat.x
+  // Step round any red gate that will be in the way when the volley gets there.
+  for (const g of s.gates) {
+    // One above the beetle being shot at never gets in the way.
+    if (g.op !== 'sub' || (threat && threat.y > g.y)) continue
+    const eta = (CANNON_Y - 44 - g.y) / 98
+    const at = g.amp ? g.baseX + Math.sin((s.time + eta) * (g.speed ?? 1) + (g.phase ?? 0)) * g.amp : g.x
+    const half = g.w / 2 + 12
+    if (Math.abs(target - at) >= half) continue
+    const left = at - half, right = at + half
+    target = left < CANNON_MIN || (right <= CANNON_MAX && target > at) ? right : left
+  }
   return { x: target, firing: true, summon: s.rage >= 1 }
 }

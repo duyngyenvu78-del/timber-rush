@@ -54,7 +54,7 @@ try {
   await tap('.arena > .cta')
   await shot('07-battle')
   await tap('.pause-btn')
-  await tap('.veil .link')
+  await tap('.veil .bevel.brick')
   await tap('.topbar .settings-btn')
   await shot('08-settings')
   await tap('.veil .round-btn')
