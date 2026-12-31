@@ -85,9 +85,11 @@ function Language() {
 }
 
 /** Shared by the entry gate and the lobby. `children` are the rows only the lobby has. */
-export function SettingsModal({ onClose, onReplayIntro, onDemo, children }: {
+export function SettingsModal({ onClose, onReplayIntro, onExit, onDemo, children }: {
   onClose: () => void
   onReplayIntro: () => void
+  /** Only the lobby can go back to the title screen. */
+  onExit?: () => void
   /** The gate redraws its backdrop when this changes. */
   onDemo?: (on: boolean) => void
   children?: ReactNode
@@ -108,6 +110,7 @@ export function SettingsModal({ onClose, onReplayIntro, onDemo, children }: {
         <span>{t('demo')}</span>{onOff(demo)}
       </button>
       <button className="row" onClick={onReplayIntro}><span>{t('replayIntro')}</span><b>▶</b></button>
+      {onExit && <button className="row to-title" onClick={onExit}><span>{t('backToTitle')}</span><b>⌂</b></button>}
       {children}
       <a className="row" href={`./privacy.html?lang=${lang === 'vi' ? 'vi' : 'en'}`} target="_blank" rel="noreferrer">
         <span>{t('privacy')}</span><b>›</b>

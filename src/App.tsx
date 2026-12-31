@@ -10,7 +10,7 @@ import { BattleScreen } from './screens/BattleScreen.tsx'
 import { SplashScreen } from './screens/SplashScreen.tsx'
 import { EntryGate } from './screens/EntryGate.tsx'
 import { IntroCutscene } from './screens/IntroCutscene.tsx'
-import { LobbyScreen } from './screens/LobbyScreen.tsx'
+import { LobbyScreen, type TabId } from './screens/LobbyScreen.tsx'
 import { SandboxStore } from './ui/SandboxStore.tsx'
 import type { Trial } from './screens/actions.ts'
 
@@ -56,6 +56,7 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
     testBattle ? 'battle' : query.get('skipSplash') === '1' && !previewSplash ? start : 'splash',
   )
   const [battle, setBattle] = useState<Battle>(testBattle ?? { level: 1, loot: false, test: false, run: 0 })
+  const [tab, setTab] = useState<TabId>('arena')
   const [afterIntro, setAfterIntro] = useState<'gate' | 'lobby'>('lobby')
 
   const [languageMode, setMode] = useState<LangMode>(initial.languageMode)
@@ -139,7 +140,9 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
     setScreen(afterIntro)
   }, [afterIntro])
 
+  const toGate = useCallback(() => { click(); setScreen('gate') }, [])
   const fight = useCallback((level: number, trial?: Trial) => {
+    setTab('arena')
     setBattle((b) => ({ level, loot: false, test: b.test, run: b.run + 1, trial }))
     setScreen('battle')
   }, [])
@@ -160,7 +163,7 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
         />
       )}
       {screen === 'intro' && <IntroCutscene onDone={introDone} />}
-      {screen === 'lobby' && <LobbyScreen onReplayIntro={() => playIntro('lobby')} onFight={fight} />}
+      {screen === 'lobby' && <LobbyScreen tab={tab} onTab={setTab} onExit={toGate} onReplayIntro={() => playIntro('lobby')} onFight={fight} />}
       {screen === 'battle' && <BattleScreen key={battle.run} {...battle} onPlay={fight} onLeave={leaveBattle} />}
     </AppContext.Provider>
   )

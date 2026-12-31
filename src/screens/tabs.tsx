@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useApp } from '../app-context.ts'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
 import { GearIcon, LockIcon } from '../ui/Icons.tsx'
+import { TabHead } from '../ui/TabHead.tsx'
 import { RewardMark } from '../ui/RewardMark.tsx'
 import { useReward } from '../ui/useReward.ts'
 import { adsAvailable } from '../monetization/hooks.ts'
@@ -39,9 +40,9 @@ function CardRow({ id, slot, save, act }: Actions & { id: CardId; slot: Slot }) 
         <p>{t(`note_${id}`)}</p>
         <p className="stat">{card.level ? `${t('lv', card.level)}/${MAX_LEVEL} · ${stats}` : t('locked')}</p>
         {card.level < MAX_LEVEL && (
-          <span className="bar" title={t('shards')}>
+          <span className="bar" title={t('shards')} aria-label={`${t('shards')} ${card.shards}/${cost.shards}`}>
             <i style={{ width: `${Math.min(1, card.shards / cost.shards) * 100}%` }} />
-            <em>{t('shards')} {card.shards}/{cost.shards}</em>
+            <em>◆ {card.shards}/{cost.shards}</em>
           </span>
         )}
       </div>
@@ -66,12 +67,13 @@ export function CardsTab(actions: Actions) {
   const { t } = useApp()
   return (
     <section className="page">
-      <h2>{t('tabCards')}</h2>
-      <p className="lead">{t('cardsLead')}</p>
+      <TabHead title={t('tabCards')} />
       {GROUPS.map(([slot, title]) => (
         <div className="group" key={slot}>
           <h4>{t(title)}</h4>
-          {CARD_GROUPS[slot].map((id) => <CardRow key={id} id={id} slot={slot} {...actions} />)}
+          <div className="trio">
+            {CARD_GROUPS[slot].map((id) => <CardRow key={id} id={id} slot={slot} {...actions} />)}
+          </div>
         </div>
       ))}
     </section>
@@ -155,9 +157,10 @@ function FoeRow({ id, level, seen, name, note }: { id: Foe; level: number; seen:
   const { t } = useApp()
   const art = useMemo(() => foeArt(id), [id])
   return (
-    <article className={`item ${seen ? '' : 'locked'}`}>
+    <article className={`item stack ${seen ? '' : 'locked'}`}>
       <span className="token portrait">{seen ? <SceneCanvas draw={art} label={name} /> : <LockIcon size="50%" />}</span>
-      <div><h3>{seen ? name : t('unmet')}</h3><p>{seen ? note : t('fromLevel', level)}</p></div>
+      <h3>{seen ? name : t('unmet')}</h3>
+      <p>{seen ? note : t('fromLevel', level)}</p>
     </article>
   )
 }
@@ -169,14 +172,17 @@ export function BookTab({ save }: Actions) {
   const shelf = useMemo(() => musicBoxShelf(count), [count])
   return (
     <section className="page">
-      <h2>{t('tabBook')}</h2>
-      <p className="lead">{t('bookLead')}</p>
+      <TabHead title={t('tabBook')} />
       <h4>{t('bookPieces', count)}</h4>
       <div className="paper shelf"><SceneCanvas draw={shelf} label={t('musicBox')} /></div>
       <h4>{t('bookFoes')}</h4>
-      {FOES.map((f) => <FoeRow key={f.id} {...f} seen={save.level >= f.level} name={t(`foe_${f.id}`)} note={t(`foe_${f.id}d`)} />)}
+      <div className="trio">
+        {FOES.map((f) => <FoeRow key={f.id} {...f} seen={save.level >= f.level} name={t(`foe_${f.id}`)} note={t(`foe_${f.id}d`)} />)}
+      </div>
       <h4>{t('bookBosses')}</h4>
-      {BOSSES.map((b) => <FoeRow key={b.id} {...b} seen={save.level >= b.level} name={t(`boss_${b.id}`)} note={t(`boss_${b.id}d`)} />)}
+      <div className="trio">
+        {BOSSES.map((b) => <FoeRow key={b.id} {...b} seen={save.level >= b.level} name={t(`boss_${b.id}`)} note={t(`boss_${b.id}d`)} />)}
+      </div>
       <h4>{t('bookStory')}</h4>
       <div className="paper"><h3>{story.title}</h3><p>{story.synopsis}</p></div>
       <h4>{t('bookAreas')}</h4>

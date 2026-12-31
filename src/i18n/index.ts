@@ -66,7 +66,7 @@ const vi = {
   foe_enemyd: 'Đi thành đàn, một lính gỗ đổi một bọ.', foe_armoredd: 'Lớn và chậm, cần nhiều lính mới hạ.', foe_bomberd: 'Lao rất nhanh theo làn được báo trước.',
   boss_pincerd: 'Khiên xoay chặn hạt dẻ: canh khe hở.', boss_cactusd: 'Liên tục thả bọ cảm tử.', boss_crabd: 'Phun tơ khóa cổng một bên.',
   boss_furnaced: 'Vừa khóa cổng vừa thả cảm tử.', boss_kingd: 'Có đủ mọi chiêu của bốn tướng.',
-  secSpecial: 'Gói đặc biệt', secMarket: 'Chợ Ngày (không tốn tiền thật)',
+  secSpecial: 'Gói đặc biệt', secMarket: 'Chợ Ngày',
   p_first_purchase: 'Gói Nạp Đầu', p_first_purchased: 'Pháo Lửa Nung + 300 Hổ Phách + 1 Rương Hoàng Gia',
   p_no_ads_vip: 'Bỏ Quảng Cáo & Tốc ×2', p_no_ads_vipd: 'Nhận thưởng ngay không cần xem, mở vĩnh viễn nút ×2',
   p_timber_pass: 'Vé Mùa Hộp Nhạc', p_timber_passd: '20 mốc Hoàng Gia, mốc cuối tặng Pháo Vàng',
@@ -83,6 +83,7 @@ const vi = {
   autoByLocation: 'Tự động theo vị trí', autoShort: 'Tự động', manualShort: 'Chọn tay', fromDevice: 'Theo thiết bị', refreshLocation: 'Cập nhật lại vị trí',
   refreshing: 'Đang cập nhật…', locationUpdated: 'Đã cập nhật vị trí', locationFailed: 'Chưa lấy được vị trí, thử lại sau', locationNote: 'Chỉ dùng mã quốc gia ẩn danh, không dùng GPS.', langChoice: 'Tùy chọn ngôn ngữ',
   skinGold: 'Pháo Hạt Dẻ Vàng Hoàng Kim', privacy: 'Quyền riêng tư',
+  backToTitle: 'Về Trang Bìa', bestValue: '×{n} GIÁ TRỊ', resetIn: 'Làm mới sau {n}', vipTitle: 'Bỏ QC & ×2', vipShort: 'Nhận ngay QC · Mở ×2 tốc', passShort: '20 mốc · Pháo Vàng', giftReady: 'Có quà', getMore: 'Mua thêm {n}',
 }
 export type Dict = typeof vi
 export type Key = keyof Dict
@@ -140,7 +141,7 @@ const en: Dict = {
   foe_enemyd: 'Comes in packs: one soldier for one beetle.', foe_armoredd: 'Big and slow, takes many soldiers.', foe_bomberd: 'Charges fast down a marked lane.',
   boss_pincerd: 'A turning shield blocks nuts: find the gap.', boss_cactusd: 'Keeps sending kamikazes.', boss_crabd: 'Webs lock one side’s gates.',
   boss_furnaced: 'Webs and kamikazes together.', boss_kingd: 'Every trick of the other four.',
-  secSpecial: 'Special packs', secMarket: 'Daily Market (no real money)',
+  secSpecial: 'Special packs', secMarket: 'Daily Market',
   p_first_purchase: 'Starter Pack', p_first_purchased: 'Ember Cannon + 300 Amber + 1 Royal Chest',
   p_no_ads_vip: 'No Ads & ×2 Speed', p_no_ads_vipd: 'Rewards without watching, plus ×2 battles for good',
   p_timber_pass: 'Music Box Pass', p_timber_passd: '20 Royal tiers, the last gives the Golden Cannon',
@@ -157,6 +158,7 @@ const en: Dict = {
   autoByLocation: 'Automatic by location', autoShort: 'Auto', manualShort: 'Manual', fromDevice: 'Device', refreshLocation: 'Refresh location',
   refreshing: 'Refreshing…', locationUpdated: 'Location updated', locationFailed: 'Could not get location, try later', locationNote: 'Uses only an anonymous country code, never GPS.', langChoice: 'Language choice',
   skinGold: 'Golden Chestnut Cannon', privacy: 'Privacy',
+  backToTitle: 'Title screen', bestValue: '×{n} VALUE', resetIn: 'Resets in {n}', vipTitle: 'No Ads & ×2', vipShort: 'Instant ad rewards · ×2 speed', passShort: '20 tiers · Gold Cannon', giftReady: 'Gift ready', getMore: 'Get more {n}',
 }
 
 export interface Locale { dict: Dict; story: Story }

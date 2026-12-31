@@ -264,7 +264,7 @@ async function smoke(chrome) {
     await nav(5)
     await shot('15-journal')
     await nav(3)
-    await tap('.topbar .round-btn')
+    await tap('.topbar .settings-btn')
     await shot('16-settings')
     await closeModal()
 
@@ -325,7 +325,7 @@ async function smoke(chrome) {
       await nav(1)
       await shot('06-shop')
       await nav(3)
-      await tap('.topbar .round-btn')
+      await tap('.topbar .settings-btn')
       await shot('16-settings')
     }
   })

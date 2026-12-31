@@ -55,7 +55,7 @@ try {
   await shot('07-battle')
   await tap('.pause-btn')
   await tap('.veil .link')
-  await tap('.topbar .round-btn')
+  await tap('.topbar .settings-btn')
   await shot('08-settings')
   await tap('.veil .round-btn')
   for (const [i, name] of [[1, 'shop'], [2, 'cards'], [4, 'workshop'], [5, 'book']]) {

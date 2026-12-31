@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../app-context.ts'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
 import { Modal } from '../ui/Modal.tsx'
-import { AmberIcon, BoltIcon, BoxIcon, GearIcon, LockIcon } from '../ui/Icons.tsx'
+import { AmberArt, AmberIcon, BundleArt, ChestArt, GearIcon, GiftArt, LockIcon, PassArt, ShardArt, VipArt } from '../ui/Icons.tsx'
+import { TabHead } from '../ui/TabHead.tsx'
 import { useNow } from '../ui/useNow.ts'
 import { cardArt, chestArt } from '../art/workshop.ts'
 import {
-  AMBER_PACK, OFFERS, PASS_TIERS, buyOffer, canClaimFree, claimFree, claimPass, grantPurchase, hasGoldSkin, offerRefusal, ownsProduct,
-  passReward, passState, restorePurchases, shardTarget, type CardId, type OfferId, type PassTrack, type ProductId, type Reward, type Slot,
+  AMBER_PACK, OFFERS, PASS_TIERS, STARTER_AMBER, buyOffer, canClaimFree, claimFree, claimPass, grantPurchase, hasGoldSkin, offerRefusal, ownsProduct,
+  passReward, passState, restorePurchases, shardTarget, type OfferId, type PassTrack, type ProductId, type Reward, type Slot,
 } from '../game/meta.ts'
 import { billingAvailable, priceLabel, purchase, restore } from '../monetization/hooks.ts'
 import { country } from '../platform/geo.ts'
@@ -42,36 +43,37 @@ function usePrice() {
 
 /* ---------- paid packs ---------- */
 
-function ProductPicture({ id }: { id: ProductId }) {
-  if (id === 'first_purchase') return <span className="token plain"><SceneCanvas draw={cardArt('ember')} /></span>
-  if (id === 'no_ads_vip') return <span className="token red"><BoltIcon size="65%" /></span>
-  if (id === 'timber_pass') return <span className="token sage"><BoxIcon size="65%" /></span>
-  return <span className="token amber"><AmberIcon size="60%" /></span>
-}
-
-function ProductRow({ id, save, take, onPass }: Pick<Actions, 'save' | 'take'> & { id: ProductId; onPass?: () => void }) {
+/** The price button of a paid product, or the owned mark in its place. */
+function Buy({ id, save, take, big }: Pick<Actions, 'save' | 'take'> & { id: ProductId; big?: boolean }) {
   const { t } = useApp()
   const price = usePrice()
   const [busy, setBusy] = useState(false)
-  const owned = ownsProduct(save, id)
-  const amber = AMBER_PACK * (save.amberPackBought ? 1 : 2)
   const buy = async () => {
     click()
     setBusy(true)
     if (await purchase(id)) take((s, at) => grantPurchase(s, id, at), t(`p_${id}`))
     setBusy(false)
   }
+  if (ownsProduct(save, id)) return <b className="owned">{t('owned')}</b>
+  if (!billingAvailable()) return null
+  return <button className={`mini gold buy ${big ? 'big' : ''}`} disabled={busy} onClick={() => void buy()}>{price(id)}</button>
+}
+
+function StarterCard(actions: Pick<Actions, 'save' | 'take'>) {
+  const { t } = useApp()
   return (
-    <article className="item product" data-sku={id}>
-      <ProductPicture id={id} />
+    <article className="item hero" data-sku="first_purchase">
+      <span className="ribbon-tag">{t('bestValue', 4)}</span>
+      <BundleArt />
       <div>
-        <h3>{t(`p_${id}`)}{id === 'amber_pack' && !save.amberPackBought && <em>{t('firstDouble')}</em>}</h3>
-        <p>{t(`p_${id}d`, amber)}</p>
-        {onPass && <button className="link pass-open" onClick={() => { click(); onPass() }}>{t('passOpen')}</button>}
+        <h3>{t('p_first_purchase')}</h3>
+        <ul>
+          <li>{t('card_ember')}</li>
+          <li><AmberIcon size="1.1em" />+{STARTER_AMBER}</li>
+          <li>{t('chest_royal')}</li>
+        </ul>
       </div>
-      {owned ? <b className="owned">{t('owned')}</b> : billingAvailable() && (
-        <button className="mini go price buy" disabled={busy} onClick={() => void buy()}>{price(id)}</button>
-      )}
+      <Buy id="first_purchase" big {...actions} />
     </article>
   )
 }
@@ -123,10 +125,30 @@ function PassModal({ save, act, take, onClose }: Actions & { onClose: () => void
 
 /* ---------- the free market (gears and amber only) ---------- */
 
-function OfferPicture({ id, target }: { id: OfferId; target?: CardId }) {
-  if (id === 'amber') return <span className="token amber"><AmberIcon size="60%" /></span>
-  const draw = target ? cardArt(target) : chestArt(id.replace('Chest', '') as 'wood' | 'bronze' | 'royal', false)
-  return <span className="token plain"><SceneCanvas draw={draw} /></span>
+/** Time left until local midnight, when the market's gift comes back. */
+function untilTomorrow(now: number) {
+  const next = new Date(now)
+  next.setHours(24, 0, 0, 0)
+  const minutes = Math.ceil((next.getTime() - now) / 60_000)
+  return [Math.floor(minutes / 60), minutes % 60].map((v) => String(v).padStart(2, '0')).join(':')
+}
+
+function OfferTile({ id, save, take, children }: Pick<Actions, 'save' | 'take'> & { id: OfferId; children?: ReactNode }) {
+  const { t } = useApp()
+  const o = OFFERS.find((o) => o.id === id)!
+  const slot = id.endsWith('Shards') ? (id.replace('Shards', '') as Slot) : undefined
+  const no = offerRefusal(save, id)
+  return (
+    <article className="item stack" data-offer={id}>
+      {slot ? <ShardArt slot={slot} /> : id === 'amber' ? <AmberArt /> : <ChestArt tier={id.replace('Chest', '') as 'wood' | 'bronze' | 'royal'} />}
+      {children ?? <h3>{t(`offer_${id}`)}</h3>}
+      {slot && <p>{t('forCard', t(`card_${shardTarget(save, slot)}`))}</p>}
+      {no && <p className="warn">{t(`need_${no}`)}</p>}
+      <button className="mini price" disabled={!!no} onClick={() => { click(); take((s) => buyOffer(s, id)) }}>
+        {o.gears ? <><GearIcon size="1.1em" />{o.gears}</> : <><AmberIcon size="1.1em" />{o.amber}</>}
+      </button>
+    </article>
+  )
 }
 
 export function ShopTab(actions: Actions) {
@@ -136,41 +158,68 @@ export function ShopTab(actions: Actions) {
   const [pass, setPass] = useState(false)
   const closePass = useCallback(() => setPass(false), [])
   const restored = useRestore(actions)
+  const market = useRef<HTMLDivElement>(null)
   const free = canClaimFree(save, now)
   const paid = billingAvailable()
+  const vip = paid || save.noAds
+  const first = !save.amberPackBought
+  const reset = untilTomorrow(now)
   return (
     <section className="page shop">
-      <h2>{t('tabShop')}</h2>
-      <p className="lead">{t('shopLead')}</p>
-      <h4>{t('secSpecial')}</h4>
-      {!save.starterBought && paid && <ProductRow id="first_purchase" save={save} take={take} />}
-      {(paid || save.noAds) && <ProductRow id="no_ads_vip" save={save} take={take} />}
-      {/* The free track of the pass is open to everyone, store or not. */}
-      <ProductRow id="timber_pass" save={save} take={take} onPass={() => setPass(true)} />
-      {paid && <ProductRow id="amber_pack" save={save} take={take} />}
-      <h4>{t('secMarket')}</h4>
-      <article className="item">
-        <span className="token wood"><BoxIcon size="60%" /></span>
+      <TabHead title={t('tabShop')}>
+        {free && (
+          <button className="badge" onClick={() => { click(); market.current?.scrollIntoView({ behavior: 'smooth' }) }}>
+            <GiftArt />{t('giftReady')}
+          </button>
+        )}
+      </TabHead>
+      {!save.starterBought && paid && <StarterCard save={save} take={take} />}
+      <div className={`duo ${vip ? '' : 'single'}`}>
+        {vip && (
+          <article className="item stack product" data-sku="no_ads_vip">
+            <VipArt />
+            <h3>{t('vipTitle')}</h3>
+            <p>{t('vipShort')}</p>
+            <Buy id="no_ads_vip" save={save} take={take} />
+          </article>
+        )}
+        {/* The free track of the pass is open to everyone, store or not. */}
+        <article className="item stack product" data-sku="timber_pass">
+          <PassArt />
+          <h3>{t('p_timber_pass')}</h3>
+          <p>{t('passShort')}</p>
+          <button className="mini pass-open" onClick={() => { click(); setPass(true) }}>{t('passOpen')}</button>
+          <Buy id="timber_pass" save={save} take={take} />
+        </article>
+      </div>
+      <h4>{t('amber')}</h4>
+      <div className="duo">
+        {paid && (
+          <article className="item stack gems" data-sku="amber_pack">
+            {first && <em>{t('firstDouble')}</em>}
+            <AmberArt pile />
+            <strong>+{AMBER_PACK * (first ? 2 : 1)}</strong>
+            <h3>{t('p_amber_pack')}</h3>
+            <Buy id="amber_pack" save={save} take={take} />
+          </article>
+        )}
+        <OfferTile id="amber" save={save} take={take}>
+          <strong>+5</strong>
+          <h3>{t('amber')}</h3>
+        </OfferTile>
+      </div>
+      <div className="market-head" ref={market}>
+        <h4>{t('secMarket')}</h4>
+        <span aria-label={t('resetIn', reset)} title={t('resetIn', reset)}>↻ {reset}</span>
+      </div>
+      <article className="item gift">
+        <GiftArt />
         <div><h3>{t('freeGift')}</h3>{!free && <p>{t('freeGiftDone')}</p>}</div>
         <button className="mini go price free" disabled={!free} onClick={() => { click(); take(claimFree, t('freeGift')) }}>{t(free ? 'take' : 'done')}</button>
       </article>
-      {OFFERS.map((o) => {
-        const target = o.id.endsWith('Shards') ? shardTarget(save, o.id.replace('Shards', '') as Slot) : undefined
-        const no = offerRefusal(save, o.id)
-        return (
-          <article className="item" key={o.id}>
-            <OfferPicture id={o.id} target={target} />
-            <div>
-              <h3>{t(`offer_${o.id}`)}</h3>
-              <p>{target ? t('forCard', t(`card_${target}`)) : t(o.id === 'amber' ? 'amberNote' : 'toSlot')}</p>
-              {no && <p className="warn">{t(`need_${no}`)}</p>}
-            </div>
-            <button className="mini price" disabled={!!no} onClick={() => { click(); take((s) => buyOffer(s, o.id)) }}>
-              {o.gears ? <><GearIcon size="1.1em" />{o.gears}</> : <><AmberIcon size="1.1em" />{o.amber}</>}
-            </button>
-          </article>
-        )
-      })}
+      <div className="trio">
+        {OFFERS.filter((o) => o.id !== 'amber').map((o) => <OfferTile key={o.id} id={o.id} save={save} take={take} />)}
+      </div>
       {paid && <button className="row restore" onClick={restored.run}><span>{t('restore')}</span><b>↻</b></button>}
       {restored.note && <p className="note" role="status">{restored.note}</p>}
       {pass && <PassModal save={save} act={act} take={take} onClose={closePass} />}
