@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { CloseIcon } from './Icons.tsx'
 
 export function Modal({ title, closeLabel, onClose, children }: {
@@ -9,7 +10,8 @@ export function Modal({ title, closeLabel, onClose, children }: {
     addEventListener('keydown', esc)
     return () => removeEventListener('keydown', esc)
   }, [onClose])
-  return (
+  // Portalled to the game frame, so a popup opened from inside a tab still covers the whole screen.
+  return createPortal(
     <div className="veil" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <header>
@@ -18,6 +20,7 @@ export function Modal({ title, closeLabel, onClose, children }: {
         </header>
         {children}
       </div>
-    </div>
+    </div>,
+    document.getElementById('root')!,
   )
 }

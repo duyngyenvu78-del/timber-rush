@@ -5,16 +5,22 @@ import { coinSound, playEvents } from '../audio/sound.ts'
 import { botInput } from '../game/bot.ts'
 import { LEVELS, springFor } from '../game/levels.ts'
 import { isCannon, isChampId, isSoldier } from '../game/arsenal.ts'
-import { bumpQuest, chestFor, loadoutOf, type ChestTier } from '../game/meta.ts'
-import { createLootState, createState, reward, step, type Loadout } from '../game/sim.ts'
-import { CANNON_MAX, CANNON_MIN, W, type Phase } from '../game/types.ts'
+import { bumpQuest, chestFor, loadoutOf, tripleGears, type ChestTier } from '../game/meta.ts'
+import { createLootState, createState, nearMiss, reward, revive, step, type Loadout } from '../game/sim.ts'
+import { CANNON_MAX, CANNON_MIN, W, type Phase, type State } from '../game/types.ts'
 import { createRenderer } from '../render/canvas.ts'
 import { loadSave, recordWin, writeSave } from '../storage.ts'
 import { runLoop } from '../ui/runLoop.ts'
+import { RewardMark } from '../ui/RewardMark.tsx'
+import { useReward } from '../ui/useReward.ts'
+import { adsAvailable } from '../monetization/hooks.ts'
+import type { Trial } from './actions.ts'
 
 interface Hud { phase: Phase; rage: number; fortPct: number; gears: number; hint: boolean; springs: number
   /** Chest dropped by a win; null when all slots were taken. */
-  chest: ChestTier | null }
+  chest: ChestTier | null
+  /** A defeat close enough to be revived. */
+  close: boolean }
 
 /** A short freeze when a boss falls, in seconds. */
 const HIT_STOP = 0.14
@@ -35,11 +41,19 @@ const KEYS: Record<string, 'left' | 'right' | 'fire'> = {
 }
 const clampX = (x: number) => Math.min(CANNON_MAX, Math.max(CANNON_MIN, x))
 
-export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
-  level: number; loot: boolean; test: boolean; onPlay: (level: number) => void; onLeave: () => void
+export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
+  level: number; loot: boolean; test: boolean; trial?: Trial; onPlay: (level: number) => void; onLeave: () => void
 }) {
   const { t } = useApp()
-  const [cards] = useState(() => loadout(test))
+  const [cards] = useState(() => ({ ...loadout(test), ...(trial && { champ: trial.champ, champLv: trial.lv }) }))
+  const [perks] = useState(() => loadSave())
+  const noAds = perks.noAds
+  const watch = useReward(noAds)
+  const [fast, setFast] = useState(noAds && perks.speed2)
+  const speed = useRef(fast ? 2 : 1)
+  const battle = useRef<State | null>(null)
+  const revived = useRef(false)
+  const [tripled, setTripled] = useState(false)
   const champ = cards.champ ?? 'scarab'
   const area = LEVELS[level - 1].area
   const boss = LEVELS[level - 1].boss?.kind
@@ -47,7 +61,7 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
   const input = useRef({ x: W / 2, pointer: -1, lastX: 0, keys: new Set<string>(), summon: false, moved: false, tapAt: 0, tapX: 0 })
   const paused = useRef(false)
   const [isPaused, setPaused] = useState(false)
-  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot, springs: 0, chest: null })
+  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot, springs: 0, chest: null, close: false })
   const over = hud.phase === 'win' || hud.phase === 'lose'
 
   const pause = useCallback((on: boolean) => {
@@ -60,6 +74,9 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
   useEffect(() => {
     const el = canvas.current!
     const s = loot ? createLootState() : createState(level, cards)
+    // A borrowed giant is ready to be called from the first second.
+    if (trial) s.rage = 1
+    battle.current = s
     const auto = test && new URLSearchParams(location.search).get('auto') === '1'
     const renderer = createRenderer(el, {
       labels: {
@@ -68,6 +85,7 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
       },
       shake: loadSave().shake && !matchMedia('(prefers-reduced-motion: reduce)').matches,
       onCoin: coinSound,
+      gold: perks.goldOn,
     })
     let shown = '', endedFor = 0, hold = 0
     let chest: ChestTier | null = test ? chestFor(level) : null
@@ -103,10 +121,13 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
         // A test battle shows what the win would give without banking it.
         springs: s.phase === 'win' ? new Set([...loadSave().springs, springFor(level)].filter(Boolean)).size : 0,
         chest: s.phase === 'win' ? chest : null,
+        close: s.phase === 'lose' && nearMiss(s),
       }
+      // A revived battle has to run its own ending delay again.
+      if (!ended) endedFor = 0
       const key = JSON.stringify(next)
       if (key !== shown) { shown = key; setHud(next) }
-    }, () => s, { paused: () => paused.current })
+    }, () => s, { paused: () => paused.current, speed: () => speed.current })
     return () => {
       stop()
       setMusic(true)
@@ -165,6 +186,23 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
     if (e.pointerId === input.current.pointer) input.current.pointer = -1
   }
 
+  const canReward = noAds || adsAvailable()
+  const triple = () => void watch('loot_x3_gears', () => {
+    writeSave(tripleGears(loadSave(), hud.gears).meta)
+    setTripled(true)
+  })
+  const comeBack = () => void watch('revive_knockback', () => {
+    if (!battle.current || !revive(battle.current)) return
+    revived.current = true
+    input.current.pointer = -1
+    setHud((h) => ({ ...h, phase: 'play', close: false }))
+  })
+  const toggleSpeed = () => {
+    speed.current = fast ? 1 : 2
+    writeSave({ ...loadSave(), speed2: !fast })
+    setFast(!fast)
+  }
+
   return (
     <div className="screen battle" data-area={area} onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}
       onContextMenu={(e) => e.preventDefault()}>
@@ -183,6 +221,11 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
             <span>{t(CHAMP_NAME[champ])}</span>
           </button>
         </>
+      )}
+      {!over && noAds && (
+        <button className={`round-btn speed-btn ${fast ? 'on' : ''}`} aria-pressed={fast} aria-label={t('speed')} onClick={() => { click(); toggleSpeed() }}>
+          ×2
+        </button>
       )}
       {hud.hint && (
         <div className="drag-hint">
@@ -207,7 +250,16 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
         <div className="veil">
           <div className="modal result" role="dialog" aria-modal="true" aria-label={t(hud.phase === 'win' ? 'winTitle' : 'loseTitle')}>
             <h2>{t(hud.phase === 'win' ? 'winTitle' : 'loseTitle')}</h2>
-            <p>{hud.phase === 'win' ? t('reward', hud.gears) : t('fortLeft', hud.fortPct)}</p>
+            <p>{hud.phase === 'lose' ? t('fortLeft', hud.fortPct) : tripled ? t('x3Done', hud.gears * 3) : t('reward', hud.gears)}</p>
+            {hud.phase === 'win' && !tripled && canReward && (
+              <button className="row bonus x3" onClick={() => { click(); triple() }}><span>{t('x3Gears')}</span><b><RewardMark noAds={noAds} /></b></button>
+            )}
+            {hud.phase === 'lose' && hud.close && !revived.current && canReward && (
+              <>
+                <p>{t('reviveNote')}</p>
+                <button className="row bonus revive" onClick={() => { click(); comeBack() }}><span>{t('revive')}</span><b><RewardMark noAds={noAds} /></b></button>
+              </>
+            )}
             {hud.phase === 'win' && springFor(level) > 0 && <p className="spring-won">{t('springWon', hud.springs)}</p>}
             {hud.phase === 'win' && <p>{hud.chest ? t('chestWon', t(`chest_${hud.chest}`)) : t('chestFull')}</p>}
             {hud.phase === 'win' && level < LEVELS.length

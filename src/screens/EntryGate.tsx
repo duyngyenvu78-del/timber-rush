@@ -6,6 +6,7 @@ import { keyArtScene, type Look } from '../art/scenes.ts'
 import type { Ctx } from '../art/prims.ts'
 import { DemoBattle } from '../ui/DemoBattle.tsx'
 import { loadSave, patchSave } from '../storage.ts'
+import { LangModal } from '../ui/LangModal.tsx'
 
 /** Drop a painted poster at public/art/keyart-cover.png (then rebuild) to replace the drawn one. */
 function useCover() {
@@ -20,7 +21,8 @@ function useCover() {
 }
 
 export function EntryGate({ onEnter, onIntro }: { onEnter: () => void; onIntro: () => void }) {
-  const { t, lang, sound, toggleLang, toggleSound } = useApp()
+  const { t, lang, sound, toggleSound } = useApp()
+  const [picking, setPicking] = useState(false)
   const cover = useCover()
   const [demo, setDemo] = useState(() => loadSave().demo && !matchMedia('(prefers-reduced-motion: reduce)').matches)
   const draw = useCallback((x: Ctx, w: number, h: number, time: number, look: Look) => {
@@ -43,8 +45,8 @@ export function EntryGate({ onEnter, onIntro }: { onEnter: () => void; onIntro: 
           aria-label={`${t('sound')}: ${t(sound ? 'soundOn' : 'soundOff')}`}>
           {sound ? <SoundIcon /> : <MuteIcon />}
         </button>
-        <button className="round-btn lang" onClick={toggleLang} aria-label={t('language')}>
-          {lang.toUpperCase()}
+        <button className="round-btn lang" onClick={() => setPicking(true)} aria-label={t('language')}>
+          {lang.slice(-2).toUpperCase()}
         </button>
       </div>
       <header className="ribbon">
@@ -62,6 +64,7 @@ export function EntryGate({ onEnter, onIntro }: { onEnter: () => void; onIntro: 
         <button className="link" onClick={onIntro}>{t('watchIntro')}</button>
         <small className="version">v{__APP_VERSION__}</small>
       </div>
+      {picking && <LangModal onClose={() => setPicking(false)} />}
     </div>
   )
 }

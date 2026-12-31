@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { LEVELS, springFor } from '../src/game/levels.ts'
 import {
-  SHIELD_HALF, WARN_TIME, createLootState, createState, gateLocked, heat, passGates, reward, shieldAngle, spawn, step, summonChamp,
+  SHIELD_HALF, WARN_TIME, createLootState, createState, gateLocked, heat, nearMiss, revive, passGates, reward, shieldAngle, spawn, step, summonChamp,
 } from '../src/game/sim.ts'
 import { CANNONS, CHAMPS, DRAGONFLY_BOMBS, isCannon, isChampId } from '../src/game/arsenal.ts'
 import { loadSave, recordWin, writeSave } from '../src/storage.ts'
 import {
-  AFK_CAP, CARD_IDS, CHEST_TIME, LOGIN_GIFTS, MAX_LEVEL, QUEST_IDS, addChest, afkPending, afkRate, buyOffer, cardCost, chestFor, claimAfk,
-  claimLogin, claimQuest, equipCard, loadoutOf, normalizeMeta, openChest, questState, rushCost, startUnlock, upgradeCard, upgradeWork, winBattle, workCost,
+  AFK_CAP, CARD_IDS, CHEST_TIME, LOGIN_GIFTS, chestReady, MAX_LEVEL, QUEST_IDS, addChest, afkPending, afkRate, buyOffer, cardCost, chestFor, claimAfk,
+  claimLogin, claimQuest, equipCard,
+  AMBER_PACK, claimFree, claimPass, claimQuickAfk, grantPurchase, hasGoldSkin, passState, quickAfkLeft, restorePurchases, speedUpChest, tripleGears, loadoutOf, normalizeMeta, openChest, questState, rushCost, startUnlock, upgradeCard, upgradeWork, winBattle, workCost,
 } from '../src/game/meta.ts'
 import { botInput } from '../src/game/bot.ts'
 import {
@@ -565,4 +566,111 @@ test('market trades only gears and amber, and never overfills', () => {
   assert.deepEqual([pack.meta.cards.twin.shards, pack.meta.gears], [10, 200])
   assert.equal(buyOffer(m, 'royalChest'), null)
   assert.equal(buyOffer({ ...m, chestSlots: chest.meta.chestSlots.map((c) => c ?? { tier: 'wood', readyAt: null }) }, 'woodChest'), null)
+})
+
+/* ---------- Prompt 5: store, rewarded placements, pass, revive, languages ---------- */
+
+const T0 = new Date(2027, 0, 5, 12).getTime()
+const meta = (extra = {}) => normalizeMeta(extra, T0)
+
+test('old saves get an empty store: nothing bought, pass at zero', () => {
+  const m = meta({ gears: 50 })
+  assert.equal(m.noAds || m.starterBought || m.passPremium || m.goldOn, false)
+  assert.equal(m.passWins, 0)
+  assert.deepEqual(m.passClaimed, { free: [], royal: [] })
+})
+
+test('starter pack: ember cannon, 300 amber and a royal chest, once', () => {
+  const got = grantPurchase(meta(), 'first_purchase', T0)
+  assert.equal(got.meta.cards.ember.level, 1)
+  assert.equal(got.meta.amber, 303)
+  assert.equal(got.meta.chestSlots.filter((c) => c?.tier === 'royal').length, 1)
+  assert.equal(grantPurchase(got.meta, 'first_purchase', T0), null)
+})
+
+test('starter pack with all chest slots full opens the chest on the spot', () => {
+  const full = meta({ chestSlots: [{ tier: 'wood' }, { tier: 'wood' }, { tier: 'wood' }] })
+  const got = grantPurchase(full, 'first_purchase', T0)
+  assert.ok(got.meta.amber > 303 && got.meta.gears > 0)
+  assert.equal(got.meta.amber - full.amber, got.loot.amber)
+})
+
+test('amber pack doubles the first time only', () => {
+  const a = grantPurchase(meta(), 'amber_pack', T0).meta
+  assert.equal(a.amber, 3 + AMBER_PACK * 2)
+  assert.equal(grantPurchase(a, 'amber_pack', T0).meta.amber, a.amber + AMBER_PACK)
+})
+
+test('restore brings back what lasts, never amber or chests', () => {
+  const { meta: m, restored } = restorePurchases(meta(), ['first_purchase', 'no_ads_vip', 'timber_pass', 'amber_pack'])
+  assert.equal(restored, 3)
+  assert.ok(m.noAds && m.passPremium && m.starterBought && m.cards.ember.level === 1)
+  assert.equal(m.amber, 3)
+  assert.equal(restorePurchases(m, ['no_ads_vip']).restored, 0)
+})
+
+test('rewarded: triple gears, chest −2h, quick idle gears twice a day', () => {
+  assert.equal(tripleGears(meta({ gears: 100 }), 40).meta.gears, 180)
+  const m = meta({ chestSlots: [{ tier: 'royal', readyAt: T0 + 3 * 3600_000 }, { tier: 'wood', readyAt: T0 + 60_000 }, { tier: 'wood' }] })
+  assert.equal(speedUpChest(m, 0, T0).chestSlots[0].readyAt, T0 + 3600_000)
+  assert.ok(chestReady(speedUpChest(m, 1, T0).chestSlots[1], T0 - 1000), 'ready even to a clock that ticks once a second')
+  assert.equal(speedUpChest(m, 2, T0), null, 'a chest that is not counting cannot be sped up')
+  const once = claimQuickAfk(meta(), T0)
+  assert.equal(once.loot.gears, afkRate(meta()) * 2)
+  const twice = claimQuickAfk(once.meta, T0).meta
+  assert.equal(quickAfkLeft(twice, T0), 0)
+  assert.equal(claimQuickAfk(twice, T0), null)
+  assert.equal(quickAfkLeft(twice, T0 + 86_400_000), 2)
+})
+
+test('free market gift once a day', () => {
+  const got = claimFree(meta(), T0)
+  assert.equal(claimFree(got.meta, T0), null)
+  assert.ok(claimFree(got.meta, T0 + 86_400_000))
+})
+
+test('pass: wins open tiers, royal needs the pass, tier 20 gives the golden cannon', () => {
+  let m = winBattle(meta(), 1, 10, T0).meta
+  assert.equal(passState(m, 1, 'free'), 'ready')
+  assert.equal(passState(m, 1, 'royal'), 'premium')
+  assert.equal(passState(m, 2, 'free'), 'locked')
+  m = claimPass(m, 1, 'free', T0).meta
+  assert.equal(claimPass(m, 1, 'free', T0), null)
+  for (let i = 0; i < 30; i++) m = winBattle(m, 1, 0, T0).meta
+  assert.equal(m.passWins, 20)
+  m = grantPurchase(m, 'timber_pass', T0).meta
+  assert.ok(!hasGoldSkin(m))
+  const skin = claimPass(m, 20, 'royal', T0)
+  assert.ok(skin.loot.skin && skin.meta.goldOn && hasGoldSkin(skin.meta))
+})
+
+test('near-miss revive throws every beetle back and the battle goes on', () => {
+  const s = bare({ fortHp: 100 })
+  s.fortHp = 30
+  const bug = spawn(s, 'enemy', 200, RED_Y - 2)
+  run(s, 1)
+  assert.equal(s.phase, 'lose')
+  assert.ok(nearMiss(s))
+  assert.ok(revive(s))
+  assert.equal(s.phase, 'play')
+  assert.ok(bug.y < 260)
+  assert.equal(revive(s), false, 'only a lost battle can be revived')
+  s.fortHp = 90
+  assert.ok(!nearMiss(s))
+})
+
+test('browser language tags map to a supported language, never ru', async () => {
+  const { LANGS, detectLang } = await import('../src/i18n.ts')
+  assert.equal(LANGS.length, 12)
+  assert.ok(!LANGS.includes('ru'))
+  for (const [tag, want] of [['vi-VN', 'vi'], ['zh-Hant-HK', 'zh-TW'], ['zh', 'zh-CN'], ['pt-BR', 'pt'], ['in-ID', 'id'], ['ru-RU', 'en']]) {
+    assert.equal(detectLang(tag), want)
+  }
+})
+
+test('store prices follow the country, then the language', async () => {
+  const { priceLabel } = await import('../src/monetization/hooks.ts')
+  assert.equal(priceLabel('first_purchase', 'VN', 'en'), '25.000đ')
+  assert.equal(priceLabel('no_ads_vip', 'US', 'vi'), '$4.99')
+  assert.equal(priceLabel('timber_pass', null, 'vi'), '199.000đ')
 })

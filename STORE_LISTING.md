@@ -2,7 +2,7 @@
 
 Icon: `public/icons/icon-1024.png` (512: `icon-512.png`) · Social cover: `public/icons/og-cover-1200x630.png`
 
-> Bản mô tả này nói về game hoàn chỉnh. Trận đấu, cổng nguyên tố và 3 Khổng Lồ chưa có trong v0.1.0: chỉ đăng store khi các phần đó đã chơi được.
+> Đăng store: xem `BUILD_STORE.md`. Khai báo “Có quảng cáo” và “Mua trong ứng dụng”.
 
 ## Tiếng Việt (vi)
 

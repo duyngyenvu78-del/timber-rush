@@ -545,6 +545,27 @@ function bossAct(s: State, b: Boss) {
   }
 }
 
+/** A defeat that was this close (boss or fortress health left) may be revived. */
+export const NEAR_MISS = 0.4
+export const nearMiss = (s: State) => (s.boss ? s.boss.hp / s.boss.max : s.fortHp / s.level.fortHp) <= NEAR_MISS
+
+/** revive_knockback: every beetle is thrown back to the fortress and the guns hold their fire for a moment. */
+export function revive(s: State): boolean {
+  if (s.phase !== 'lose') return false
+  s.phase = 'play'
+  for (const u of s.units) {
+    if (u.team !== 1) continue
+    u.y = FORT_Y + 16 + (u.id % 5) * 9
+    u.vx = 0
+  }
+  s.warnings = []
+  s.web = null
+  for (const sp of s.spawners) sp.t = Math.max(sp.t, 2.5)
+  if (s.boss) { s.boss.fireT += 2.5; s.boss.kamiT += 2.5; s.boss.webT += 2.5 }
+  emit(s, 'bomb', W / 2, RED_Y - 60)
+  return true
+}
+
 /** Advance exactly one fixed step. */
 export function step(s: State, input: Input) {
   if (s.phase === 'win' || s.phase === 'lose') return

@@ -3,14 +3,13 @@ import { useApp } from '../app-context.ts'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
 import { SkipIcon } from '../ui/Icons.tsx'
 import { introAttack, introIgnite, introPeace } from '../art/scenes.ts'
-import { STORY } from '../data/story.ts'
 import { click } from '../audio.ts'
 
 const FRAMES = [introPeace, introAttack, introIgnite]
 const AUTO_MS = 5000
 
 export function IntroCutscene({ onDone }: { onDone: () => void }) {
-  const { t, lang } = useApp()
+  const { t, story } = useApp()
   const [i, setI] = useState(0)
   const last = i === FRAMES.length - 1
   const next = useCallback(() => (last ? onDone() : setI((n) => n + 1)), [last, onDone])
@@ -31,7 +30,7 @@ export function IntroCutscene({ onDone }: { onDone: () => void }) {
         {t('skip')} <SkipIcon size={18} />
       </button>
       <div className="caption">
-        <p aria-live="polite">{STORY[lang].intro[i]}</p>
+        <p aria-live="polite">{story.intro[i]}</p>
         <div className="dots">{FRAMES.map((_, n) => <i key={n} className={n === i ? 'on' : ''} />)}</div>
         <button className="link">{t(last ? 'tapStart' : 'tapNext')}</button>
       </div>

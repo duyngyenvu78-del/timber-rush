@@ -1,10 +1,17 @@
 /**
- * UI strings. `vi` is the source of truth: every other locale is typed as `Dict`,
- * so a missing or extra key fails `tsc`. To add a language, add it to LANGS and DICTS
- * (and its block in data/story.ts).
+ * UI strings. `vi` is the source of truth: every other locale is typed as `Dict`, so a missing or extra
+ * key fails `tsc`. `vi` and `en` ship in the main bundle; the rest are fetched when picked (src/locales).
+ * To add a language: a file in src/locales, then LANGS, LANG_NAMES and LOADERS here.
  */
-export const LANGS = ['vi', 'en'] as const
+import { STORY_EN, STORY_VI, type Story } from './data/story.ts'
+
+export const LANGS = ['vi', 'en', 'ja', 'ko', 'zh-CN', 'zh-TW', 'th', 'id', 'fr', 'de', 'es', 'pt'] as const
 export type Lang = (typeof LANGS)[number]
+/** Each language in its own words, for the picker. */
+export const LANG_NAMES: Record<Lang, string> = {
+  vi: 'Tiếng Việt', en: 'English', ja: '日本語', ko: '한국어', 'zh-CN': '简体中文', 'zh-TW': '繁體中文',
+  th: 'ไทย', id: 'Indonesia', fr: 'Français', de: 'Deutsch', es: 'Español', pt: 'Português',
+}
 
 const vi = {
   appTitle: 'Đại Bác Hạt Dẻ', gameName: 'ĐẠI BÁC HẠT DẺ', subName: 'Timber Rush',
@@ -26,7 +33,7 @@ const vi = {
   toLobby: 'Về sảnh', winTitle: 'THẮNG TRẬN!', loseTitle: 'THUA MẤT RỒI', fortLeft: 'Thành địch còn {n}% máu',
   reward: '+{n} Bánh Răng', demo: 'Trận mẫu phía sau',
   tabShop: 'Cửa Hàng', tabCards: 'Thẻ Bài', tabArena: 'Đấu Trường', tabWorkshop: 'Xưởng Gỗ', tabBook: 'Sổ Tay',
-  shopLead: 'Chợ của xưởng: đổi Bánh Răng và Hổ Phách lấy rương và Mảnh Thẻ.',
+  shopLead: 'Chợ của xưởng: gói đặc biệt và các món đổi bằng Bánh Răng, Hổ Phách.',
   cardsLead: 'Mở khóa và nâng cấp bằng Mảnh Thẻ + Bánh Răng, rồi trang bị cho trận sau.',
   workLead: 'Sửa từng món để xưởng tự đẻ Bánh Răng nhanh hơn.',
   bookLead: 'Những trang ghi chép của người thợ già.',
@@ -58,6 +65,21 @@ const vi = {
   foe_enemyd: 'Đi thành đàn, một lính gỗ đổi một bọ.', foe_armoredd: 'Lớn và chậm, cần nhiều lính mới hạ.', foe_bomberd: 'Lao rất nhanh theo làn được báo trước.',
   boss_pincerd: 'Khiên xoay chặn hạt dẻ: canh khe hở.', boss_cactusd: 'Liên tục thả bọ cảm tử.', boss_crabd: 'Phun tơ khóa cổng một bên.',
   boss_furnaced: 'Vừa khóa cổng vừa thả cảm tử.', boss_kingd: 'Có đủ mọi chiêu của bốn tướng.',
+  secSpecial: 'Gói đặc biệt', secMarket: 'Chợ Ngày (không tốn tiền thật)',
+  p_first_purchase: 'Gói Nạp Đầu', p_first_purchased: 'Pháo Lửa Nung + 300 Hổ Phách + 1 Rương Hoàng Gia',
+  p_no_ads_vip: 'Bỏ Quảng Cáo & Tốc ×2', p_no_ads_vipd: 'Nhận thưởng ngay không cần xem, mở vĩnh viễn nút ×2',
+  p_timber_pass: 'Vé Mùa Hộp Nhạc', p_timber_passd: '20 mốc Hoàng Gia, mốc cuối tặng Pháo Vàng',
+  p_amber_pack: 'Túi Hổ Phách', p_amber_packd: '+{n} Đá Hổ Phách', firstDouble: '×2 lần đầu', owned: '✓ Đã sở hữu',
+  freeGift: 'Quà chợ hôm nay', freeGiftDone: 'Mai có quà mới',
+  restore: 'Khôi phục gói mua', restored: 'Đã khôi phục {n} gói', restoreNone: 'Không có gói nào để khôi phục',
+  sandboxTitle: 'Giao dịch thử nghiệm', sandboxNote: 'Chưa trừ tiền thật', sandboxBuy: 'Xác nhận thử', cancel: 'Hủy',
+  adTitle: 'Quảng cáo mô phỏng', adNote: 'Bản thử trên web: phần thưởng đến sau {n} giây',
+  x3Gears: '×3 Bánh Răng', x3Done: 'Đã nhân ba: +{n} Bánh Răng', speedup: 'Cắt nhanh 2 giờ chờ',
+  trial: 'Dùng thử Khổng Lồ', trialLead: 'Miễn phí 1 trận, cấp {n}, Nộ đầy sẵn.', trialGo: 'Thử',
+  revive: 'HỒI SINH', reviveNote: 'Suýt thắng! Đẩy lùi toàn bộ quân địch',
+  quickAfk: 'Nhận nhanh 2 giờ', quickLeft: 'Còn {n} lượt hôm nay', speed: 'Tốc độ trận',
+  passLead: 'Mỗi trận thắng lên 1 mốc: {n}/20', passFree: 'Miễn phí', passRoyal: 'Hoàng Gia', passOpen: 'Xem mốc',
+  skinGold: 'Pháo Hạt Dẻ Vàng Hoàng Kim', privacy: 'Quyền riêng tư',
 }
 export type Dict = typeof vi
 export type Key = keyof Dict
@@ -82,7 +104,7 @@ const en: Dict = {
   toLobby: 'Back to lobby', winTitle: 'VICTORY!', loseTitle: 'OVERRUN', fortLeft: 'Enemy fortress at {n}% health',
   reward: '+{n} Gears', demo: 'Live battle backdrop',
   tabShop: 'Shop', tabCards: 'Cards', tabArena: 'Arena', tabWorkshop: 'Workshop', tabBook: 'Journal',
-  shopLead: 'The workshop market: trade Gears and Amber for chests and Card Shards.',
+  shopLead: 'The workshop market: special packs, plus goods for Gears and Amber.',
   cardsLead: 'Unlock and upgrade with Card Shards + Gears, then equip for the next battle.',
   workLead: 'Repair each piece so the workshop earns Gears faster.',
   bookLead: 'Pages from the old toymaker’s notes.',
@@ -114,13 +136,65 @@ const en: Dict = {
   foe_enemyd: 'Comes in packs: one soldier for one beetle.', foe_armoredd: 'Big and slow, takes many soldiers.', foe_bomberd: 'Charges fast down a marked lane.',
   boss_pincerd: 'A turning shield blocks nuts: find the gap.', boss_cactusd: 'Keeps sending kamikazes.', boss_crabd: 'Webs lock one side’s gates.',
   boss_furnaced: 'Webs and kamikazes together.', boss_kingd: 'Every trick of the other four.',
+  secSpecial: 'Special packs', secMarket: 'Daily Market (no real money)',
+  p_first_purchase: 'Starter Pack', p_first_purchased: 'Ember Cannon + 300 Amber + 1 Royal Chest',
+  p_no_ads_vip: 'No Ads & ×2 Speed', p_no_ads_vipd: 'Rewards without watching, plus ×2 battles for good',
+  p_timber_pass: 'Music Box Pass', p_timber_passd: '20 Royal tiers, the last gives the Golden Cannon',
+  p_amber_pack: 'Amber Pouch', p_amber_packd: '+{n} Amber', firstDouble: '×2 first time', owned: '✓ Owned',
+  freeGift: 'Today’s market gift', freeGiftDone: 'A new one tomorrow',
+  restore: 'Restore Purchases', restored: 'Purchases restored: {n}', restoreNone: 'Nothing to restore',
+  sandboxTitle: 'Test purchase', sandboxNote: 'No real money is charged', sandboxBuy: 'Confirm test', cancel: 'Cancel',
+  adTitle: 'Simulated ad', adNote: 'Web test build: your reward arrives in {n} seconds',
+  x3Gears: '×3 Gears', x3Done: 'Tripled: +{n} Gears', speedup: 'Skip 2 hours of waiting',
+  trial: 'Try a Giant', trialLead: 'One free battle at Lv. {n}, Rage already full.', trialGo: 'Try',
+  revive: 'REVIVE', reviveNote: 'So close! Throw every enemy back',
+  quickAfk: 'Collect 2 hours now', quickLeft: '{n} left today', speed: 'Battle speed',
+  passLead: 'Each win opens a tier: {n}/20', passFree: 'Free', passRoyal: 'Royal', passOpen: 'View tiers',
+  skinGold: 'Golden Chestnut Cannon', privacy: 'Privacy',
 }
 
-export const DICTS: Record<Lang, Dict> = { vi, en }
+export interface Locale { dict: Dict; story: Story }
+
+const loaded: Partial<Record<Lang, Locale>> = { vi: { dict: vi, story: STORY_VI }, en: { dict: en, story: STORY_EN } }
+const LOADERS: Record<Exclude<Lang, 'vi' | 'en'>, () => Promise<{ default: Locale }>> = {
+  ja: () => import('./locales/ja.ts'),
+  ko: () => import('./locales/ko.ts'),
+  'zh-CN': () => import('./locales/zh-CN.ts'),
+  'zh-TW': () => import('./locales/zh-TW.ts'),
+  th: () => import('./locales/th.ts'),
+  id: () => import('./locales/id.ts'),
+  fr: () => import('./locales/fr.ts'),
+  de: () => import('./locales/de.ts'),
+  es: () => import('./locales/es.ts'),
+  pt: () => import('./locales/pt.ts'),
+}
 
 export const isLang = (v: unknown): v is Lang => LANGS.includes(v as Lang)
 
+/** The closest supported language to a browser tag such as "pt-BR" or "zh-Hant-HK"; English otherwise. */
+export function detectLang(tag: string): Lang {
+  const [base, ...rest] = tag.toLowerCase().split(/[-_]/)
+  if (base === 'zh') return rest.some((p) => p === 'hant' || p === 'tw' || p === 'hk' || p === 'mo') ? 'zh-TW' : 'zh-CN'
+  // Indonesian still arrives as the old code "in" on some Android webviews.
+  const code = base === 'in' ? 'id' : base
+  return isLang(code) ? code : 'en'
+}
+
+/** Resolves true once `lang` can be used. False (offline, say) leaves the current language in place. */
+export async function loadLang(lang: Lang): Promise<boolean> {
+  if (loaded[lang]) return true
+  try {
+    loaded[lang] = (await LOADERS[lang as keyof typeof LOADERS]()).default
+    return true
+  } catch {
+    return false
+  }
+}
+
+const locale = (lang: Lang) => loaded[lang] ?? loaded.en!
+export const storyFor = (lang: Lang) => locale(lang).story
+
 export function translate(lang: Lang, key: Key, n?: number | string) {
-  const s = DICTS[lang][key]
+  const s = locale(lang).dict[key]
   return n === undefined ? s : s.replace('{n}', String(n))
 }

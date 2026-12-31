@@ -26,6 +26,8 @@ export const GateIcon = icon(<><path d="M4 21V9a8 8 0 0 1 16 0v12" /><path {...s
 export const GiantIcon = icon(<><ellipse {...soft} cx="12" cy="14" rx="6" ry="7" /><path d="M12 8v13M9 8C5 7 5 3 7 2M15 8c4-1 4-5 2-6M6 12l-4-2M6 17l-4 2M18 12l4-2M18 17l4 2" /></>)
 export const MapIcon = icon(<><path {...soft} d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" /><path d="M9 4v14M15 6v14" /></>)
 export const ChestIcon = icon(<><path {...soft} d="M3 11V9a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v2z" /><path d="M3 11v9h18v-9M10 11v3h4v-3" /></>)
+export const AdIcon = icon(<><rect {...soft} x="2.5" y="5" width="19" height="14" rx="3" /><path fill="currentColor" d="M10 9l6 3-6 3z" /></>)
+export const BoltIcon = icon(<path fill="currentColor" d="M13 2L5 14h6l-1 8 9-12h-6z" />)
 export const CloseIcon = icon(<path d="M6 6l12 12M18 6L6 18" />)
 export const SkipIcon = icon(<path d="M5 5l8 7-8 7zM17 5v14" />)
 export const LockIcon = icon(<><rect {...soft} x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>)

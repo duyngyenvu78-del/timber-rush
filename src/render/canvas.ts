@@ -18,6 +18,8 @@ export interface RendererOptions {
   bare?: boolean
   /** Camera shake; off when the player or the system asks for calm. */
   shake?: boolean
+  /** Golden Chestnut Cannon skin. */
+  gold?: boolean
   onCoin?: (streak: number) => void
 }
 
@@ -52,7 +54,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
 
   function rebake() {
     S = Math.max(1, scale * dpr)
-    troops = bakeTroops(S)
+    troops = bakeTroops(S, opts.gold)
     bakeArea()
     bossKind = ''
     vault = bakeVault(S)
@@ -562,6 +564,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
   }
 
   resize()
-  return { resize, rebake: () => { if (cw) rebake() }, handle, draw, reset, get coinsFlying() { return coins.length } }
+  const glyphs = `${L.fire}${L.ice}${L.brass}×−+0123456789`
+  return { glyphs, resize, rebake: () => { if (cw) rebake() }, handle, draw, reset, get coinsFlying() { return coins.length } }
 }
 export type Renderer = ReturnType<typeof createRenderer>

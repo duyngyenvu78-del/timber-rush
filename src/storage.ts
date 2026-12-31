@@ -1,4 +1,4 @@
-import { isLang, type Lang } from './i18n.ts'
+import { detectLang, isLang, type Lang } from './i18n.ts'
 import { LEVELS, springFor } from './game/levels.ts'
 import { normalizeMeta, winBattle, type ChestTier, type Meta } from './game/meta.ts'
 
@@ -14,6 +14,8 @@ export interface Save extends Meta {
   springsSeen: number
   /** Camera shake. */
   shake: boolean
+  /** ×2 battle speed (No Ads pack only). */
+  speed2: boolean
   /** Live battle behind the entry gate. */
   demo: boolean
 }
@@ -41,8 +43,9 @@ export function loadSave(now = Date.now()): Save {
     musicShards: springs.length,
     springsSeen: Number.isInteger(raw.springsSeen) ? Math.min(Math.max(raw.springsSeen as number, 0), springs.length) : 0,
     shake: bool(raw.shake, true),
+    speed2: bool(raw.speed2, false),
     seenIntro: raw.seenIntro === true,
-    lang: isLang(raw.lang) ? raw.lang : navigator.language.startsWith('vi') ? 'vi' : 'en',
+    lang: isLang(raw.lang) ? raw.lang : detectLang(navigator.language),
     sound: bool(raw.sound, true),
     level: Number.isInteger(raw.level) ? Math.min(Math.max(raw.level as number, 1), LEVELS.length) : 1,
     demo: bool(raw.demo, true),

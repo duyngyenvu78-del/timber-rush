@@ -12,7 +12,8 @@
     "shots:p2": "node scripts/shots-p2.mjs",
     "shots:p3": "node scripts/shots-p3.mjs",
     "shots:p4": "node scripts/shots-p4.mjs",
-    "test": "node scripts/test-core.mjs"
+    "test": "node scripts/test-core.mjs",
+    "qa:release": "node scripts/qa-release.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^6.0.2",

@@ -1,54 +1,21 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../app-context.ts'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
-import { AmberIcon, GearIcon, LockIcon } from '../ui/Icons.tsx'
+import { GearIcon, LockIcon } from '../ui/Icons.tsx'
+import { RewardMark } from '../ui/RewardMark.tsx'
+import { useReward } from '../ui/useReward.ts'
+import { adsAvailable } from '../monetization/hooks.ts'
 import { clock, useNow } from '../ui/useNow.ts'
-import { cardArt, chestArt, foeArt, musicBoxShelf, workshopRoom, type Foe } from '../art/workshop.ts'
-import { STORY } from '../data/story.ts'
+import { cardArt, foeArt, musicBoxShelf, workshopRoom, type Foe } from '../art/workshop.ts'
 import { LEVELS, getLevel } from '../game/levels.ts'
 import { cardMods } from '../game/arsenal.ts'
 import {
-  AFK_CAP, AREAS, CARD_GROUPS, MAX_LEVEL, OFFERS, WORK_ITEMS, WORK_MAX, afkElapsed, afkPending, afkRate, buyOffer, canUpgrade,
-  cardCost, claimAfk, equipCard, offerRefusal, shardTarget, upgradeCard, upgradeWork, workCost,
-  type CardId, type OfferId, type Slot,
+  AFK_CAP, AREAS, CARD_GROUPS, MAX_LEVEL, QUICK_PER_DAY, WORK_ITEMS, WORK_MAX, afkElapsed, afkPending, afkRate, canUpgrade,
+  cardCost, claimAfk, claimQuickAfk, equipCard, quickAfkLeft, upgradeCard, upgradeWork, workCost,
+  type CardId, type Slot,
 } from '../game/meta.ts'
 import { click } from '../audio.ts'
 import type { Actions } from './actions.ts'
-
-/* ---------- market ---------- */
-
-function OfferPicture({ id, target }: { id: OfferId; target?: CardId }) {
-  if (id === 'amber') return <span className="token amber"><AmberIcon size="60%" /></span>
-  const draw = target ? cardArt(target) : chestArt(id.replace('Chest', '') as 'wood' | 'bronze' | 'royal', false)
-  return <span className="token plain"><SceneCanvas draw={draw} /></span>
-}
-
-export function ShopTab({ save, take }: Actions) {
-  const { t } = useApp()
-  return (
-    <section className="page">
-      <h2>{t('tabShop')}</h2>
-      <p className="lead">{t('shopLead')}</p>
-      {OFFERS.map((o) => {
-        const target = o.id.endsWith('Shards') ? shardTarget(save, o.id.replace('Shards', '') as Slot) : undefined
-        const no = offerRefusal(save, o.id)
-        return (
-          <article className="item" key={o.id}>
-            <OfferPicture id={o.id} target={target} />
-            <div>
-              <h3>{t(`offer_${o.id}`)}</h3>
-              <p>{target ? t('forCard', t(`card_${target}`)) : t(o.id === 'amber' ? 'amberNote' : 'toSlot')}</p>
-              {no && <p className="warn">{t(`need_${no}`)}</p>}
-            </div>
-            <button className="mini price" disabled={!!no} onClick={() => { click(); take((s) => buyOffer(s, o.id)) }}>
-              {o.gears ? <><GearIcon size="1.1em" />{o.gears}</> : <><AmberIcon size="1.1em" />{o.amber}</>}
-            </button>
-          </article>
-        )
-      })}
-    </section>
-  )
-}
 
 /* ---------- cards ---------- */
 
@@ -114,8 +81,10 @@ export function CardsTab(actions: Actions) {
 /* ---------- workshop ---------- */
 
 export function WorkshopTab({ save, act, take }: Actions) {
-  const { t, lang } = useApp()
+  const { t, story } = useApp()
   const now = useNow()
+  const reward = useReward(save.noAds)
+  const quickLeft = quickAfkLeft(save, now)
   const openArea = getLevel(save.level).area
   const [area, setArea] = useState(openArea)
   const levels = save.workshopLevels[area - 1]
@@ -130,20 +99,27 @@ export function WorkshopTab({ save, act, take }: Actions) {
       <div className="areas" role="tablist">
         {Array.from({ length: AREAS }, (_, i) => i + 1).map((n) => (
           <button key={n} role="tab" aria-selected={n === area} className={n === area ? 'on' : ''} disabled={n > openArea}
-            aria-label={STORY[lang].areas[n - 1]} onClick={() => { click(); setArea(n) }}>
+            aria-label={story.areas[n - 1]} onClick={() => { click(); setArea(n) }}>
             {n > openArea ? <LockIcon size="1.1em" /> : n}
           </button>
         ))}
       </div>
       <div className="diorama">
-        <SceneCanvas draw={room} className="fill" label={STORY[lang].areas[area - 1]} />
-        <div className="area-sign">{STORY[lang].areas[area - 1]}</div>
+        <SceneCanvas draw={room} className="fill" label={story.areas[area - 1]} />
+        <div className="area-sign">{story.areas[area - 1]}</div>
       </div>
       <div className="afk">
         <div>
           <b>{clock(elapsed >= AFK_CAP ? AFK_CAP : Math.floor(elapsed / 1000) * 1000)} / {clock(AFK_CAP)}</b>
           <small><GearIcon size="1em" />+{pending} · {t('perHour', afkRate(save))}</small>
         </div>
+        {(save.noAds || adsAvailable()) && (
+          <button className="mini quick" disabled={!quickLeft} aria-label={`${t('quickAfk')} · ${t('quickLeft', quickLeft)}`} title={t('quickLeft', quickLeft)}
+            onClick={() => { click(); void reward('afk_quick_2h', () => take(claimQuickAfk, t('quickAfk'))) }}>
+            <span><RewardMark noAds={save.noAds} />+2h</span>
+            <small>{quickLeft}/{QUICK_PER_DAY}</small>
+          </button>
+        )}
         <button className="mini go harvest" disabled={!pending} onClick={() => { click(); take(claimAfk, t('harvested')) }}>{t('harvest')}</button>
       </div>
       <div className="parts">
@@ -187,8 +163,7 @@ function FoeRow({ id, level, seen, name, note }: { id: Foe; level: number; seen:
 }
 
 export function BookTab({ save }: Actions) {
-  const { t, lang } = useApp()
-  const story = STORY[lang]
+  const { t, story } = useApp()
   const here = getLevel(save.level).area - 1
   const count = save.springs.length
   const shelf = useMemo(() => musicBoxShelf(count), [count])

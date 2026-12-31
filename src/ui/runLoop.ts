@@ -7,13 +7,14 @@ import type { Renderer } from '../render/canvas.ts'
  */
 export function runLoop(
   canvas: HTMLCanvasElement, renderer: Renderer, tick: (dt: number) => void, state: () => State,
-  { frameGap = 0, paused = () => false }: { frameGap?: number; paused?: () => boolean } = {},
+  { frameGap = 0, paused = () => false, speed = () => 1 }: { frameGap?: number; paused?: () => boolean; speed?: () => number } = {},
 ) {
   let raf = 0, last = performance.now(), acc = 0, drawn = last
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame)
     // A long stall (tab switch, keyboard) must not fast-forward the battle.
-    acc = Math.min(acc + (now - last) / 1000, STEP * 5)
+    const rate = speed()
+    acc = Math.min(acc + ((now - last) / 1000) * rate, STEP * 5 * rate)
     last = now
     if (paused()) acc = 0
     // Half a millisecond of slack keeps 60Hz screens from skipping a step on timer jitter.
@@ -29,7 +30,7 @@ export function runLoop(
   const ro = new ResizeObserver(() => renderer.resize())
   ro.observe(canvas)
   // Gate numbers are baked into sprites, so bake again once the display font has arrived.
-  void document.fonts.load("800 30px 'Baloo 2'", 'LỬA BĂNG GIÁP FIRE ICE BRASS ×−+0123456789').then(() => renderer.rebake())
+  void document.fonts.load("800 30px 'Baloo 2'", renderer.glyphs).then(() => renderer.rebake())
   return () => {
     cancelAnimationFrame(raf)
     ro.disconnect()

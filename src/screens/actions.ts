@@ -1,5 +1,9 @@
 import type { Loot } from '../game/meta.ts'
+import type { ChampKind } from '../game/types.ts'
 import type { Save } from '../storage.ts'
+
+/** trial_champion: a giant lent for one battle. */
+export interface Trial { champ: ChampKind; lv: number }
 
 /** How lobby tabs change the save: the lobby reads it fresh, applies the rule, writes and re-renders. */
 export interface Actions {

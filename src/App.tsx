@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppContext, type App as AppValue } from './app-context.ts'
-import { isLang, LANGS, translate, type Lang } from './i18n.ts'
+import { loadLang, storyFor, translate, type Lang } from './i18n.ts'
 import { loadSave, patchSave, writeSave } from './storage.ts'
 import { getLevel } from './game/levels.ts'
 import { click, setSound } from './audio.ts'
@@ -9,6 +9,8 @@ import { SplashScreen } from './screens/SplashScreen.tsx'
 import { EntryGate } from './screens/EntryGate.tsx'
 import { IntroCutscene } from './screens/IntroCutscene.tsx'
 import { LobbyScreen } from './screens/LobbyScreen.tsx'
+import { SandboxStore } from './ui/SandboxStore.tsx'
+import type { Trial } from './screens/actions.ts'
 
 const query = new URLSearchParams(location.search)
 /** ?intro=1 previews the cutscene and must not touch the save's seenIntro flag. */
@@ -20,22 +22,19 @@ const testLoot = query.get('loot') === '1'
 
 type Screen = 'splash' | 'gate' | 'intro' | 'lobby' | 'battle'
 const start: Screen = previewIntro ? 'intro' : 'gate'
-interface Battle { level: number; loot: boolean; test: boolean; run: number }
+interface Battle { level: number; loot: boolean; test: boolean; run: number; trial?: Trial }
 const testBattle: Battle | null = testLevel || testLoot
   ? { level: getLevel(testLevel || 1).id, loot: testLoot, test: true, run: 0 }
   : null
 
-export function App() {
+export function App({ startLang }: { startLang: Lang }) {
   // Written straight back so a first visit starts the idle timer and the starter chest.
   const [initial] = useState(() => {
     const save = loadSave()
     writeSave(save)
     return save
   })
-  const [lang, setLang] = useState<Lang>(() => {
-    const q = query.get('lang')
-    return isLang(q) ? q : initial.lang
-  })
+  const [lang, setLang] = useState<Lang>(startLang)
   const [sound, setSoundState] = useState(initial.sound)
   const [screen, setScreen] = useState<Screen>(testBattle ? 'battle' : query.get('skipSplash') === '1' ? start : 'splash')
   const [battle, setBattle] = useState<Battle>(testBattle ?? { level: 1, loot: false, test: false, run: 0 })
@@ -51,8 +50,9 @@ export function App() {
     lang,
     sound,
     t: (key, n) => translate(lang, key, n),
-    toggleLang: () => {
-      const next = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]
+    story: storyFor(lang),
+    setLang: async (next) => {
+      if (!(await loadLang(next))) return
       patchSave({ lang: next })
       setLang(next)
     },
@@ -72,14 +72,15 @@ export function App() {
     setScreen(afterIntro)
   }, [afterIntro])
 
-  const fight = useCallback((level: number) => {
-    setBattle((b) => ({ level, loot: false, test: b.test, run: b.run + 1 }))
+  const fight = useCallback((level: number, trial?: Trial) => {
+    setBattle((b) => ({ level, loot: false, test: b.test, run: b.run + 1, trial }))
     setScreen('battle')
   }, [])
   const leaveBattle = useCallback(() => setScreen('lobby'), [])
 
   return (
     <AppContext.Provider value={value}>
+      <SandboxStore />
       {screen === 'splash' && <SplashScreen onDone={splashDone} />}
       {screen === 'gate' && (
         <EntryGate

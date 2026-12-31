@@ -13,8 +13,8 @@
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body { background: var(--table) center / cover; display: grid; place-items: center; user-select: none; }
 #root { position: relative; width: 100%; height: 100dvh; overflow: hidden; background: var(--oak); }
-/* Wide screens: a 9:16 frame resting on the carpenter table */
-@media (min-aspect-ratio: 1/1) {
+/* Tablets and wide screens: a 9:16 frame resting on the carpenter table */
+@media (min-aspect-ratio: 5/8) {
   #root {
     height: calc(100dvh - 2rem); width: calc((100dvh - 2rem) * 9 / 16); border-radius: 1.6rem;
     box-shadow: 0 2rem 4rem rgba(48, 22, 4, .55), 0 .5rem 1.2rem rgba(48, 22, 4, .4), 0 0 0 .35rem var(--brass);
@@ -286,3 +286,49 @@ nav button.on { background: linear-gradient(var(--parchment), #ffe2a8); color: #
 .quests .bar { grid-column: 1 / -1; }
 .reward { display: flex; align-items: center; gap: .15rem; font-size: .75rem; font-weight: 800; }
 .quests .mini { min-width: 4rem; }
+
+/* Store, rewarded buttons, languages */
+.veil.sandbox { z-index: 9; }
+.sandbox h3 { font-size: 1.2rem; }
+.sandbox .loader { display: block; width: 100%; margin: 0; }
+.sandbox .warn { color: #a5341f; }
+a.row { color: inherit; text-decoration: none; }
+.row { gap: .6rem; text-align: left; line-height: 1.25; }
+.row.bonus { justify-content: center; color: #5a2a0a; background: linear-gradient(#fff1a8, #ffd45a); border-color: #b9791f; text-align: center; }
+.row.bonus b { display: flex; color: inherit; }
+.note { font-weight: 800; font-size: .86rem; text-align: center; }
+.mini svg { flex: none; }
+.speed-btn { position: absolute; top: calc(.9rem + max(44px, 2.8rem) + var(--safe-t)); left: calc(.4rem + var(--safe-l)); font-family: var(--head); font-weight: 800; }
+.speed-btn.on { background: linear-gradient(#ffe27a, #f4a91f); }
+.quick { flex: none; flex-direction: column; gap: 0; margin-left: auto; line-height: 1.1; }
+.quick span { display: flex; align-items: center; gap: .2rem; }
+.quick small { font-size: .65rem; }
+.langs { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+.langs button { min-height: max(44px, 2.6rem); font-weight: 800; border-radius: .8rem; border: 2px solid var(--brass); background: #fffaf0; box-shadow: 0 3px 0 rgba(90,52,25,.45); }
+.langs button.on { background: linear-gradient(#ffa047, var(--amber)); color: #fff; border-color: #8a3c0c; }
+.product h3 em { margin-left: 0; }
+.product .price, .product .owned { flex: none; }
+.owned { font-size: .78rem; color: #47693f; white-space: nowrap; }
+.pass-open { min-height: 40px; padding: 0; font-size: .82rem; }
+.pass { list-style: none; display: flex; flex-direction: column; gap: .35rem; }
+.pass li { display: grid; grid-template-columns: 1.8rem 1fr 1fr; gap: .4rem; align-items: stretch; font-weight: 800; }
+.pass li > span { display: grid; place-items: center; border-radius: .6rem; background: #ecdcbc; }
+.pass li.reached > span { background: var(--amber); color: #fff; }
+.pass .head { text-align: center; font-size: .8rem; }
+.pass .head span { background: none; }
+.cell { display: flex; align-items: center; justify-content: center; gap: .3rem; min-height: max(44px, 2.8rem); font-weight: 800; border-radius: .8rem; border: 2px solid var(--brass); background: #fffaf0; cursor: default; }
+.cell.royal { background: #fff0c2; }
+.cell svg { color: #b7801c; }
+.cell.ready { cursor: pointer; border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber), 0 3px 0 var(--line); }
+.cell.claimed { background: #e4edd6; border-color: var(--sage); }
+.cell.locked, .cell.premium { opacity: .72; }
+.cell .pic { width: 2.4rem; height: 2.2rem; }
+nav button span, .features span, .area-sign { max-width: 100%; }
+
+/* Scripts the bundled fonts do not cover use the device's own. */
+:lang(ja) { --head: 'Baloo 2', 'Hiragino Maru Gothic ProN', 'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif; --body: 'Nunito', 'Hiragino Sans', 'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif; font-family: var(--body); }
+:lang(ko) { --head: 'Baloo 2', 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Noto Sans KR', system-ui, sans-serif; --body: 'Nunito', 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Noto Sans KR', system-ui, sans-serif; font-family: var(--body); word-break: keep-all; }
+:lang(zh-CN) { --head: 'Baloo 2', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif; --body: 'Nunito', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif; font-family: var(--body); }
+:lang(zh-TW) { --head: 'Baloo 2', 'PingFang TC', 'Noto Sans CJK TC', 'Noto Sans TC', system-ui, sans-serif; --body: 'Nunito', 'PingFang TC', 'Noto Sans CJK TC', 'Noto Sans TC', system-ui, sans-serif; font-family: var(--body); }
+:lang(th) { --head: 'Baloo 2', 'Thonburi', 'Noto Sans Thai', system-ui, sans-serif; --body: 'Nunito', 'Thonburi', 'Noto Sans Thai', system-ui, sans-serif; font-family: var(--body); }
+.trial-go { flex: none; min-width: 4.4rem; }

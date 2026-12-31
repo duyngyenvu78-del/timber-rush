@@ -365,7 +365,8 @@ function twinBarrel(x: Ctx) {
   slab(x, -20, -2, 40, 9, 4, C.brass, 105)
 }
 
-function barrel(x: Ctx) {
+/** \u201cgold\u201d: the pass's golden Chestnut Cannon. */
+function barrel(x: Ctx, gold = false) {
   const shape = () => {
     x.beginPath()
     x.moveTo(-19, 8)
@@ -374,14 +375,17 @@ function barrel(x: Ctx) {
     x.lineTo(-14, -42)
     x.closePath()
   }
-  wood(x, shape, C.amber, 0, -16, 30, 19)
-  slab(x, -19, -8, 38, 7, 3, C.brass, 20)
-  slab(x, -17, -46, 34, 9, 4, C.brass, 21)
+  if (gold) glow(x, 0, -18, 34, '255,226,90', 0.75)
+  wood(x, shape, gold ? '#ffcf2e' : C.amber, 0, -16, 30, 19)
+  const band = gold ? '#fff3b0' : C.brass
+  slab(x, -19, -8, 38, 7, 3, band, 20)
+  slab(x, -17, -46, 34, 9, 4, band, 21)
   ellipsePath(x, 0, -45.5, 10, 3.2)
   x.fillStyle = '#4a2410'
   x.fill()
   chestnut(x, 0, -22, 7)
   gloss(x, -10, -24, 2.6, 14, 0.09, 0.6)
+  if (gold) for (const [px, py, r] of [[9, -30, 4], [-8, -14, 3], [6, 2, 2.5]]) glow(x, px, py, r * 2, '255,255,255', 0.95)
 }
 
 function foeCannon(x: Ctx) {
@@ -479,7 +483,7 @@ function bombSeed(x: Ctx) {
   gloss(x, -2.5, -3, 2, 3, 0.5, 0.7)
 }
 
-export function bakeTroops(S: number) {
+export function bakeTroops(S: number, gold = false) {
   const shade = (rx: number, ry: number) => bake(S, rx * 2 + 4, ry * 2 + 4, rx + 2, ry + 2, (x) => shadow(x, 0, 0, rx, ry, 0.45))
   return {
     soldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'wood')),
@@ -500,7 +504,7 @@ export function bakeTroops(S: number) {
     claw: bake(S, 48, 56, 24, 6, pincerClaw),
     carriage: bake(S, 76, 44, 38, 14, carriage),
     barrel: {
-      chestnut: bake(S, 44, 68, 22, 50, barrel),
+      chestnut: bake(S, gold ? 72 : 44, gold ? 80 : 68, gold ? 36 : 22, gold ? 56 : 50, (x) => barrel(x, gold)),
       twin: bake(S, 80, 72, 40, 54, twinBarrel),
       ember: bake(S, 56, 74, 28, 54, emberBarrel),
     },

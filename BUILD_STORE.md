@@ -1,0 +1,124 @@
+# Đưa game lên CH Play / App Store
+
+Repo **không** cài sẵn gói Capacitor. Làm theo thứ tự dưới đây trên máy Ubuntu (iOS cần macOS).
+
+## 0. Trước khi làm
+- Đổi `appId` trong `capacitor.config.ts` thành package công ty cấp (`com.congty.tengame`). Sau lần tải lên Play đầu tiên thì không đổi được nữa.
+- Node ≥ 22. Capacitor **8** chạy với Node 22; bản 9 đòi Node 24, nên ghim `@^8` như dưới.
+- JDK 21 và Android Studio (kèm Android SDK):
+
+```bash
+sudo apt update && sudo apt install -y openjdk-21-jdk
+sudo snap install android-studio --classic   # mở một lần để tải SDK
+echo 'export ANDROID_HOME=$HOME/Android/Sdk' >> ~/.bashrc && source ~/.bashrc
+```
+
+## 1. Cài Capacitor (Android)
+```bash
+cd ~/timber-rush
+npm install @capacitor/core@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/screen-orientation@^8 @capacitor/status-bar@^8 @capacitor/splash-screen@^8
+npm install -D @capacitor/cli@^8
+npm run build
+npx cap add android
+npx cap sync android
+```
+`src/platform/native.ts` tự dùng các plugin này qua `window.Capacitor` (khóa dọc, ẩn status bar, ẩn splash, nút Back). Không phải sửa code.
+
+## 2. Khóa màn dọc
+Trong `android/app/src/main/AndroidManifest.xml`, thêm vào thẻ `<activity>` của `MainActivity`:
+
+```xml
+android:screenOrientation="portrait"
+```
+
+Thêm AdMob App ID (lấy trong AdMob console) bên trong `<application>`:
+
+```xml
+<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
+           android:value="ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY"/>
+```
+
+## 3. Gắn SDK quảng cáo và thanh toán
+Game chỉ đi qua `src/monetization/hooks.ts`. Viết 2 adapter rồi gọi một lần lúc khởi động (trong `src/main.tsx`):
+
+```ts
+plugStore({ ads: adMobProvider, billing: playBillingProvider })
+```
+
+- `AdProvider.showRewarded(placement)` → `true` **chỉ khi** SDK báo người chơi đã nhận thưởng.
+- `BillingProvider.purchase(sku)` → `true` **chỉ khi** store xác nhận; phải `acknowledge` (gói vĩnh viễn) hoặc `consume` (`amber_pack`), nếu không Google tự hoàn tiền sau 3 ngày. Nên kiểm chứng hóa đơn ở máy chủ.
+- `BillingProvider.restore()` → danh sách SKU vĩnh viễn tài khoản đang sở hữu.
+- Khi có SDK thật, lấy giá bản địa hóa từ store thay cho giá gợi ý trong `priceLabel`.
+
+**Khi chưa gắn SDK**, bản native ẩn toàn bộ nút quảng cáo và gói mua bằng tiền (không phát đồ miễn phí). Muốn thử luồng mô phỏng trên máy thật: `VITE_STORE_SANDBOX=1 npm run build && npx cap sync android`. **Không bao giờ tải bản sandbox lên store.**
+
+### SKU (tạo trong Play Console → Monetize → Products)
+| SKU | Loại | Giá gợi ý | Nội dung |
+|---|---|---|---|
+| `first_purchase` | một lần (non-consumable) | 25.000đ / $0.99 | Pháo Lửa Nung + 300 Hổ Phách + 1 Rương Hoàng Gia |
+| `no_ads_vip` | một lần | 119.000đ / $4.99 | Nhận thưởng không cần xem QC + nút ×2 tốc độ |
+| `timber_pass` | một lần (một mùa duy nhất) | 199.000đ / $9.99 | 20 mốc Hoàng Gia, mốc 20: Pháo Vàng |
+| `amber_pack` | tiêu hao (consumable) | 49.000đ / $1.99 | 100 Hổ Phách (lần đầu ×2) |
+
+### Ad Placement (AdMob → Rewarded)
+Trong `PLACEMENTS` đang là **ID thử nghiệm công khai của Google** (Android `ca-app-pub-3940256099942544/5224354917`, iOS `ca-app-pub-3940256099942544/1712485313`). Tạo ad unit riêng và thay hết trước khi phát hành.
+
+| Placement | Ở đâu | Thưởng | Giới hạn |
+|---|---|---|---|
+| `loot_x3_gears` | màn Thắng | Bánh Răng ×3 | 1 lần/trận |
+| `chest_speedup_2h` | rương đang đếm | trừ 2 giờ | theo rương |
+| `trial_champion` | Đấu Trường | Chuồn Chuồn / Rùa cấp ≥10, 1 trận | mỗi lần xem 1 trận |
+| `revive_knockback` | thua sát nút (địch còn ≤40%) | đẩy lùi toàn bộ địch | 1 lần/trận |
+| `afk_quick_2h` | Xưởng Gỗ | 2 giờ Bánh Răng treo máy | 2 lần/ngày |
+
+## 4. Ký và xuất `app-release.aab`
+Tạo keystore **ngoài thư mục repo**, sao lưu cẩn thận (mất là không cập nhật được app nếu không dùng Play App Signing):
+
+```bash
+mkdir -p ~/keys && keytool -genkeypair -v -keystore ~/keys/timber-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Tạo `android/key.properties` (đã nằm trong `.gitignore`):
+
+```properties
+storeFile=/home/<user>/keys/timber-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+Trong `android/app/build.gradle`:
+
+```gradle
+def keys = new Properties()
+keys.load(new FileInputStream(rootProject.file("key.properties")))
+android {
+    signingConfigs { release {
+        storeFile file(keys['storeFile']); storePassword keys['storePassword']
+        keyAlias keys['keyAlias']; keyPassword keys['keyPassword']
+    } }
+    buildTypes { release { signingConfig signingConfigs.release } }
+}
+```
+
+```bash
+npm run qa:release && npx cap sync android
+cd android && ./gradlew bundleRelease
+# → android/app/build/outputs/bundle/release/app-release.aab
+```
+Mỗi lần tải bản mới, tăng `versionCode` trong `android/app/build.gradle`.
+
+## 5. iOS (cần macOS + Xcode)
+```bash
+npm install @capacitor/ios@^8
+npm run build && npx cap add ios && npx cap sync ios && npx cap open ios
+```
+Trong Xcode: Signing & Capabilities → chọn Team, thêm **In-App Purchase**; General → Device Orientation chỉ để **Portrait**; thêm `GADApplicationIdentifier` và `NSUserTrackingUsageDescription` (nếu dùng quảng cáo cá nhân hóa) vào `Info.plist`; Product → Archive → Distribute.
+
+## 6. Khai báo trên store
+- URL quyền riêng tư: `https://<tên-miền>/privacy.html`.
+- Data safety / App Privacy: khai theo SDK thật đã gắn (AdMob: mã quảng cáo, thông tin thiết bị; Billing: lịch sử mua).
+- Đánh dấu “Có quảng cáo” và “Mua trong ứng dụng”. Cập nhật `privacy.html` trước khi phát hành.
+
+## 7. Bản web (Vercel)
+`api/geo.ts` là Edge Function trả `{"country":"VN"}` từ header của Vercel. Ở máy local, Vite trả giả lập HTTP 200 (`GEO_COUNTRY=US npm run preview` để thử giá đô la).
