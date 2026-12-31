@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n.ts'
+import type { Locale } from '../index.ts'
 
 const locale: Locale = {
   dict: {
@@ -202,6 +202,16 @@ const locale: Locale = {
     passOpen: "Stufen ansehen",
     skinGold: "Goldene Kastanienkanone",
     privacy: "Datenschutz",
+    autoByLocation: 'Automatisch nach Standort',
+    autoShort: 'Auto',
+    manualShort: 'Manuell',
+    fromDevice: 'Laut Gerät',
+    refreshLocation: 'Standort neu laden',
+    refreshing: 'Wird geladen…',
+    locationUpdated: 'Standort aktualisiert',
+    locationFailed: 'Standort nicht abrufbar, später erneut',
+    locationNote: 'Nur ein anonymer Ländercode, niemals GPS.',
+    langChoice: 'Sprachauswahl',
   },
   story: {
     "title": "Die Herbst-Spielzeugwerkstatt",

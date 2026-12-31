@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../app-context.ts'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
-import { ArenaIcon, GateIcon, GiantIcon, MapIcon, MuteIcon, SoundIcon } from '../ui/Icons.tsx'
+import { GateIcon, GiantIcon, MapIcon, MuteIcon, SoundIcon } from '../ui/Icons.tsx'
 import { keyArtScene, type Look } from '../art/scenes.ts'
 import type { Ctx } from '../art/prims.ts'
 import { DemoBattle } from '../ui/DemoBattle.tsx'
-import { loadSave, patchSave } from '../storage.ts'
-import { LangModal } from '../ui/LangModal.tsx'
+import { loadSave } from '../storage.ts'
+import { SettingsModal } from '../ui/SettingsModal.tsx'
+import { click } from '../audio.ts'
 
 /** Drop a painted poster at public/art/keyart-cover.png (then rebuild) to replace the drawn one. */
 function useCover() {
@@ -21,10 +22,13 @@ function useCover() {
 }
 
 export function EntryGate({ onEnter, onIntro }: { onEnter: () => void; onIntro: () => void }) {
-  const { t, lang, sound, toggleSound } = useApp()
-  const [picking, setPicking] = useState(false)
+  const { t, lang, country, languageMode, sound, toggleSound } = useApp()
+  const [settings, setSettings] = useState(false)
+  const close = useCallback(() => setSettings(false), [])
   const cover = useCover()
   const [demo, setDemo] = useState(() => loadSave().demo && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+  // What was picked up: the country when following the location, otherwise the language.
+  const badge = (languageMode === 'auto' && country) || lang.slice(0, 2).toUpperCase()
   const draw = useCallback((x: Ctx, w: number, h: number, time: number, look: Look) => {
     const art = cover.current
     if (!art) return keyArtScene(x, w, h, time, look)
@@ -37,16 +41,12 @@ export function EntryGate({ onEnter, onIntro }: { onEnter: () => void; onIntro: 
     <div className="screen gate">
       {demo ? <DemoBattle /> : <SceneCanvas draw={draw} className="fill" label={t('appTitle')} />}
       <div className="gate-top">
-        <button className={`round-btn ${demo ? '' : 'off'}`} aria-pressed={demo} aria-label={t('demo')} title={t('demo')}
-          onClick={() => { patchSave({ demo: !demo }); setDemo(!demo) }}>
-          <ArenaIcon size="1.5em" />
-        </button>
         <button className="round-btn" onClick={toggleSound} aria-pressed={sound}
           aria-label={`${t('sound')}: ${t(sound ? 'soundOn' : 'soundOff')}`}>
           {sound ? <SoundIcon /> : <MuteIcon />}
         </button>
-        <button className="round-btn lang" onClick={() => setPicking(true)} aria-label={t('language')}>
-          {lang.slice(-2).toUpperCase()}
+        <button className="lang-badge" onClick={() => { click(); setSettings(true) }} aria-label={`${t('language')}: ${badge}`}>
+          {badge}
         </button>
       </div>
       <header className="ribbon">
@@ -64,7 +64,7 @@ export function EntryGate({ onEnter, onIntro }: { onEnter: () => void; onIntro: 
         <button className="link" onClick={onIntro}>{t('watchIntro')}</button>
         <small className="version">v{__APP_VERSION__}</small>
       </div>
-      {picking && <LangModal onClose={() => setPicking(false)} />}
+      {settings && <SettingsModal onClose={close} onReplayIntro={onIntro} onDemo={setDemo} />}
     </div>
   )
 }

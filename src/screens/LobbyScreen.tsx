@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '../app-context.ts'
-import { Modal } from '../ui/Modal.tsx'
 import { AmberIcon, ArenaIcon, BookIcon, BoxIcon, CardsIcon, GearIcon, ShopIcon, WorkshopIcon } from '../ui/Icons.tsx'
 import { SPRING_PIECES } from '../data/story.ts'
 import { ArenaTab } from './ArenaTab.tsx'
 import { BookTab, CardsTab, WorkshopTab } from './tabs.tsx'
 import { ShopTab, useRestore } from './ShopTab.tsx'
-import { LangModal } from '../ui/LangModal.tsx'
+import { SettingsModal } from '../ui/SettingsModal.tsx'
 import { billingAvailable } from '../monetization/hooks.ts'
 import { DailyModal, LootModal, QuestModal } from './rewards.tsx'
 import type { Actions, Trial } from './actions.ts'
 import type { Loot } from '../game/meta.ts'
 import { click } from '../audio.ts'
-import type { Key } from '../i18n.ts'
+import type { Key } from '../i18n/index.ts'
 import { loadSave, patchSave, writeSave } from '../storage.ts'
 
 const TABS = [
@@ -25,14 +24,13 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id']
 
 export function LobbyScreen({ onReplayIntro, onFight }: { onReplayIntro: () => void; onFight: (level: number, trial?: Trial) => void }) {
-  const { t, lang, sound, toggleSound } = useApp()
+  const { t } = useApp()
   const [tab, setTab] = useState<TabId>('arena')
-  const [modal, setModal] = useState<'settings' | 'daily' | 'quests' | 'lang' | null>(null)
+  const [modal, setModal] = useState<'settings' | 'daily' | 'quests' | null>(null)
   const [got, setGot] = useState<{ loot: Loot; title?: string } | null>(null)
   const close = useCallback(() => setModal(null), [])
   const closeLoot = useCallback(() => setGot(null), [])
   const [save, setSave] = useState(loadSave)
-  const [shake, setShake] = useState(() => loadSave().shake)
   const act = useCallback<Actions['act']>((rule) => {
     const next = rule(loadSave(), Date.now())
     if (!next) return
@@ -89,18 +87,12 @@ export function LobbyScreen({ onReplayIntro, onFight }: { onReplayIntro: () => v
 
       {modal === 'daily' && <DailyModal {...actions} onClose={close} />}
       {modal === 'quests' && <QuestModal {...actions} onClose={close} />}
-      {modal === 'lang' && <LangModal onClose={close} />}
       {got && <LootModal loot={got.loot} title={got.title} onClose={closeLoot} />}
       {modal === 'settings' && (
-        <Modal title={t('settings')} closeLabel={t('close')} onClose={close}>
-          <button className="row" onClick={toggleSound}><span>{t('sound')}</span><b>{t(sound ? 'soundOn' : 'soundOff')}</b></button>
-          <button className="row" onClick={() => { patchSave({ shake: !shake }); setShake(!shake) }}><span>{t('shake')}</span><b>{t(shake ? 'soundOn' : 'soundOff')}</b></button>
-          <button className="row" onClick={() => setModal('lang')}><span>{t('language')}</span><b>{lang.toUpperCase()}</b></button>
-          <button className="row" onClick={onReplayIntro}><span>{t('replayIntro')}</span><b>▶</b></button>
+        <SettingsModal onClose={close} onReplayIntro={onReplayIntro}>
           {billingAvailable() && <button className="row restore" onClick={restore.run}><span>{t('restore')}</span><b>↻</b></button>}
           {restore.note && <p className="note" role="status">{restore.note}</p>}
-          <a className="row" href={`./privacy.html?lang=${lang === 'vi' ? 'vi' : 'en'}`} target="_blank" rel="noreferrer"><span>{t('privacy')}</span><b>›</b></a>
-        </Modal>
+        </SettingsModal>
       )}
     </div>
   )

@@ -4,6 +4,8 @@ import { SplashCrest } from './SplashCrest.tsx'
 import './splash.css'
 
 export const SPLASH_MS = 1650
+/** The longest the splash waits past its own time for the language. */
+const WAIT_MS = 1000
 const TIPS = ['tipCharge', 'tipFire', 'tipTurtle'] as const
 const TIP_MS = 3200
 
@@ -77,7 +79,9 @@ function WindKey() {
 }
 
 /** `hold` keeps the splash up (?splash=1) until it is tapped, looping the bar and the tips. */
-export function SplashScreen({ onDone, hold = false }: { onDone: () => void; hold?: boolean }) {
+export function SplashScreen({ onDone, hold = false, ready }: {
+  onDone: () => void; hold?: boolean; ready?: Promise<unknown>
+}) {
   const { t } = useApp()
   const [tip, setTip] = useState(() => Math.floor(Math.random() * TIPS.length))
 
@@ -86,9 +90,18 @@ export function SplashScreen({ onDone, hold = false }: { onDone: () => void; hol
       const id = setInterval(() => setTip((n) => (n + 1) % TIPS.length), TIP_MS)
       return () => clearInterval(id)
     }
-    const id = setTimeout(onDone, SPLASH_MS)
-    return () => clearTimeout(id)
-  }, [onDone, hold])
+    let gone = false
+    let cap: ReturnType<typeof setTimeout> | undefined
+    const id = setTimeout(() => {
+      void Promise.race([ready, new Promise((done) => { cap = setTimeout(done, WAIT_MS) })])
+        .then(() => { if (!gone) onDone() })
+    }, SPLASH_MS)
+    return () => {
+      gone = true
+      clearTimeout(id)
+      clearTimeout(cap)
+    }
+  }, [onDone, hold, ready])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

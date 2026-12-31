@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n.ts'
+import type { Locale } from '../index.ts'
 
 const locale: Locale = {
   dict: {
@@ -202,6 +202,16 @@ const locale: Locale = {
     passOpen: "Ver níveis",
     skinGold: "Canhão de castanhas dourado",
     privacy: "Privacidade",
+    autoByLocation: 'Automático pela localização',
+    autoShort: 'Auto',
+    manualShort: 'Manual',
+    fromDevice: 'Pelo aparelho',
+    refreshLocation: 'Atualizar localização',
+    refreshing: 'Atualizando…',
+    locationUpdated: 'Localização atualizada',
+    locationFailed: 'Não foi possível obter, tente depois',
+    locationNote: 'Usa apenas um código de país anônimo, nunca GPS.',
+    langChoice: 'Escolha de idioma',
   },
   story: {
     "title": "A oficina de brinquedos de outono",

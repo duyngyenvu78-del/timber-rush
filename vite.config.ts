@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Connect, type Plugin } from 'vite'
+import { asCountry, countryToLang } from './src/i18n/geo.ts'
 
 const hasKeyart = existsSync(fileURLToPath(new URL('./public/art/keyart-cover.png', import.meta.url)))
 
@@ -14,11 +15,17 @@ const absoluteOg = (): Plugin => ({
   },
 })
 
-/** Local stand-in for api/geo.ts: always HTTP 200. GEO_COUNTRY=US tries another price currency. */
+/**
+ * Local stand-in for api/geo.ts: always HTTP 200, Vietnam unless told otherwise. The test country comes from
+ * ?country= on the request or on the page that made it; GEO_COUNTRY=US changes the default.
+ */
 const geoMock = (): Plugin => {
-  const answer: Connect.NextHandleFunction = (_req, res) => {
+  const answer: Connect.NextHandleFunction = (req, res) => {
+    const asked = (url?: string) => asCountry(new URL(url || '/', 'http://local').searchParams.get('country'))
+    const country = asked(req.originalUrl) ?? asked(req.headers.referer) ?? asCountry(process.env.GEO_COUNTRY) ?? 'VN'
     res.setHeader('content-type', 'application/json')
-    res.end(JSON.stringify({ country: process.env.GEO_COUNTRY ?? null }))
+    res.setHeader('cache-control', 'no-store')
+    res.end(JSON.stringify({ country, lang: countryToLang(country) }))
   }
   return {
     name: 'geo-mock',

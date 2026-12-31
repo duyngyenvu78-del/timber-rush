@@ -660,7 +660,7 @@ test('near-miss revive throws every beetle back and the battle goes on', () => {
 })
 
 test('browser language tags map to a supported language, never ru', async () => {
-  const { LANGS, detectLang } = await import('../src/i18n.ts')
+  const { LANGS, detectLang } = await import('../src/i18n/index.ts')
   assert.equal(LANGS.length, 12)
   assert.ok(!LANGS.includes('ru'))
   for (const [tag, want] of [['vi-VN', 'vi'], ['zh-Hant-HK', 'zh-TW'], ['zh', 'zh-CN'], ['pt-BR', 'pt'], ['in-ID', 'id'], ['ru-RU', 'en']]) {
@@ -673,4 +673,101 @@ test('store prices follow the country, then the language', async () => {
   assert.equal(priceLabel('first_purchase', 'VN', 'en'), '25.000đ')
   assert.equal(priceLabel('no_ads_vip', 'US', 'vi'), '$4.99')
   assert.equal(priceLabel('timber_pass', null, 'vi'), '199.000đ')
+})
+
+/* ---------- language by location ---------- */
+
+const { countryToLang, asCountry } = await import('../src/i18n/geo.ts')
+const { offlineLang, resolveLanguage, urlOverride } = await import('../src/i18n/auto.ts')
+const { answer: geoAnswer, default: geoHandler } = await import('../api/geo.ts')
+
+test('country codes map to their language; everything else is English', () => {
+  const want = {
+    VN: 'vi', JP: 'ja', KR: 'ko', CN: 'zh-CN', TW: 'zh-TW', HK: 'zh-TW', MO: 'zh-TW', TH: 'th', ID: 'id',
+    FR: 'fr', BE: 'fr', MC: 'fr', DE: 'de', AT: 'de', CH: 'de', ES: 'es', MX: 'es', AR: 'es', CO: 'es', CL: 'es', PE: 'es',
+    BR: 'pt', PT: 'pt', US: 'en', GB: 'en', SG: 'en', AU: 'en', RU: 'en', ZZ: 'en',
+  }
+  for (const [code, lang] of Object.entries(want)) assert.equal(countryToLang(code), lang, code)
+  assert.deepEqual(['jp', 'XX', 'T1', 'VNM', '', null, 7].map(asCountry), ['JP', null, null, null, null, null, null])
+})
+
+test('api/geo: host headers, ?country= for tests, never cached, no cookie', async () => {
+  const ask = (query = '', headers = {}) => new Request(`https://game.test/api/geo${query}`, { headers })
+  assert.deepEqual(geoAnswer(ask('', { 'x-vercel-ip-country': 'JP', 'cf-ipcountry': 'DE' })), { country: 'JP', lang: 'ja' })
+  assert.deepEqual(geoAnswer(ask('', { 'cf-ipcountry': 'DE' })), { country: 'DE', lang: 'de' })
+  assert.deepEqual(geoAnswer(ask('?country=th', { 'x-vercel-ip-country': 'JP' })), { country: 'TH', lang: 'th' })
+  assert.deepEqual(geoAnswer(ask()), { country: null, lang: 'en' })
+  const reply = geoHandler(ask('?country=VN'))
+  assert.equal(reply.status, 200)
+  assert.equal(reply.headers.get('cache-control'), 'no-store')
+  assert.equal(reply.headers.get('set-cookie'), null)
+})
+
+const asking = (extra = {}) => ({
+  search: '', mode: 'auto', savedLang: 'fr', savedCountry: 'FR', fetchCountry: async () => 'JP',
+  languages: ['ko-KR'], timeZone: 'Asia/Bangkok', ...extra,
+})
+
+test('priority: test URL, then a manual pick, then location', async () => {
+  assert.deepEqual(await resolveLanguage(asking()), { lang: 'ja', country: 'JP', source: 'geo' })
+  assert.equal((await resolveLanguage(asking({ fetchCountry: async () => 'TH' }))).lang, 'th', 'auto follows a new location')
+  let asked = 0
+  const manual = await resolveLanguage(asking({ mode: 'manual', fetchCountry: async () => (asked++, 'JP') }))
+  assert.deepEqual([manual.lang, manual.source, asked], ['fr', 'manual', 0])
+  for (const [search, lang] of [['?lang=en', 'en'], ['?country=DE', 'de'], ['?lang=es&country=JP', 'es']]) {
+    for (const mode of ['auto', 'manual']) {
+      const got = await resolveLanguage(asking({ search, mode }))
+      assert.deepEqual([got.lang, got.source], [lang, 'url'], `${search} ${mode}`)
+    }
+  }
+  assert.deepEqual(urlOverride('?lang=ru&country=123'), { lang: null, country: null })
+})
+
+test('no answer (offline, error, slow): device languages, then time zone, then English', async () => {
+  const dead = [async () => null, async () => { throw new Error('offline') }, () => new Promise(() => {})]
+  for (const fetchCountry of dead) {
+    assert.deepEqual(await resolveLanguage(asking({ fetchCountry, timeoutMs: 20 })), { lang: 'ko', country: null, source: 'offline' })
+  }
+  assert.equal(offlineLang(['ru-RU', 'pt-BR']), 'pt')
+  for (const [zone, lang] of [['Asia/Ho_Chi_Minh', 'vi'], ['Asia/Saigon', 'vi'], ['Asia/Tokyo', 'ja'], ['Asia/Seoul', 'ko'],
+    ['Asia/Bangkok', 'th'], ['Asia/Jakarta', 'id'], ['Europe/Moscow', 'en'], [undefined, 'en']]) {
+    assert.equal(offlineLang(['ru-RU'], zone), lang, String(zone))
+  }
+})
+
+test('saves: new players and old saves are automatic; a URL override leaves the saved choice alone', async () => {
+  const store = new Map()
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+  assert.equal(loadSave().languageMode, 'auto')
+  store.set('timber-rush:v1', JSON.stringify({ lang: 'vi', level: 7, seenIntro: true }))
+  const old = loadSave()
+  assert.deepEqual([old.languageMode, old.lastDetectedCountry, old.lang, old.level], ['auto', null, 'vi', 7])
+  writeSave({ ...old, lang: 'fr', languageMode: 'manual', lastDetectedCountry: 'FR' })
+  const before = store.get('timber-rush:v1')
+  const kept = loadSave()
+  const got = await resolveLanguage(asking({ search: '?country=JP', mode: kept.languageMode, savedLang: kept.lang }))
+  assert.equal(got.source, 'url') // App only saves 'geo' and 'offline' answers
+  assert.equal(store.get('timber-rush:v1'), before)
+  assert.deepEqual([kept.languageMode, kept.lang, kept.lastDetectedCountry], ['manual', 'fr', 'FR'])
+  delete globalThis.localStorage
+})
+
+test('all 12 locale files on disk have the same keys, none empty, and there is no ru', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs')
+  const dir = new URL('../src/i18n/', import.meta.url)
+  const source = readFileSync(new URL('index.ts', dir), 'utf8')
+  // vi and en live in index.ts; the other ten are one file each.
+  const block = (from, to) => Object.fromEntries(
+    [...source.split(from)[1].split(to)[0].matchAll(/(?:^\s*|,\s*)([A-Za-z_][\w-]*):\s*'((?:[^'\\\n]|\\.)*)'/gm)].map((m) => [m[1], m[2]]))
+  const dicts = { vi: block('const vi = {', 'export type Dict'), en: block('const en: Dict = {', 'export interface Locale') }
+  const files = readdirSync(new URL('locales/', dir)).map((f) => f.replace('.ts', '')).sort()
+  assert.deepEqual(files, ['de', 'es', 'fr', 'id', 'ja', 'ko', 'pt', 'th', 'zh-CN', 'zh-TW'])
+  for (const lang of files) dicts[lang] = (await import(new URL(`locales/${lang}.ts`, dir))).default.dict
+  const keys = Object.keys(dicts.vi).sort()
+  assert.ok(keys.length > 200, `only ${keys.length} keys parsed`)
+  for (const [lang, dict] of Object.entries(dicts)) {
+    assert.deepEqual(Object.keys(dict).sort(), keys, lang)
+    for (const k of keys) assert.ok(dict[k].trim(), `${lang}.${k} is empty`)
+  }
+  assert.ok(!('ru' in dicts))
 })

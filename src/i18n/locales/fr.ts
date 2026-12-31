@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n.ts'
+import type { Locale } from '../index.ts'
 
 const locale: Locale = {
   dict: {
@@ -202,6 +202,16 @@ const locale: Locale = {
     passOpen: "Voir les paliers",
     skinGold: "Canon à châtaignes doré",
     privacy: "Confidentialité",
+    autoByLocation: 'Automatique selon le lieu',
+    autoShort: 'Auto',
+    manualShort: 'Manuel',
+    fromDevice: 'Selon l’appareil',
+    refreshLocation: 'Actualiser le lieu',
+    refreshing: 'Actualisation…',
+    locationUpdated: 'Lieu actualisé',
+    locationFailed: 'Lieu introuvable, réessayez plus tard',
+    locationNote: 'Seul un code pays anonyme est utilisé, jamais le GPS.',
+    langChoice: 'Choix de la langue',
   },
   story: {
     "title": "L’atelier de jouets d’automne",

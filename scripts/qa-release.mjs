@@ -33,20 +33,20 @@ const built = command('npm run build', 'npm', ['run', 'build'])
 
 /* ---------- 2. twelve languages ---------- */
 
-const { LANGS, LANG_NAMES, loadLang, storyFor, translate } = await import('../src/i18n.ts')
+const { LANGS, LANG_NAMES, loadLang, storyFor, translate } = await import('../src/i18n/index.ts')
 const WANT = ['vi', 'en', 'ja', 'ko', 'zh-CN', 'zh-TW', 'th', 'id', 'fr', 'de', 'es', 'pt']
 const locales = {}
 {
   const bad = []
   if (LANGS.join() !== WANT.join()) bad.push(`LANGS = ${LANGS}`)
-  if (LANGS.includes('ru') || existsSync('src/locales/ru.ts')) bad.push('ru must not exist')
-  const lazy = readdirSync('src/locales').map((f) => f.replace('.ts', '')).sort()
-  if (lazy.join() !== WANT.slice(2).sort().join()) bad.push(`src/locales = ${lazy}`)
+  if (LANGS.includes('ru') || existsSync('src/i18n/locales/ru.ts')) bad.push('ru must not exist')
+  const lazy = readdirSync('src/i18n/locales').map((f) => f.replace('.ts', '')).sort()
+  if (lazy.join() !== WANT.slice(2).sort().join()) bad.push(`src/i18n/locales = ${lazy}`)
   for (const lang of LANGS) {
     if (!(await loadLang(lang))) { bad.push(`${lang} does not load`); continue }
-    locales[lang] = lang === 'vi' || lang === 'en' ? null : (await import(`../src/locales/${lang}.ts`)).default
+    locales[lang] = lang === 'vi' || lang === 'en' ? null : (await import(`../src/i18n/locales/${lang}.ts`)).default
   }
-  const keys = [...readFileSync('src/i18n.ts', 'utf8').split('const vi = {')[1].split('export type Dict')[0].matchAll(/(?:^\s*|,\s*)([A-Za-z_][\w-]*):\s*'/gm)].map((m) => m[1])
+  const keys = [...readFileSync('src/i18n/index.ts', 'utf8').split('const vi = {')[1].split('export type Dict')[0].matchAll(/(?:^\s*|,\s*)([A-Za-z_][\w-]*):\s*'/gm)].map((m) => m[1])
   const slots = (s) => (s.match(/\{n\}/g) ?? []).length
   const shape = (v) => (typeof v === 'string' ? (v.trim() ? 's' : 'EMPTY') : Array.isArray(v) ? v.map(shape) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'id' ? x : shape(x)])))
   const storyShape = JSON.stringify(shape(storyFor('vi')))
@@ -71,7 +71,7 @@ const locales = {}
   // What players can read: every translated string, the story and the static pages.
   const readable = [
     ...Object.entries(locales).flatMap(([lang, l]) => (l ? [[lang, [...Object.values(l.dict), JSON.stringify(Object.values(l.story))].join('\n')]] : [])),
-    ...['src/i18n.ts', 'src/data/story.ts'].map((f) => [f, [...readFileSync(f, 'utf8').matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]).filter((s) => /\s/.test(s)).join('\n')]),
+    ...['src/i18n/index.ts', 'src/data/story.ts'].map((f) => [f, [...readFileSync(f, 'utf8').matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]).filter((s) => /\s/.test(s)).join('\n')]),
     ...['index.html', 'public/privacy.html', 'public/manifest.webmanifest'].map((f) => [f, readFileSync(f, 'utf8')]),
   ]
   for (const [name, text] of readable) {
@@ -182,7 +182,7 @@ async function smoke(chrome) {
   const seed = async (lang, extra = {}) => {
     await open('?skipSplash=1', 300)
     await run(`localStorage.clear(); localStorage.setItem('timber-rush:v1', JSON.stringify(${JSON.stringify({
-      seenIntro: true, lang, sound: false, demo: false, level: 12, gears: 4000, amber: 20, springs: [1, 2], springsSeen: 2, passWins: 20, ...extra,
+      seenIntro: true, lang, languageMode: 'manual', sound: false, demo: false, level: 12, gears: 4000, amber: 20, springs: [1, 2], springsSeen: 2, passWins: 20, ...extra,
     })}))`)
     // Chest timers are relative to the page's clock.
     await run(`(() => { const s = ${saved('valueOf()')}, now = Date.now()
@@ -199,8 +199,9 @@ async function smoke(chrome) {
     await seed(lang)
     await expect('language applied', `document.documentElement.lang === '${lang}'`)
     await shot('01-gate')
-    await tap('.gate-top .lang')
-    await expect('12 languages offered', `document.querySelectorAll('.langs button').length === 12`)
+    await tap('.gate-top .lang-badge')
+    await tap('.lang-more')
+    await expect('automatic + 12 languages offered', `document.querySelectorAll('.langs button').length === 13`)
     await shot('02-languages')
     await closeModal()
     await tap('.gate .cta', 700)

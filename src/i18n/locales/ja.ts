@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n.ts'
+import type { Locale } from '../index.ts'
 
 const locale: Locale = {
   dict: {
@@ -202,6 +202,16 @@ const locale: Locale = {
     passOpen: "報酬を見る",
     skinGold: "黄金のどんぐり大砲",
     privacy: "プライバシー",
+    autoByLocation: '現在地に合わせて自動',
+    autoShort: '自動',
+    manualShort: '手動',
+    fromDevice: '端末の設定',
+    refreshLocation: '現在地を再取得',
+    refreshing: '更新中…',
+    locationUpdated: '現在地を更新しました',
+    locationFailed: '取得できません。後でもう一度',
+    locationNote: '匿名の国コードのみ使用し、GPSは使いません。',
+    langChoice: '言語の選択',
   },
   story: {
     "title": "秋のおもちゃ工房",

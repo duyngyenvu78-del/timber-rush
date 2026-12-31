@@ -2,8 +2,8 @@ import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CloseIcon } from './Icons.tsx'
 
-export function Modal({ title, closeLabel, onClose, children }: {
-  title: string; closeLabel: string; onClose: () => void; children: ReactNode
+export function Modal({ title, closeLabel, onClose, children, className = '' }: {
+  title: string; closeLabel: string; onClose: () => void; children: ReactNode; className?: string
 }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -13,7 +13,7 @@ export function Modal({ title, closeLabel, onClose, children }: {
   // Portalled to the game frame, so a popup opened from inside a tab still covers the whole screen.
   return createPortal(
     <div className="veil" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>{title}</h2>
           <button className="round-btn" onClick={onClose} aria-label={closeLabel}><CloseIcon /></button>

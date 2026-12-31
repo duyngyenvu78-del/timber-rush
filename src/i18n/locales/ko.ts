@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n.ts'
+import type { Locale } from '../index.ts'
 
 const locale: Locale = {
   dict: {
@@ -202,6 +202,16 @@ const locale: Locale = {
     passOpen: "보상 보기",
     skinGold: "황금 밤알 대포",
     privacy: "개인정보",
+    autoByLocation: '위치에 따라 자동',
+    autoShort: '자동',
+    manualShort: '수동',
+    fromDevice: '기기 설정',
+    refreshLocation: '위치 새로고침',
+    refreshing: '업데이트 중…',
+    locationUpdated: '위치를 업데이트했어요',
+    locationFailed: '위치를 확인할 수 없어요. 잠시 후 다시',
+    locationNote: '익명 국가 코드만 사용하며 GPS는 쓰지 않아요.',
+    langChoice: '언어 선택',
   },
   story: {
     "title": "가을 장난감 공방",

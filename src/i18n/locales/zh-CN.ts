@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n.ts'
+import type { Locale } from '../index.ts'
 
 const locale: Locale = {
   dict: {
@@ -202,6 +202,16 @@ const locale: Locale = {
     passOpen: "查看奖励",
     skinGold: "黄金栗子大炮",
     privacy: "隐私政策",
+    autoByLocation: '根据位置自动',
+    autoShort: '自动',
+    manualShort: '手动',
+    fromDevice: '跟随设备',
+    refreshLocation: '重新定位地区',
+    refreshing: '更新中…',
+    locationUpdated: '地区已更新',
+    locationFailed: '暂时无法获取地区，请稍后再试',
+    locationNote: '仅使用匿名国家代码，不使用 GPS。',
+    langChoice: '语言选项',
   },
   story: {
     "title": "秋日玩具工坊",

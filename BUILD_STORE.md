@@ -120,5 +120,7 @@ Trong Xcode: Signing & Capabilities → chọn Team, thêm **In-App Purchase**; 
 - Data safety / App Privacy: khai theo SDK thật đã gắn (AdMob: mã quảng cáo, thông tin thiết bị; Billing: lịch sử mua).
 - Đánh dấu “Có quảng cáo” và “Mua trong ứng dụng”. Cập nhật `privacy.html` trước khi phát hành.
 
-## 7. Bản web (Vercel)
-`api/geo.ts` là Edge Function trả `{"country":"VN"}` từ header của Vercel. Ở máy local, Vite trả giả lập HTTP 200 (`GEO_COUNTRY=US npm run preview` để thử giá đô la).
+## 7. Bản web (Vercel) và ngôn ngữ theo vị trí
+`api/geo.ts` là Edge Function trả `{"country":"VN","lang":"vi"}` từ header `x-vercel-ip-country` (dự phòng `cf-ipcountry`), `Cache-Control: no-store`. Ở máy local, Vite trả giả lập HTTP 200 (mặc định `VN`; `?country=JP` hoặc `GEO_COUNTRY=US npm run preview` để thử vùng khác).
+
+Bản `.aab`/iOS không có máy chủ riêng: build với `VITE_GEO_API_URL=https://<domain-vercel>/api/geo npm run build`. Không đặt biến này thì app đoán theo ngôn ngữ và múi giờ của máy.

@@ -1,9 +1,9 @@
 /**
  * UI strings. `vi` is the source of truth: every other locale is typed as `Dict`, so a missing or extra
- * key fails `tsc`. `vi` and `en` ship in the main bundle; the rest are fetched when picked (src/locales).
- * To add a language: a file in src/locales, then LANGS, LANG_NAMES and LOADERS here.
+ * key fails `tsc`. `vi` and `en` ship in the main bundle; the rest are fetched when picked (src/i18n/locales).
+ * To add a language: a file in src/i18n/locales, then LANGS, LANG_NAMES and LOADERS here.
  */
-import { STORY_EN, STORY_VI, type Story } from './data/story.ts'
+import { STORY_EN, STORY_VI, type Story } from '../data/story.ts'
 
 export const LANGS = ['vi', 'en', 'ja', 'ko', 'zh-CN', 'zh-TW', 'th', 'id', 'fr', 'de', 'es', 'pt'] as const
 export type Lang = (typeof LANGS)[number]
@@ -80,6 +80,8 @@ const vi = {
   revive: 'HỒI SINH', reviveNote: 'Suýt thắng! Đẩy lùi toàn bộ quân địch',
   quickAfk: 'Nhận nhanh 2 giờ', quickLeft: 'Còn {n} lượt hôm nay', speed: 'Tốc độ trận',
   passLead: 'Mỗi trận thắng lên 1 mốc: {n}/20', passFree: 'Miễn phí', passRoyal: 'Hoàng Gia', passOpen: 'Xem mốc',
+  autoByLocation: 'Tự động theo vị trí', autoShort: 'Tự động', manualShort: 'Chọn tay', fromDevice: 'Theo thiết bị', refreshLocation: 'Cập nhật lại vị trí',
+  refreshing: 'Đang cập nhật…', locationUpdated: 'Đã cập nhật vị trí', locationFailed: 'Chưa lấy được vị trí, thử lại sau', locationNote: 'Chỉ dùng mã quốc gia ẩn danh, không dùng GPS.', langChoice: 'Tùy chọn ngôn ngữ',
   skinGold: 'Pháo Hạt Dẻ Vàng Hoàng Kim', privacy: 'Quyền riêng tư',
 }
 export type Dict = typeof vi
@@ -152,6 +154,8 @@ const en: Dict = {
   revive: 'REVIVE', reviveNote: 'So close! Throw every enemy back',
   quickAfk: 'Collect 2 hours now', quickLeft: '{n} left today', speed: 'Battle speed',
   passLead: 'Each win opens a tier: {n}/20', passFree: 'Free', passRoyal: 'Royal', passOpen: 'View tiers',
+  autoByLocation: 'Automatic by location', autoShort: 'Auto', manualShort: 'Manual', fromDevice: 'Device', refreshLocation: 'Refresh location',
+  refreshing: 'Refreshing…', locationUpdated: 'Location updated', locationFailed: 'Could not get location, try later', locationNote: 'Uses only an anonymous country code, never GPS.', langChoice: 'Language choice',
   skinGold: 'Golden Chestnut Cannon', privacy: 'Privacy',
 }
 
@@ -173,14 +177,16 @@ const LOADERS: Record<Exclude<Lang, 'vi' | 'en'>, () => Promise<{ default: Local
 
 export const isLang = (v: unknown): v is Lang => LANGS.includes(v as Lang)
 
-/** The closest supported language to a browser tag such as "pt-BR" or "zh-Hant-HK"; English otherwise. */
-export function detectLang(tag: string): Lang {
+/** The supported language closest to a browser tag such as "pt-BR" or "zh-Hant-HK", or null. */
+export function matchTag(tag: string): Lang | null {
   const [base, ...rest] = tag.toLowerCase().split(/[-_]/)
   if (base === 'zh') return rest.some((p) => p === 'hant' || p === 'tw' || p === 'hk' || p === 'mo') ? 'zh-TW' : 'zh-CN'
   // Indonesian still arrives as the old code "in" on some Android webviews.
   const code = base === 'in' ? 'id' : base
-  return isLang(code) ? code : 'en'
+  return isLang(code) ? code : null
 }
+
+export const detectLang = (tag: string): Lang => matchTag(tag) ?? 'en'
 
 /** Resolves true once `lang` can be used. False (offline, say) leaves the current language in place. */
 export async function loadLang(lang: Lang): Promise<boolean> {

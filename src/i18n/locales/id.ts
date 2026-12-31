@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n.ts'
+import type { Locale } from '../index.ts'
 
 const locale: Locale = {
   dict: {
@@ -202,6 +202,16 @@ const locale: Locale = {
     passOpen: "Lihat tingkat",
     skinGold: "Meriam Kastanye Emas",
     privacy: "Privasi",
+    autoByLocation: 'Otomatis sesuai lokasi',
+    autoShort: 'Otomatis',
+    manualShort: 'Manual',
+    fromDevice: 'Sesuai perangkat',
+    refreshLocation: 'Perbarui lokasi',
+    refreshing: 'Memperbarui…',
+    locationUpdated: 'Lokasi diperbarui',
+    locationFailed: 'Lokasi belum didapat, coba lagi nanti',
+    locationNote: 'Hanya memakai kode negara anonim, tanpa GPS.',
+    langChoice: 'Pilihan bahasa',
   },
   story: {
     "title": "Bengkel Mainan Musim Gugur",

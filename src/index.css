@@ -69,7 +69,6 @@ h1, h2, h3, h4, .cta { font-family: var(--head); font-weight: 800; line-height: 
   background: linear-gradient(#e6b576, #b97d45); border: 3px solid var(--brass); color: var(--ink);
   box-shadow: 0 3px 0 var(--line), inset 0 2px 0 rgba(255,255,255,.45);
 }
-.round-btn.lang { font-family: var(--head); font-weight: 800; }
 .cta {
   min-height: max(56px, 3.7rem); width: 100%; padding: .4rem 1rem; border-radius: 1.2rem; font-size: 1.45rem; color: #fff;
   background: linear-gradient(#ffa047, var(--amber) 55%, #dc6315); border: 3px solid #8a3c0c;
@@ -85,7 +84,7 @@ h1, h2, h3, h4, .cta { font-family: var(--head); font-weight: 800; line-height: 
 @keyframes load { from { transform: scaleX(.04); } }
 
 /* Entry gate */
-.gate-top { position: absolute; z-index: 1; top: calc(.6rem + var(--safe-t)); right: calc(.6rem + var(--safe-r)); display: flex; gap: .5rem; }
+.gate-top { position: absolute; z-index: 1; top: calc(.6rem + var(--safe-t)); right: calc(.6rem + var(--safe-r)); display: flex; gap: .5rem; align-items: center; }
 .ribbon { position: relative; margin: calc(4.2rem + var(--safe-t)) auto 0; text-align: center; max-width: 94%; }
 .ribbon h1 {
   white-space: nowrap; font-size: 2.15rem; color: var(--parchment); padding: .15rem 1.3rem;
@@ -192,7 +191,6 @@ nav button.on { background: linear-gradient(var(--parchment), #ffe2a8); color: #
 .demo { position: absolute; inset: 0; pointer-events: none; }
 .demo canvas { width: 100%; height: 100%; display: block; }
 .demo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(80,42,14,.45), rgba(255,226,170,.22) 30%, rgba(255,226,170,.22) 55%, rgba(70,34,10,.8) 76%); }
-.round-btn.off { filter: saturate(.25) brightness(.9); }
 
 /* Battle */
 .battle { touch-action: none; background: #d9ab72; cursor: grab; -webkit-touch-callout: none; }
@@ -363,3 +361,54 @@ nav button span, .features span, .area-sign { max-width: 100%; }
 :lang(zh-TW) { --head: 'Baloo 2', 'PingFang TC', 'Noto Sans CJK TC', 'Noto Sans TC', system-ui, sans-serif; --body: 'Nunito', 'PingFang TC', 'Noto Sans CJK TC', 'Noto Sans TC', system-ui, sans-serif; font-family: var(--body); }
 :lang(th) { --head: 'Baloo 2', 'Thonburi', 'Noto Sans Thai', system-ui, sans-serif; --body: 'Nunito', 'Thonburi', 'Noto Sans Thai', system-ui, sans-serif; font-family: var(--body); }
 .trial-go { flex: none; min-width: 4.4rem; }
+
+/* The gate's language badge: a small oak tag with a brass rim. */
+.lang-badge {
+  min-width: max(44px, 2.8rem); height: max(44px, 2.8rem); padding: 0 .55rem; border-radius: .85rem; display: grid; place-items: center;
+  font-family: var(--head); font-weight: 800; letter-spacing: .04em; color: var(--parchment);
+  background: linear-gradient(#85a585, var(--sage) 55%, #51704f); border: 3px solid var(--brass);
+  box-shadow: 0 3px 0 var(--line), inset 0 2px 0 rgba(255,255,255,.3); text-shadow: 0 1px 0 #2c432c;
+}
+.lang-badge:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+
+/* Settings: muted sage, warm oak and brass. */
+.modal.settings {
+  gap: .6rem; background: linear-gradient(#87a488, #65856a); border: 4px solid var(--brass); border-radius: 1.6rem;
+  box-shadow: inset 0 0 0 2px #466048, 0 8px 0 var(--line), 0 16px 30px rgba(40,20,5,.4);
+}
+.settings header {
+  margin: -.2rem -.2rem .1rem; padding: .35rem .45rem .35rem .9rem; border-radius: 1rem; border: 2px solid var(--brass);
+  background: linear-gradient(#e6b576, #b97d45); box-shadow: 0 3px 0 rgba(50,30,10,.45), inset 0 2px 0 rgba(255,255,255,.4);
+}
+.settings .row { background: linear-gradient(#fff8ea, #f6e4c2); border-radius: 1rem; box-shadow: 0 3px 0 rgba(40,50,25,.5); }
+.settings .row b { flex: none; }
+.settings .note { color: var(--parchment); }
+.switch { min-width: 3.6rem; padding: .1rem .6rem; border-radius: 1rem; text-align: center; font-size: .82rem; background: #dccba9; }
+.settings .row b.switch { color: var(--ink); }
+.settings .row b.switch.on { background: var(--sage); color: #fff; }
+.lang-panel {
+  display: flex; flex-direction: column; gap: .45rem; padding: .7rem; text-align: center; border-radius: 1.1rem;
+  background: linear-gradient(#fff8ea, #f2dcb4); border: 2px solid var(--brass); box-shadow: 0 3px 0 rgba(40,50,25,.5);
+}
+.lang-panel h3 { font-size: 1.05rem; }
+.modal .lang-now { font-weight: 800; line-height: 1.35; padding: .4rem .5rem; border-radius: .8rem; background: #e3ecd8; border: 2px solid var(--sage); }
+.lang-now b { color: #3f6142; }
+.lang-panel small { font-size: .72rem; line-height: 1.35; color: #6d4a2c; }
+.refresh {
+  align-self: center; display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 40px; padding: .2rem 1rem;
+  border-radius: 1.3rem; font-weight: 800; font-size: .88rem; line-height: 1.2; color: #fff; text-shadow: 0 1px 0 #2c432c;
+  background: linear-gradient(#85a585, var(--sage) 55%, #51704f); border: 2px solid var(--brass); box-shadow: 0 3px 0 var(--line);
+}
+.refresh i { display: inline-block; font-style: normal; font-size: 1.15rem; line-height: 1; }
+.refresh i.spin { animation: turn .8s linear infinite; }
+@keyframes turn { to { rotate: 360deg; } }
+.modal .toast { font-size: .82rem; font-weight: 800; padding: .25rem .6rem; border-radius: .7rem; background: #e3ecd8; color: #2f5233; animation: fade .2s; }
+.modal .toast.bad { background: #fbe0d8; color: #95301f; }
+.lang-more {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: .5rem; min-height: 44px; padding: .3rem .7rem;
+  text-align: left; line-height: 1.25; border-radius: .8rem; border: 2px dashed rgba(138,90,40,.55);
+}
+.lang-more span { font-size: .72rem; color: #6d4a2c; }
+.lang-more b { grid-column: 1; font-size: .88rem; }
+.lang-more i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; }
+.langs button[data-lang='auto'] { grid-column: 1 / -1; }

@@ -38,7 +38,7 @@ const viewport = (width, height) =>
   chrome.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true })
 const seed = async (save, lang = 'vi') => {
   await open('?skipSplash=1', 300)
-  await run(`localStorage.setItem('timber-rush:v1', JSON.stringify(${JSON.stringify({ seenIntro: true, lang, sound: false, ...save })}))`)
+  await run(`localStorage.setItem('timber-rush:v1', JSON.stringify(${JSON.stringify({ seenIntro: true, lang, languageMode: 'manual', sound: false, ...save })}))`)
   await open('?skipSplash=1')
   await tap('.gate .cta', 700)
 }

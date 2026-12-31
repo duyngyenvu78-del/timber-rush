@@ -1,10 +1,16 @@
-import { detectLang, isLang, type Lang } from './i18n.ts'
+import { isLang, type Lang } from './i18n/index.ts'
+import { deviceHints, offlineLang, type LangMode } from './i18n/auto.ts'
+import { asCountry } from './i18n/geo.ts'
 import { LEVELS, springFor } from './game/levels.ts'
 import { normalizeMeta, winBattle, type ChestTier, type Meta } from './game/meta.ts'
 
 export interface Save extends Meta {
   seenIntro: boolean
+  /** The language last shown; in manual mode, the player's pick. */
   lang: Lang
+  languageMode: LangMode
+  /** Country of the last location answer, for Settings. Never more than the two letters. */
+  lastDetectedCountry: string | null
   sound: boolean
   /** Next level to play, 1..25. */
   level: number
@@ -45,7 +51,10 @@ export function loadSave(now = Date.now()): Save {
     shake: bool(raw.shake, true),
     speed2: bool(raw.speed2, false),
     seenIntro: raw.seenIntro === true,
-    lang: isLang(raw.lang) ? raw.lang : detectLang(navigator.language),
+    lang: isLang(raw.lang) ? raw.lang : offlineLang(deviceHints().languages, deviceHints().timeZone),
+    // Saves from before this setting move to automatic.
+    languageMode: raw.languageMode === 'manual' ? 'manual' : 'auto',
+    lastDetectedCountry: asCountry(raw.lastDetectedCountry),
     sound: bool(raw.sound, true),
     level: Number.isInteger(raw.level) ? Math.min(Math.max(raw.level as number, 1), LEVELS.length) : 1,
     demo: bool(raw.demo, true),

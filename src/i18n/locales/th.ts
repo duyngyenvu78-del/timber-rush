@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n.ts'
+import type { Locale } from '../index.ts'
 
 const locale: Locale = {
   dict: {
@@ -202,6 +202,16 @@ const locale: Locale = {
     passOpen: "ดูรางวัล",
     skinGold: "ปืนใหญ่เกาลัดทองคำ",
     privacy: "ความเป็นส่วนตัว",
+    autoByLocation: 'อัตโนมัติตามตำแหน่ง',
+    autoShort: 'อัตโนมัติ',
+    manualShort: 'เลือกเอง',
+    fromDevice: 'ตามอุปกรณ์',
+    refreshLocation: 'อัปเดตตำแหน่ง',
+    refreshing: 'กำลังอัปเดต…',
+    locationUpdated: 'อัปเดตตำแหน่งแล้ว',
+    locationFailed: 'ยังหาตำแหน่งไม่ได้ ลองใหม่ภายหลัง',
+    locationNote: 'ใช้แค่รหัสประเทศแบบไม่ระบุตัวตน ไม่ใช้ GPS',
+    langChoice: 'ตัวเลือกภาษา',
   },
   story: {
     "title": "โรงของเล่นฤดูใบไม้ร่วง",

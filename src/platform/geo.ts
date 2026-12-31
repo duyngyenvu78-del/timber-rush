@@ -1,13 +1,36 @@
-/** Country code from our own edge function (api/geo.ts), only to pick a price currency. Never stored. */
+/** Country code from our own edge function (api/geo.ts): it picks the language and the price currency. */
+import { asCountry } from '../i18n/geo.ts'
+import { GEO_TIMEOUT, urlOverride } from '../i18n/auto.ts'
 import { isNative } from './native.ts'
 
 let cached: Promise<string | null> | null = null
 
-export function country(): Promise<string | null> {
-  // The native shell has no server of ours to ask.
-  cached ??= isNative() ? Promise.resolve(null) : fetch('/api/geo')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((v: { country?: unknown } | null) => (typeof v?.country === 'string' ? v.country : null))
-    .catch(() => null)
-  return cached
+/** A store build has no server of its own: it asks VITE_GEO_API_URL, or goes without. */
+const endpoint = () => import.meta.env?.VITE_GEO_API_URL || (isNative() ? null : '/api/geo')
+
+async function ask(): Promise<string | null> {
+  const url = endpoint()
+  if (!url) return null
+  const test = urlOverride(location.search).country
+  const stop = new AbortController()
+  const timer = setTimeout(() => stop.abort(), GEO_TIMEOUT)
+  try {
+    const reply = await fetch(test ? `${url}?country=${test}` : url, { cache: 'no-store', credentials: 'omit', signal: stop.signal })
+    return reply.ok ? asCountry(((await reply.json()) as { country?: unknown }).country) : null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
 }
+
+/** Always a new request. A failure is not remembered, so the next caller tries again. */
+export function fetchCountry(): Promise<string | null> {
+  const request = ask()
+  cached = request
+  void request.then((code) => { if (!code && cached === request) cached = null })
+  return request
+}
+
+/** The last answer, or a first request. */
+export const country = () => cached ?? fetchCountry()
