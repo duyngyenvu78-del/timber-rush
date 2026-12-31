@@ -215,10 +215,12 @@ async function smoke(chrome) {
     await closeModal()
 
     // A rewarded ad for real: overlay, 1.5 s, then the reward.
-    await tap('.slot.bronze .speedup', 200)
+    await tap('.slot.bronze')
+    await tap('.chest-info .speedup', 200)
     await shot('05-ad')
     await sleep(1600)
     await expect('−2h makes the bronze chest ready', `!!document.querySelector('.slot.bronze.ready')`)
+    await closeModal()
 
     await nav(1)
     await shot('06-shop')

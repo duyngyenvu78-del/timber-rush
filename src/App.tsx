@@ -59,7 +59,7 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
   const [lang, setLang] = useState<Lang>(startLang)
   const [sound, setSoundState] = useState(initial.sound)
   const [screen, setScreen] = useState<Screen>(
-    testBattle ? 'battle' : shopLink ? 'lobby' : query.get('skipSplash') === '1' && !previewSplash ? startScreen() : 'splash',
+    testBattle ? 'battle' : shopLink || query.has('chestDemo') ? 'lobby' : query.get('skipSplash') === '1' && !previewSplash ? startScreen() : 'splash',
   )
   const [battle, setBattle] = useState<Battle>(testBattle ?? { level: 1, loot: false, test: false, run: 0 })
   const [tab, setTab] = useState<TabId>(shopLink ? 'shop' : 'arena')

@@ -26,10 +26,30 @@ export interface Save extends Meta, ShopState {
 }
 
 const KEY = 'timber-rush:v1'
-/** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab) read the real save but keep their changes in memory. */
-export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab)=/.test(location.search)
+/** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab, ?chestDemo) read the real save but keep their changes in memory. */
+export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab|chestDemo)=/.test(location.search)
 let memory: string | null = null
-const read = () => memory ?? localStorage.getItem(KEY)
+/** ?chestDemo=1|royal lays sample chests over the real save, in memory only. */
+const chestDemo = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('chestDemo') : null
+
+function demoSave(stored: string | null) {
+  const now = Date.now(), later = now + (42 * 60 + 18) * 1000
+  const chestSlots = chestDemo === 'royal'
+    ? [{ tier: 'royal', readyAt: 0 }, { tier: 'wood', readyAt: null }, { tier: 'bronze', readyAt: later }]
+    : [{ tier: 'wood', readyAt: 0 }, { tier: 'bronze', readyAt: later }, null]
+  let save: object = {}
+  try {
+    save = JSON.parse(stored ?? '{}') ?? {}
+  } catch {
+    /* a damaged save does not matter to a demo */
+  }
+  return JSON.stringify({ ...save, seenIntro: true, chestSlots })
+}
+
+const read = () => {
+  if (chestDemo && memory === null) memory = demoSave(localStorage.getItem(KEY))
+  return memory ?? localStorage.getItem(KEY)
+}
 
 export function loadSave(now = Date.now()): Save {
   let raw: Record<string, unknown> = {}

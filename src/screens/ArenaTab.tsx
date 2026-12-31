@@ -1,58 +1,19 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../app-context.ts'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
-import { AmberIcon, CalendarIcon, GiantIcon, QuestIcon } from '../ui/Icons.tsx'
+import { CalendarIcon, GiantIcon, NutIcon, QuestIcon } from '../ui/Icons.tsx'
 import { Modal } from '../ui/Modal.tsx'
 import { RewardMark } from '../ui/RewardMark.tsx'
 import { useReward } from '../ui/useReward.ts'
 import { adsAvailable } from '../monetization/hooks.ts'
-import { clock, useNow } from '../ui/useNow.ts'
+import { useNow } from '../ui/useNow.ts'
 import { workshopScene } from '../art/scenes.ts'
-import { cardArt, chestArt } from '../art/workshop.ts'
+import { cardArt } from '../art/workshop.ts'
 import { getLevel } from '../game/levels.ts'
-import { QUEST_IDS, canClaimLogin, canSpeedUp, chestLeft, chestReady, openChest, questState, rushCost, speedUpChest, startUnlock } from '../game/meta.ts'
+import { QUEST_IDS, canClaimLogin, questState } from '../game/meta.ts'
 import { click } from '../audio.ts'
 import type { Actions, Trial } from './actions.ts'
-
-function ChestSlot({ slot, now, save, act, take }: Actions & { slot: number; now: number }) {
-  const { t } = useApp()
-  const reward = useReward(save.noAds)
-  const chest = save.chestSlots[slot]
-  const ready = !!chest && chestReady(chest, now)
-  const tier = chest?.tier ?? null
-  const art = useMemo(() => chestArt(tier, ready), [tier, ready])
-  if (!chest) return <div className="slot empty"><small>{t('chest')}</small></div>
-  const cost = rushCost(chest, now)
-  const name = t(`chest_${chest.tier}`)
-  return (
-    <div className={`slot ${chest.tier} ${ready ? 'ready' : ''}`}>
-      <small>{name}</small>
-      <SceneCanvas draw={art} className="chest-art" label={name} />
-      <b className="timer">{ready ? '' : clock(chestLeft(chest, now))}</b>
-      <div className="slot-actions">
-        {ready ? (
-          <button className="mini go" onClick={() => { click(); take((s, at) => openChest(s, slot, at)) }}>{t('openChest')}</button>
-        ) : (
-          <>
-            {chest.readyAt === null && (
-              <button className="mini" onClick={() => { click(); act((s, at) => startUnlock(s, slot, at)) }}>{t('unlockChest')}</button>
-            )}
-            {canSpeedUp(chest, now) && (save.noAds || adsAvailable()) && (
-              <button className="mini speedup" aria-label={t('speedup')} title={t('speedup')}
-                onClick={() => { click(); void reward('chest_speedup_2h', () => act((s, at) => speedUpChest(s, slot, at))) }}>
-                <RewardMark noAds={save.noAds} />−2h
-              </button>
-            )}
-            <button className="mini amber-btn" disabled={save.amber < cost} aria-label={t('rush', cost)}
-              onClick={() => { click(); take((s, at) => openChest(s, slot, at, true)) }}>
-              <AmberIcon size="1.1em" />{cost}
-            </button>
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
+import { ChestShelf } from './ChestShelf.tsx'
 
 export function ArenaTab({ onFight, onDaily, onQuests, fitting, ...actions }: Actions & {
   onFight: (level: number, trial?: Trial) => void; onDaily: () => void; onQuests: () => void
@@ -91,10 +52,8 @@ export function ArenaTab({ onFight, onDaily, onQuests, fitting, ...actions }: Ac
           </div>
         )}
       </div>
-      <div className="chests">
-        {save.chestSlots.map((_, i) => <ChestSlot key={i} slot={i} now={now} {...actions} />)}
-      </div>
-      <button className="cta" onClick={() => { click(); onFight(save.level) }}>{t('fight', save.level)}</button>
+      <ChestShelf now={now} {...actions} />
+      <button className="cta" onClick={() => { click(); onFight(save.level) }}><NutIcon /><span>{t('fight', save.level)}</span><NutIcon /></button>
       {trying && (
         <Modal title={t('trial')} closeLabel={t('close')} onClose={() => setTrying(false)}>
           {(['dragonfly', 'turtle'] as const).map((champ) => {
