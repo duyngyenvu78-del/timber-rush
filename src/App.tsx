@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppContext, type App as AppValue } from './app-context.ts'
 import { isLang, LANGS, translate, type Lang } from './i18n.ts'
 import { loadSave, patchSave } from './storage.ts'
+import { getLevel } from './game/levels.ts'
 import { click, setSound } from './audio.ts'
+import { BattleScreen } from './screens/BattleScreen.tsx'
 import { SplashScreen } from './screens/SplashScreen.tsx'
 import { EntryGate } from './screens/EntryGate.tsx'
 import { IntroCutscene } from './screens/IntroCutscene.tsx'
@@ -12,8 +14,16 @@ const query = new URLSearchParams(location.search)
 /** ?intro=1 previews the cutscene and must not touch the save's seenIntro flag. */
 const previewIntro = query.get('intro') === '1'
 
-type Screen = 'splash' | 'gate' | 'intro' | 'lobby'
+/** ?play=1..5 and ?loot=1 jump straight into a battle and never write to the save. */
+const testLevel = Number(query.get('play')) || 0
+const testLoot = query.get('loot') === '1'
+
+type Screen = 'splash' | 'gate' | 'intro' | 'lobby' | 'battle'
 const start: Screen = previewIntro ? 'intro' : 'gate'
+interface Battle { level: number; loot: boolean; test: boolean; run: number }
+const testBattle: Battle | null = testLevel || testLoot
+  ? { level: getLevel(testLevel || 1).id, loot: testLoot, test: true, run: 0 }
+  : null
 
 export function App() {
   const [initial] = useState(loadSave)
@@ -22,7 +32,8 @@ export function App() {
     return isLang(q) ? q : initial.lang
   })
   const [sound, setSoundState] = useState(initial.sound)
-  const [screen, setScreen] = useState<Screen>(query.get('skipSplash') === '1' ? start : 'splash')
+  const [screen, setScreen] = useState<Screen>(testBattle ? 'battle' : query.get('skipSplash') === '1' ? start : 'splash')
+  const [battle, setBattle] = useState<Battle>(testBattle ?? { level: 1, loot: false, test: false, run: 0 })
   const [afterIntro, setAfterIntro] = useState<'gate' | 'lobby'>('lobby')
 
   useEffect(() => {
@@ -56,6 +67,12 @@ export function App() {
     setScreen(afterIntro)
   }, [afterIntro])
 
+  const fight = useCallback((level: number) => {
+    setBattle((b) => ({ level, loot: false, test: b.test, run: b.run + 1 }))
+    setScreen('battle')
+  }, [])
+  const leaveBattle = useCallback(() => setScreen('lobby'), [])
+
   return (
     <AppContext.Provider value={value}>
       {screen === 'splash' && <SplashScreen onDone={splashDone} />}
@@ -70,7 +87,8 @@ export function App() {
         />
       )}
       {screen === 'intro' && <IntroCutscene onDone={introDone} />}
-      {screen === 'lobby' && <LobbyScreen onReplayIntro={() => playIntro('lobby')} />}
+      {screen === 'lobby' && <LobbyScreen onReplayIntro={() => playIntro('lobby')} onFight={fight} />}
+      {screen === 'battle' && <BattleScreen key={battle.run} {...battle} onPlay={fight} onLeave={leaveBattle} />}
     </AppContext.Provider>
   )
 }

@@ -1,0 +1,186 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useApp } from '../app-context.ts'
+import { click, setMusic } from '../audio.ts'
+import { coinSound, playEvents } from '../audio/sound.ts'
+import { botInput } from '../game/bot.ts'
+import { LEVELS } from '../game/levels.ts'
+import { createLootState, createState, reward, step } from '../game/sim.ts'
+import { CANNON_MAX, CANNON_MIN, W, type Phase } from '../game/types.ts'
+import { createRenderer } from '../render/canvas.ts'
+import { loadSave, recordWin } from '../storage.ts'
+import { runLoop } from '../ui/runLoop.ts'
+
+interface Hud { phase: Phase; rage: number; fortPct: number; gears: number; hint: boolean }
+
+const KEYS: Record<string, 'left' | 'right' | 'fire'> = {
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'fire', ArrowUp: 'fire',
+}
+const clampX = (x: number) => Math.min(CANNON_MAX, Math.max(CANNON_MIN, x))
+
+export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
+  level: number; loot: boolean; test: boolean; onPlay: (level: number) => void; onLeave: () => void
+}) {
+  const { t } = useApp()
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const input = useRef({ x: W / 2, pointer: -1, lastX: 0, keys: new Set<string>(), scarab: false, moved: false, tapAt: 0, tapX: 0 })
+  const paused = useRef(false)
+  const [isPaused, setPaused] = useState(false)
+  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot })
+  const over = hud.phase === 'win' || hud.phase === 'lose'
+
+  const pause = useCallback((on: boolean) => {
+    paused.current = on
+    input.current.pointer = -1
+    input.current.keys.clear()
+    setPaused(on)
+  }, [])
+
+  useEffect(() => {
+    const el = canvas.current!
+    const s = loot ? createLootState() : createState(level)
+    const auto = test && new URLSearchParams(location.search).get('auto') === '1'
+    const renderer = createRenderer(el, {
+      labels: { level: t('levelShort', level), fire: t('fireGate'), boss: t('boss'), loot: t('lootTime'), gears: loadSave().gears },
+      onCoin: coinSound,
+    })
+    let shown = '', endedFor = 0
+    setMusic(false)
+    // Test links expose the live state so the screenshot script can stage a moment.
+    if (test) Object.assign(window, { __battle: s })
+    const stop = runLoop(el, renderer, (dt) => {
+      const i = input.current
+      const dir = (i.keys.has('right') ? 1 : 0) - (i.keys.has('left') ? 1 : 0)
+      if (dir) i.x = clampX(i.x + dir * 390 * dt)
+      const wanted = auto ? botInput(s) : { x: i.x, firing: i.pointer >= 0 || i.keys.size > 0, scarab: i.scarab }
+      i.scarab = false
+      const before = s.phase
+      step(s, wanted)
+      if (s.phase === 'win' && before !== 'win' && !test) recordWin(level, reward(s))
+      renderer.handle(s.events)
+      playEvents(s.events)
+      s.events.length = 0
+
+      // Let the last coins and splinters land before the result panel covers them.
+      const ended = s.phase === 'win' || s.phase === 'lose'
+      if (ended) endedFor += dt
+      const next: Hud = {
+        phase: ended && endedFor < 0.7 ? (s.phase === 'win' ? 'loot' : 'play') : s.phase,
+        rage: Math.floor(s.rage * 20) / 20,
+        fortPct: Math.ceil((s.fortHp / s.level.fortHp) * 100),
+        gears: s.phase === 'win' ? reward(s) : 0,
+        hint: level === 1 && !loot && s.time < 2 && !i.moved,
+      }
+      const key = JSON.stringify(next)
+      if (key !== shown) { shown = key; setHud(next) }
+    }, () => s, { paused: () => paused.current })
+    return () => {
+      stop()
+      setMusic(true)
+    }
+    // A battle is remounted (App's key) rather than restarted, so labels stay as they were at the start.
+  }, [level, loot, test]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') return pause(!paused.current)
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (!e.repeat) input.current.scarab = true
+      }
+      const k = KEYS[e.code]
+      if (k && !paused.current) { input.current.keys.add(k); input.current.moved = true }
+    }
+    const up = (e: KeyboardEvent) => { input.current.keys.delete(KEYS[e.code]) }
+    const drop = () => { input.current.pointer = -1; input.current.keys.clear() }
+    const hidden = () => { if (document.hidden) pause(true) }
+    addEventListener('keydown', down)
+    addEventListener('keyup', up)
+    addEventListener('blur', drop)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      removeEventListener('keydown', down)
+      removeEventListener('keyup', up)
+      removeEventListener('blur', drop)
+      document.removeEventListener('visibilitychange', hidden)
+    }
+  }, [pause])
+
+  const press = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest('button, .veil')) return
+    const i = input.current
+    if (i.pointer >= 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    i.pointer = e.pointerId
+    i.lastX = e.clientX
+    // Double tap calls the giant.
+    if (e.timeStamp - i.tapAt < 280 && Math.abs(e.clientX - i.tapX) < 40) i.scarab = true
+    i.tapAt = e.timeStamp
+    i.tapX = e.clientX
+  }
+  const drag = (e: React.PointerEvent) => {
+    const i = input.current
+    if (e.pointerId !== i.pointer) return
+    const el = canvas.current!
+    const scale = Math.min(el.clientWidth / W, el.clientHeight / 780)
+    // Relative drag with a little gain: the thumb never has to cover the cannon.
+    i.x = clampX(i.x + ((e.clientX - i.lastX) / scale) * 1.25)
+    if (Math.abs(e.clientX - i.tapX) > 24) i.moved = true
+    i.lastX = e.clientX
+  }
+  const release = (e: React.PointerEvent) => {
+    if (e.pointerId === input.current.pointer) input.current.pointer = -1
+  }
+
+  return (
+    <div className="screen battle" onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}
+      onContextMenu={(e) => e.preventDefault()}>
+      <canvas ref={canvas} role="img" aria-label={t('levelShort', level)} />
+      {!over && (
+        <>
+          <button className="round-btn pause-btn" aria-label={t('pause')} onClick={() => { click(); pause(true) }}>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <rect x="4" y="3" width="4" height="14" rx="1.5" /><rect x="12" y="3" width="4" height="14" rx="1.5" />
+            </svg>
+          </button>
+          <button className={`scarab-btn ${hud.rage >= 1 && hud.phase === 'play' ? 'ready' : ''}`}
+            aria-disabled={hud.rage < 1} aria-label={`${t('scarab')} ${Math.round(hud.rage * 100)}%`}
+            onPointerDown={() => { input.current.scarab = true }}>
+            <i style={{ width: `${hud.rage * 100}%` }} />
+            <span>{t('scarab')}</span>
+          </button>
+        </>
+      )}
+      {hud.hint && (
+        <div className="drag-hint">
+          <b>{t('dragHint')}</b>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#fff4df" stroke="#5a3419" strokeWidth="2.5" strokeLinejoin="round"
+              d="M18 6c2 0 3.5 1.5 3.5 3.5V22l3-1c2-.5 3.500.500 4 2l3-.500c2 0 3 1 3.500 2.500l2.500 0c2 .200 3 1.500 3 3.500l-1.500 9c-1 4-4 7-8 7H24c-3 0-5-1.500-7-4l-8-11c-1.500-2-.500-4 1-4.500s3 0 4.500 2V9.5c0-2 1.500-3.500 3.500-3.500z" />
+          </svg>
+        </div>
+      )}
+      {isPaused && !over && (
+        <div className="veil">
+          <div className="modal result" role="dialog" aria-modal="true" aria-label={t('pause')}>
+            <h2>{t('pause')}</h2>
+            <button className="cta" onClick={() => { click(); pause(false) }}>{t('resume')}</button>
+            <button className="row" onClick={() => onPlay(level)}><span>{t('retry')}</span><b>↻</b></button>
+            <button className="link" onClick={onLeave}>{t('toLobby')}</button>
+          </div>
+        </div>
+      )}
+      {over && (
+        <div className="veil">
+          <div className="modal result" role="dialog" aria-modal="true" aria-label={t(hud.phase === 'win' ? 'winTitle' : 'loseTitle')}>
+            <h2>{t(hud.phase === 'win' ? 'winTitle' : 'loseTitle')}</h2>
+            <p>{hud.phase === 'win' ? t('reward', hud.gears) : t('fortLeft', hud.fortPct)}</p>
+            {hud.phase === 'win' && level < LEVELS.length
+              ? <button className="cta" onClick={() => { click(); onPlay(level + 1) }}>{t('next')}</button>
+              : <button className="cta" onClick={() => { click(); onPlay(level) }}>{t('retry')}</button>}
+            <button className="link" onClick={onLeave}>{t('toLobby')}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

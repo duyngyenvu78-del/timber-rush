@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --port 4176",
+    "preview": "vite preview --host --port 4176 --strictPort",
     "assets": "node scripts/make-assets.mjs",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "shots:p2": "node scripts/shots-p2.mjs",
+    "test": "node scripts/test-core.mjs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^6.0.2",

@@ -154,3 +154,36 @@ nav button.on { background: linear-gradient(var(--parchment), #ffe2a8); color: #
 .row b { color: var(--lacquer); }
 
 @media (prefers-reduced-motion: reduce) { .screen, .intro-frame, .veil { animation: none; } }
+
+/* Live demo behind the entry gate, softened so the title and buttons stay in front */
+.demo { position: absolute; inset: 0; pointer-events: none; }
+.demo canvas { width: 100%; height: 100%; display: block; }
+.demo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(80,42,14,.45), rgba(255,226,170,.22) 30%, rgba(255,226,170,.22) 55%, rgba(70,34,10,.8) 76%); }
+.round-btn.off { filter: saturate(.25) brightness(.9); }
+
+/* Battle */
+.battle { touch-action: none; background: #d9ab72; cursor: grab; -webkit-touch-callout: none; }
+.battle > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pause-btn { position: absolute; top: calc(.4rem + var(--safe-t)); left: calc(.4rem + var(--safe-l)); }
+.scarab-btn {
+  position: absolute; right: calc(.5rem + var(--safe-r)); bottom: calc(.4rem + var(--safe-b)); min-width: 6rem; min-height: max(48px, 3rem);
+  padding: 0 .8rem; border-radius: 1.2rem; font-family: var(--head); font-weight: 800; font-size: 1rem; overflow: hidden;
+  background: #b9925f; border: 3px solid var(--line); color: var(--parchment); box-shadow: 0 4px 0 var(--line);
+}
+.scarab-btn i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#e3a94a, #b9791f); }
+.scarab-btn span { position: relative; text-shadow: 0 1px 2px var(--ink); }
+.scarab-btn.ready {
+  background: linear-gradient(#ffe27a, #f4a91f); border-color: #8a4a06; box-shadow: 0 4px 0 #8a4a06, 0 0 18px 6px rgba(255,205,60,.8);
+  animation: shake .7s ease-in-out infinite;
+}
+.scarab-btn.ready i { display: none; }
+@keyframes shake { 0%, 60%, 100% { transform: rotate(0) scale(1); } 68% { transform: rotate(-6deg) scale(1.08); } 76% { transform: rotate(6deg) scale(1.1); } 86% { transform: rotate(-3deg) scale(1.05); } }
+.drag-hint { position: absolute; left: 50%; bottom: 21%; transform: translateX(-50%); pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+.drag-hint b { white-space: nowrap; font-family: var(--head); padding: .1rem .9rem; border-radius: 1rem; background: var(--parchment); border: 2px solid var(--brass); box-shadow: 0 3px 0 var(--line); }
+.drag-hint svg { width: 3.6rem; height: 3.6rem; animation: swipe 1.2s ease-in-out infinite alternate; filter: drop-shadow(3px 5px 3px rgba(60,28,8,.45)); }
+@keyframes swipe { from { translate: -4.5rem 0; } to { translate: 4.5rem 0; } }
+.battle .veil { cursor: default; }
+.result { text-align: center; }
+.result h2 { font-size: 1.9rem; color: var(--lacquer); }
+.result p { font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .scarab-btn.ready, .drag-hint svg { animation: none; } }

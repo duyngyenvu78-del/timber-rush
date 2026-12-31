@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../app-context.ts'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
-import { GateIcon, GiantIcon, MapIcon, MuteIcon, SoundIcon } from '../ui/Icons.tsx'
+import { ArenaIcon, GateIcon, GiantIcon, MapIcon, MuteIcon, SoundIcon } from '../ui/Icons.tsx'
 import { keyArtScene, type Look } from '../art/scenes.ts'
 import type { Ctx } from '../art/prims.ts'
+import { DemoBattle } from '../ui/DemoBattle.tsx'
+import { loadSave, patchSave } from '../storage.ts'
 
 /** Drop a painted poster at public/art/keyart-cover.png (then rebuild) to replace the drawn one. */
 function useCover() {
@@ -20,6 +22,7 @@ function useCover() {
 export function EntryGate({ onEnter, onIntro }: { onEnter: () => void; onIntro: () => void }) {
   const { t, lang, sound, toggleLang, toggleSound } = useApp()
   const cover = useCover()
+  const [demo, setDemo] = useState(() => loadSave().demo && !matchMedia('(prefers-reduced-motion: reduce)').matches)
   const draw = useCallback((x: Ctx, w: number, h: number, time: number, look: Look) => {
     const art = cover.current
     if (!art) return keyArtScene(x, w, h, time, look)
@@ -30,8 +33,12 @@ export function EntryGate({ onEnter, onIntro }: { onEnter: () => void; onIntro: 
 
   return (
     <div className="screen gate">
-      <SceneCanvas draw={draw} className="fill" label={t('appTitle')} />
+      {demo ? <DemoBattle /> : <SceneCanvas draw={draw} className="fill" label={t('appTitle')} />}
       <div className="gate-top">
+        <button className={`round-btn ${demo ? '' : 'off'}`} aria-pressed={demo} aria-label={t('demo')} title={t('demo')}
+          onClick={() => { patchSave({ demo: !demo }); setDemo(!demo) }}>
+          <ArenaIcon size="1.5em" />
+        </button>
         <button className="round-btn" onClick={toggleSound} aria-pressed={sound}
           aria-label={`${t('sound')}: ${t(sound ? 'soundOn' : 'soundOff')}`}>
           {sound ? <SoundIcon /> : <MuteIcon />}

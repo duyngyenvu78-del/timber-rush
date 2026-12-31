@@ -8,6 +8,7 @@ import { SPRING_PIECES, STORY } from '../data/story.ts'
 import { BookTab, CardsTab, ShopTab, WorkshopTab } from './tabs.tsx'
 import { click } from '../audio.ts'
 import type { Key } from '../i18n.ts'
+import { loadSave } from '../storage.ts'
 
 const TABS = [
   { id: 'shop', label: 'tabShop', icon: ShopIcon },
@@ -18,17 +19,17 @@ const TABS = [
 ] as const satisfies readonly { id: string; label: Key; icon: unknown }[]
 type TabId = (typeof TABS)[number]['id']
 
-export function LobbyScreen({ onReplayIntro }: { onReplayIntro: () => void }) {
+export function LobbyScreen({ onReplayIntro, onFight }: { onReplayIntro: () => void; onFight: (level: number) => void }) {
   const { t, lang, sound, toggleLang, toggleSound } = useApp()
   const [tab, setTab] = useState<TabId>('arena')
-  const [modal, setModal] = useState<'settings' | 'fight' | null>(null)
+  const [modal, setModal] = useState<'settings' | null>(null)
   const close = useCallback(() => setModal(null), [])
-  const level = 1
+  const [{ level, gears }] = useState(loadSave)
 
   return (
     <div className="screen lobby">
       <header className="topbar">
-        <span className="chip gears" title={t('gears')} aria-label={`${t('gears')}: 0`}><GearIcon size="1.3em" />0</span>
+        <span className="chip gears" title={t('gears')} aria-label={`${t('gears')}: ${gears}`}><GearIcon size="1.3em" />{gears}</span>
         <span className="chip amber" title={t('amber')} aria-label={`${t('amber')}: 0`}><AmberIcon size="1.3em" />0</span>
         <span className="chip box" title={t('musicBox')} aria-label={`${t('musicBox')}: 0/${SPRING_PIECES}`}>
           <BoxIcon size="1.3em" />0/{SPRING_PIECES}
@@ -48,7 +49,7 @@ export function LobbyScreen({ onReplayIntro }: { onReplayIntro: () => void }) {
                 <div className="slot" key={i} aria-label={t('chest')}><ChestIcon size="1.8em" /></div>
               ))}
             </div>
-            <button className="cta" onClick={() => { click(); setModal('fight') }}>{t('fight', level)}</button>
+            <button className="cta" onClick={() => { click(); onFight(level) }}>{t('fight', level)}</button>
           </div>
         )}
         {tab === 'shop' && <ShopTab />}
@@ -72,12 +73,6 @@ export function LobbyScreen({ onReplayIntro }: { onReplayIntro: () => void }) {
           <button className="row" onClick={toggleSound}><span>{t('sound')}</span><b>{t(sound ? 'soundOn' : 'soundOff')}</b></button>
           <button className="row" onClick={toggleLang}><span>{t('language')}</span><b>{lang.toUpperCase()}</b></button>
           <button className="row" onClick={onReplayIntro}><span>{t('replayIntro')}</span><b>▶</b></button>
-        </Modal>
-      )}
-      {modal === 'fight' && (
-        <Modal title={t('fightTitle', level)} closeLabel={t('close')} onClose={close}>
-          <p>{t('fightBody')}</p>
-          <button className="cta" onClick={close}>{t('gotIt')}</button>
         </Modal>
       )}
     </div>
