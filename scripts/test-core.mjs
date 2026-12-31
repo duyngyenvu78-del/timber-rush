@@ -678,7 +678,7 @@ test('store prices follow the country, then the language', async () => {
 /* ---------- language by location ---------- */
 
 const { countryToLang, asCountry } = await import('../src/i18n/geo.ts')
-const { offlineLang, resolveLanguage, urlOverride } = await import('../src/i18n/auto.ts')
+const { offlineGuess, resolveLanguage, urlOverride } = await import('../src/i18n/auto.ts')
 const { answer: geoAnswer, default: geoHandler } = await import('../api/geo.ts')
 
 test('country codes map to their language; everything else is English', () => {
@@ -723,15 +723,16 @@ test('priority: test URL, then a manual pick, then location', async () => {
   assert.deepEqual(urlOverride('?lang=ru&country=123'), { lang: null, country: null })
 })
 
-test('no answer (offline, error, slow): device languages, then time zone, then English', async () => {
+test('no answer (offline, error, slow): time zone, then device languages, then English', async () => {
   const dead = [async () => null, async () => { throw new Error('offline') }, () => new Promise(() => {})]
   for (const fetchCountry of dead) {
-    assert.deepEqual(await resolveLanguage(asking({ fetchCountry, timeoutMs: 20 })), { lang: 'ko', country: null, source: 'offline' })
+    assert.deepEqual(await resolveLanguage(asking({ fetchCountry, timeoutMs: 20, timeZone: 'Asia/Ho_Chi_Minh', languages: ['en-US'] })),
+      { lang: 'vi', country: 'VN', source: 'zone' })
   }
-  assert.equal(offlineLang(['ru-RU', 'pt-BR']), 'pt')
-  for (const [zone, lang] of [['Asia/Ho_Chi_Minh', 'vi'], ['Asia/Saigon', 'vi'], ['Asia/Tokyo', 'ja'], ['Asia/Seoul', 'ko'],
-    ['Asia/Bangkok', 'th'], ['Asia/Jakarta', 'id'], ['Europe/Moscow', 'en'], [undefined, 'en']]) {
-    assert.equal(offlineLang(['ru-RU'], zone), lang, String(zone))
+  assert.deepEqual(offlineGuess(['ru-RU', 'pt-BR'], 'Europe/Moscow'), { lang: 'pt', country: null, source: 'offline' })
+  for (const [zone, lang] of [['Asia/Saigon', 'vi'], ['Asia/Tokyo', 'ja'], ['Asia/Seoul', 'ko'], ['Asia/Bangkok', 'th'],
+    ['Asia/Jakarta', 'id'], ['Europe/Zurich', 'de'], ['Europe/Moscow', 'en'], [undefined, 'en']]) {
+    assert.equal(offlineGuess(['ru-RU'], zone).lang, lang, String(zone))
   }
 })
 

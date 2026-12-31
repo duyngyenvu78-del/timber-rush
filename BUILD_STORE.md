@@ -123,4 +123,4 @@ Trong Xcode: Signing & Capabilities → chọn Team, thêm **In-App Purchase**; 
 ## 7. Bản web (Vercel) và ngôn ngữ theo vị trí
 `api/geo.ts` là Edge Function trả `{"country":"VN","lang":"vi"}` từ header `x-vercel-ip-country` (dự phòng `cf-ipcountry`), `Cache-Control: no-store`. Ở máy local, Vite trả giả lập HTTP 200 (mặc định `VN`; `?country=JP` hoặc `GEO_COUNTRY=US npm run preview` để thử vùng khác).
 
-Bản `.aab`/iOS không có máy chủ riêng: build với `VITE_GEO_API_URL=https://<domain-vercel>/api/geo npm run build`. Không đặt biến này thì app đoán theo ngôn ngữ và múi giờ của máy.
+Bản `.aab`/iOS không có máy chủ riêng: build với `VITE_GEO_API_URL=https://<domain-vercel>/api/geo npm run build`. Không đặt biến này thì app đoán theo múi giờ rồi đến ngôn ngữ của máy. `<domain-vercel>` phải là domain công khai (Production): link deploy đang bật Vercel Authentication sẽ chặn app.

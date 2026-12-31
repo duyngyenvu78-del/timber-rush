@@ -206,7 +206,7 @@ const locale: Locale = {
     autoByLocation: '現在地に合わせて自動',
     autoShort: '自動',
     manualShort: '手動',
-    fromDevice: '端末の設定',
+    fromDevice: '端末の設定', fromZone: "タイムゾーン",
     refreshLocation: '現在地を再取得',
     refreshing: '更新中…',
     locationUpdated: '現在地を更新しました',

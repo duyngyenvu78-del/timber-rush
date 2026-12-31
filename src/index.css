@@ -489,3 +489,14 @@ nav button span, .features span, .area-sign { max-width: 100%; }
 .trio .card .buttons { width: 100%; margin-top: auto; gap: .35rem; }
 .trio .card .mini { font-size: .7rem; padding: .15rem .15rem; white-space: normal; line-height: 1.15; }
 .item.stack .token.portrait { align-self: center; width: 3.8rem; height: 3.8rem; }
+
+/* Settings has to fit one 9:16 screen with every row the lobby adds. */
+.veil:has(> .modal.settings) { padding: .7rem; }
+.modal.settings { gap: .4rem; padding: .6rem .7rem .85rem; }
+.settings header .round-btn { width: 40px; height: 40px; }
+.settings .row { flex: none; min-height: max(42px, 2.6rem); }
+.settings .lang-panel { gap: .3rem; padding: .45rem .6rem; }
+.settings .lang-panel h3 { font-size: .95rem; }
+.settings .lang-now { padding: .2rem .5rem; }
+.settings .refresh { min-height: 40px; }
+.settings .lang-more { min-height: 40px; padding: .15rem .7rem; }

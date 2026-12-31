@@ -206,7 +206,7 @@ const locale: Locale = {
     autoByLocation: '위치에 따라 자동',
     autoShort: '자동',
     manualShort: '수동',
-    fromDevice: '기기 설정',
+    fromDevice: '기기 설정', fromZone: "시간대",
     refreshLocation: '위치 새로고침',
     refreshing: '업데이트 중…',
     locationUpdated: '위치를 업데이트했어요',

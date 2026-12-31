@@ -206,7 +206,7 @@ const locale: Locale = {
     autoByLocation: 'Otomatis sesuai lokasi',
     autoShort: 'Otomatis',
     manualShort: 'Manual',
-    fromDevice: 'Sesuai perangkat',
+    fromDevice: 'Sesuai perangkat', fromZone: "Zona waktu",
     refreshLocation: 'Perbarui lokasi',
     refreshing: 'Memperbarui…',
     locationUpdated: 'Lokasi diperbarui',

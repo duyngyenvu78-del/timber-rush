@@ -1,5 +1,5 @@
 import { isLang, type Lang } from './i18n/index.ts'
-import { deviceHints, offlineLang, type LangMode } from './i18n/auto.ts'
+import { deviceHints, offlineGuess, type LangMode } from './i18n/auto.ts'
 import { asCountry } from './i18n/geo.ts'
 import { LEVELS, springFor } from './game/levels.ts'
 import { normalizeMeta, winBattle, type ChestTier, type Meta } from './game/meta.ts'
@@ -51,7 +51,7 @@ export function loadSave(now = Date.now()): Save {
     shake: bool(raw.shake, true),
     speed2: bool(raw.speed2, false),
     seenIntro: raw.seenIntro === true,
-    lang: isLang(raw.lang) ? raw.lang : offlineLang(deviceHints().languages, deviceHints().timeZone),
+    lang: isLang(raw.lang) ? raw.lang : offlineGuess(deviceHints().languages, deviceHints().timeZone).lang,
     // Saves from before this setting move to automatic.
     languageMode: raw.languageMode === 'manual' ? 'manual' : 'auto',
     lastDetectedCountry: asCountry(raw.lastDetectedCountry),

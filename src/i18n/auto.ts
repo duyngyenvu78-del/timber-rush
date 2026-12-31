@@ -7,10 +7,12 @@ export interface Resolved {
   lang: Lang
   /** Where the answer says the player is; null when it did not come from a location. */
   country: string | null
-  source: 'url' | 'manual' | 'geo' | 'offline'
+  /** 'zone': guessed from the device's time zone; 'offline': from its languages (or English). */
+  source: 'url' | 'manual' | 'geo' | 'zone' | 'offline'
 }
 
-export const GEO_TIMEOUT = 2000
+/** Long enough for a serverless cold start. */
+export const GEO_TIMEOUT = 4000
 /** An app coming back from the background asks again no more often than this. */
 export const RECHECK_MS = 60_000
 
@@ -21,22 +23,20 @@ export function urlOverride(search: string): { lang: Lang | null; country: strin
   return { lang: isLang(lang) ? lang : null, country: asCountry(query.get('country')) }
 }
 
-const BY_ZONE: Record<string, Lang> = {
-  'Asia/Ho_Chi_Minh': 'vi', 'Asia/Saigon': 'vi', 'Asia/Tokyo': 'ja', 'Asia/Seoul': 'ko', 'Asia/Bangkok': 'th',
-  'Asia/Jakarta': 'id', 'Asia/Makassar': 'id', 'Asia/Jayapura': 'id', 'Asia/Pontianak': 'id',
-  'Asia/Shanghai': 'zh-CN', 'Asia/Urumqi': 'zh-CN', 'Asia/Taipei': 'zh-TW', 'Asia/Hong_Kong': 'zh-TW', 'Asia/Macau': 'zh-TW',
-  'Europe/Paris': 'fr', 'Europe/Berlin': 'de', 'Europe/Vienna': 'de', 'Europe/Zurich': 'de', 'Europe/Madrid': 'es',
-  'America/Mexico_City': 'es', 'America/Bogota': 'es', 'America/Lima': 'es', 'America/Santiago': 'es',
-  'America/Argentina/Buenos_Aires': 'es', 'America/Sao_Paulo': 'pt', 'Europe/Lisbon': 'pt',
+const ZONE_COUNTRY: Record<string, string> = {
+  'Asia/Ho_Chi_Minh': 'VN', 'Asia/Saigon': 'VN', 'Asia/Tokyo': 'JP', 'Asia/Seoul': 'KR', 'Asia/Bangkok': 'TH',
+  'Asia/Jakarta': 'ID', 'Asia/Makassar': 'ID', 'Asia/Jayapura': 'ID', 'Asia/Pontianak': 'ID',
+  'Asia/Shanghai': 'CN', 'Asia/Urumqi': 'CN', 'Asia/Taipei': 'TW', 'Asia/Hong_Kong': 'HK', 'Asia/Macau': 'MO',
+  'Europe/Paris': 'FR', 'Europe/Berlin': 'DE', 'Europe/Vienna': 'AT', 'Europe/Zurich': 'CH', 'Europe/Madrid': 'ES',
+  'America/Mexico_City': 'MX', 'America/Bogota': 'CO', 'America/Lima': 'PE', 'America/Santiago': 'CL',
+  'America/Argentina/Buenos_Aires': 'AR', 'America/Sao_Paulo': 'BR', 'Europe/Lisbon': 'PT',
 }
 
-/** No network: the device's languages first, then a light guess from its time zone, then English. */
-export function offlineLang(languages: readonly string[], timeZone?: string): Lang {
-  for (const tag of languages) {
-    const lang = matchTag(tag)
-    if (lang) return lang
-  }
-  return BY_ZONE[timeZone ?? ''] ?? 'en'
+/** No answer from the server: the time zone says where the device is; otherwise its languages, then English. */
+export function offlineGuess(languages: readonly string[], timeZone?: string): Resolved {
+  const country = ZONE_COUNTRY[timeZone ?? '']
+  if (country) return { lang: countryToLang(country), country, source: 'zone' }
+  return { lang: languages.map(matchTag).find((lang) => lang !== null) ?? 'en', country: null, source: 'offline' }
 }
 
 export function deviceHints(): { languages: readonly string[]; timeZone?: string } {
@@ -73,5 +73,5 @@ export async function resolveLanguage(ask: Ask): Promise<Resolved> {
   ]))
   clearTimeout(timer)
   if (country) return { lang: countryToLang(country), country, source: 'geo' }
-  return { lang: offlineLang(ask.languages, ask.timeZone), country: null, source: 'offline' }
+  return offlineGuess(ask.languages, ask.timeZone)
 }

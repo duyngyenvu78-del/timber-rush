@@ -206,7 +206,7 @@ const locale: Locale = {
     autoByLocation: 'Automático según ubicación',
     autoShort: 'Auto',
     manualShort: 'Manual',
-    fromDevice: 'Según el dispositivo',
+    fromDevice: 'Según el dispositivo', fromZone: "Zona horaria",
     refreshLocation: 'Actualizar ubicación',
     refreshing: 'Actualizando…',
     locationUpdated: 'Ubicación actualizada',

@@ -16,10 +16,10 @@ function countryName(code: string, lang: Lang) {
 const TOAST_MS = 2600
 
 function Language() {
-  const { t, lang, languageMode, country, setLang, setAutoLang, refreshLocation } = useApp()
+  const { t, lang, languageMode, country, byZone, setLang, setAutoLang, refreshLocation } = useApp()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState<'locationUpdated' | 'locationFailed' | null>(null)
+  const [toast, setToast] = useState<{ ok: boolean; detail: string } | null>(null)
   const auto = languageMode === 'auto'
 
   useEffect(() => {
@@ -33,9 +33,9 @@ function Language() {
     setBusy(true)
     setToast(null)
     // A spinner that only flickers reads as "nothing happened".
-    const [ok] = await Promise.all([refreshLocation(), new Promise((done) => setTimeout(done, 450))])
+    const [result] = await Promise.all([refreshLocation(), new Promise((done) => setTimeout(done, 450))])
     setBusy(false)
-    setToast(ok ? 'locationUpdated' : 'locationFailed')
+    setToast(result)
   }
   const pick = (next: Lang | 'auto') => {
     click()
@@ -48,7 +48,7 @@ function Language() {
       <h3>{t('language')}</h3>
       <p className="lang-now" role="status" data-mode={languageMode}>
         <b>{t(auto ? 'autoShort' : 'manualShort')}</b>
-        {auto && <span> · {country ? countryName(country, lang) : t('fromDevice')}</span>}
+        {auto && <span> · {byZone && `${t('fromZone')} · `}{country ? countryName(country, lang) : t('fromDevice')}</span>}
         <span> ({LANG_NAMES[lang]})</span>
       </p>
       {auto && (
@@ -56,10 +56,14 @@ function Language() {
           <button className="refresh" onClick={refresh} disabled={busy} aria-busy={busy}>
             <i className={busy ? 'spin' : ''} aria-hidden="true">↻</i>{t(busy ? 'refreshing' : 'refreshLocation')}
           </button>
-          <small>{t('locationNote')}</small>
+          {/* The result takes the note's place for a moment, so the panel does not grow. */}
+          {toast ? (
+            <p className={`toast ${toast.ok ? '' : 'bad'}`} role="status">
+              {t(toast.ok ? 'locationUpdated' : 'locationFailed')} ({toast.detail})
+            </p>
+          ) : <small>{t('locationNote')}</small>}
         </>
       )}
-      {toast && <p className={`toast ${toast === 'locationFailed' ? 'bad' : ''}`} role="status">{t(toast)}</p>}
       <button className="lang-more" onClick={() => { click(); setOpen(!open) }} aria-expanded={open}>
         <span>{t('langChoice')}</span>
         <b>{auto ? t('autoByLocation') : LANG_NAMES[lang]}</b>

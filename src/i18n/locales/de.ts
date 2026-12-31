@@ -206,7 +206,7 @@ const locale: Locale = {
     autoByLocation: 'Automatisch nach Standort',
     autoShort: 'Auto',
     manualShort: 'Manuell',
-    fromDevice: 'Laut Gerät',
+    fromDevice: 'Laut Gerät', fromZone: "Zeitzone",
     refreshLocation: 'Standort neu laden',
     refreshing: 'Wird geladen…',
     locationUpdated: 'Standort aktualisiert',

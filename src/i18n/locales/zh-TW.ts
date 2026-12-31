@@ -206,7 +206,7 @@ const locale: Locale = {
     autoByLocation: '依所在地區自動',
     autoShort: '自動',
     manualShort: '手動',
-    fromDevice: '依裝置設定',
+    fromDevice: '依裝置設定', fromZone: "時區",
     refreshLocation: '重新偵測地區',
     refreshing: '更新中…',
     locationUpdated: '地區已更新',
