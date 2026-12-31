@@ -6,6 +6,7 @@ const locale: Locale = {
     gameName: "도토리 대포",
     subName: "Timber Rush",
     loading: "태엽을 감는 중…",
+    tipCharge: "팁: 충전 게이트를 쏘면 군대가 불어나요!", tipFire: "팁: 불 게이트를 지나면 성을 더 세게 쳐요.", tipTurtle: "팁: 거북은 바로 뒤의 병사를 지켜 줘요.",
     tagline: "밤을 쏴 나무 군대를 늘려라 · 오르골을 되찾자",
     featGates: "원소 관문",
     featGiants: "거인 3종",

@@ -6,6 +6,7 @@ const locale: Locale = {
     gameName: "橡果大砲",
     subName: "Timber Rush",
     loading: "正在上發條…",
+    tipCharge: "提示：射擊充能門，軍隊成倍增長！", tipFire: "提示：穿過火焰門，攻城更猛。", tipTurtle: "提示：烏龜能掩護緊跟在後的士兵。",
     tagline: "發射栗子壯大木頭軍團 · 奪回音樂盒",
     featGates: "元素增倍門",
     featGiants: "3位巨獸",

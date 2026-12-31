@@ -15,7 +15,8 @@ export const LANG_NAMES: Record<Lang, string> = {
 
 const vi = {
   appTitle: 'Đại Bác Hạt Dẻ', gameName: 'ĐẠI BÁC HẠT DẺ', subName: 'Timber Rush',
-  loading: 'Đang lên dây cót…',
+  loading: 'Đang lên dây cót...',
+  tipCharge: 'Mẹo: Bắn vào Cổng\u00a0Nạp\u00a0Số để quân tăng gấp bội!', tipFire: 'Mẹo: Cổng Lửa giúp quân phá thành mạnh hơn.', tipTurtle: 'Mẹo: Rùa Khiên che cho lính đi sát phía sau.',
   tagline: 'Bắn hạt dẻ nhân đội quân gỗ · Giành lại Hộp Nhạc',
   featGates: 'Cổng Nhân Nguyên Tố', featGiants: '3 Khổng Lồ', featAreas: '5 Khu Vực',
   enter: 'VÀO XƯỞNG GỖ', watchIntro: 'Xem Mở Đầu',
@@ -87,6 +88,7 @@ export type Key = keyof Dict
 const en: Dict = {
   appTitle: 'Timber Rush: Cannon Wars', gameName: 'TIMBER RUSH', subName: 'Cannon Wars',
   loading: 'Winding up…',
+  tipCharge: 'Tip: Shoot a Charge Gate to multiply your army!', tipFire: 'Tip: Fire Gates make soldiers hit forts harder.', tipTurtle: 'Tip: The Turtle covers soldiers close behind.',
   tagline: 'Fire chestnuts, multiply your wooden army · Win back the Music Box',
   featGates: 'Elemental Gates', featGiants: '3 Giants', featAreas: '5 Areas',
   enter: 'ENTER THE WORKSHOP', watchIntro: 'Watch the intro',

@@ -6,6 +6,7 @@ const locale: Locale = {
     gameName: "TIMBER RUSH",
     subName: "Cañón de castañas",
     loading: "Dando cuerda…",
+    tipCharge: "Truco: ¡dispara a la puerta de carga y multiplica tu ejército!", tipFire: "Truco: la puerta de Fuego daña más los fuertes.", tipTurtle: "Truco: la tortuga cubre a los soldados de detrás.",
     tagline: "Dispara y multiplica tu ejército de madera · Recupera la Caja de música",
     featGates: "Puertas elementales",
     featGiants: "3 gigantes",

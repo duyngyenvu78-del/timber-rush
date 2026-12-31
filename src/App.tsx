@@ -19,6 +19,8 @@ const previewIntro = query.get('intro') === '1'
 /** ?play=1..25 and ?loot=1 jump straight into a battle and never write to the save. */
 const testLevel = Number(query.get('play')) || 0
 const testLoot = query.get('loot') === '1'
+/** ?splash=1 holds the splash on screen until tapped and leaves the save untouched at start-up. */
+const previewSplash = query.get('splash') === '1'
 
 type Screen = 'splash' | 'gate' | 'intro' | 'lobby' | 'battle'
 const start: Screen = previewIntro ? 'intro' : 'gate'
@@ -31,12 +33,14 @@ export function App({ startLang }: { startLang: Lang }) {
   // Written straight back so a first visit starts the idle timer and the starter chest.
   const [initial] = useState(() => {
     const save = loadSave()
-    writeSave(save)
+    if (!previewSplash) writeSave(save)
     return save
   })
   const [lang, setLang] = useState<Lang>(startLang)
   const [sound, setSoundState] = useState(initial.sound)
-  const [screen, setScreen] = useState<Screen>(testBattle ? 'battle' : query.get('skipSplash') === '1' ? start : 'splash')
+  const [screen, setScreen] = useState<Screen>(
+    testBattle ? 'battle' : query.get('skipSplash') === '1' && !previewSplash ? start : 'splash',
+  )
   const [battle, setBattle] = useState<Battle>(testBattle ?? { level: 1, loot: false, test: false, run: 0 })
   const [afterIntro, setAfterIntro] = useState<'gate' | 'lobby'>('lobby')
 
@@ -81,7 +85,7 @@ export function App({ startLang }: { startLang: Lang }) {
   return (
     <AppContext.Provider value={value}>
       <SandboxStore />
-      {screen === 'splash' && <SplashScreen onDone={splashDone} />}
+      {screen === 'splash' && <SplashScreen onDone={splashDone} hold={previewSplash} />}
       {screen === 'gate' && (
         <EntryGate
           onEnter={() => {

@@ -6,6 +6,7 @@ const locale: Locale = {
     gameName: "TIMBER RUSH",
     subName: "Kastanienkanone",
     loading: "Wird aufgezogen…",
+    tipCharge: "Tipp: Beschieße das Ladetor, um dein Heer zu vervielfachen!", tipFire: "Tipp: Das Feuertor trifft Festungen härter.", tipTurtle: "Tipp: Die Schildkröte deckt Soldaten dicht dahinter.",
     tagline: "Holzarmee mit Kastanien vervielfachen · Spieluhr zurückholen",
     featGates: "Elementtore",
     featGiants: "3 Riesen",

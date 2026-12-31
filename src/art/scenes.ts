@@ -1,5 +1,5 @@
 import { C } from './palette.ts'
-import { TAU, ball, block, darken, gear, glow, lighten, paint, planks, poly, rng, rrect, shadow, type Ctx } from './prims.ts'
+import { TAU, ball, block, darken, glow, lighten, paint, planks, poly, rng, rrect, shadow, type Ctx } from './prims.ts'
 import { beetleKing, cannon, chestnut, musicBox, springPiece, squirrel, woodBeetle, flame } from './characters.ts'
 
 export interface Look { px: number; py: number }
@@ -337,41 +337,6 @@ export function introIgnite(x: Ctx, w: number, h: number, t: number) {
     chestnut(x, mx + q * 70 * u, my - 20 * u - q * 120 * u, size * u)
   }
   dust(x, w, h, t, 40, 4)
-}
-
-/** Carpenter table behind the framed game on wide screens. */
-export function tableTexture(w: number, h: number) {
-  const c = document.createElement('canvas')
-  c.width = w
-  c.height = h
-  const x = c.getContext('2d')!
-  planks(x, 0, 0, w, h, C.table, 108, 44)
-  const r = rng(90)
-  for (let i = 0; i < 18; i++) {
-    const left = i % 2 === 0
-    const px = (left ? r() * 0.3 : 0.7 + r() * 0.3) * w
-    const py = r() * h
-    const size = 13 + r() * 13
-    shadow(x, px + 5, py + 8, size * 1.5, size, 0.35)
-    x.save()
-    x.translate(px, py)
-    x.rotate(r() * TAU)
-    x.lineCap = 'round'
-    for (const [lw, col] of [[8, '#8d5c30'], [5, '#d0a26a'], [1.5, '#e9c893']] as const) {
-      x.strokeStyle = col
-      x.lineWidth = lw
-      x.beginPath()
-      for (let a = 0; a < 9; a += 0.25) x.lineTo(Math.cos(a) * size * (1 - a / 14) + a * 2.4, Math.sin(a) * size * 0.6 * (1 - a / 14))
-      x.stroke()
-    }
-    x.restore()
-  }
-  for (const [px, py, gr] of [[0.14, 0.2, 46], [0.19, 0.29, 28], [0.85, 0.77, 52]]) {
-    shadow(x, w * px + 6, h * py + 10, gr * 1.3, gr * 1.2, 0.4)
-    gear(x, w * px, h * py, gr, px * 9)
-  }
-  glow(x, w * 0.5, h * 0.4, w * 0.6, '255,220,160', 0.3)
-  return c.toDataURL('image/jpeg', 0.85)
 }
 
 export type Portrait = 'box' | 'squirrel' | 'cannon' | 'king' | 'beetle' | 'turtle' | 'dragonfly'

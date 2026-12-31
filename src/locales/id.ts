@@ -6,6 +6,7 @@ const locale: Locale = {
     gameName: "MERIAM KASTANYE",
     subName: "Timber Rush",
     loading: "Memutar pegas…",
+    tipCharge: "Tips: Tembak Gerbang Isi untuk melipatgandakan pasukan!", tipFire: "Tips: Gerbang Api membuat serangan ke benteng lebih kuat.", tipTurtle: "Tips: Kura-kura melindungi prajurit di belakangnya.",
     tagline: "Tembak kastanye, gandakan pasukan kayu · Rebut Kotak Musik",
     featGates: "Gerbang Elemen",
     featGiants: "3 Raksasa",

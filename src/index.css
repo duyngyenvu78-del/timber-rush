@@ -11,16 +11,51 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-body { background: var(--table) center / cover; display: grid; place-items: center; user-select: none; }
+body { background: var(--table); display: grid; place-items: center; user-select: none; }
 #root { position: relative; width: 100%; height: 100dvh; overflow: hidden; background: var(--oak); }
-/* Tablets and wide screens: a 9:16 frame resting on the carpenter table */
+/* Tablets and wide screens: a 9:16 frame lit by a lamp on a dark walnut workbench */
 @media (min-aspect-ratio: 5/8) {
+  body {
+    background-color: #1a120c;
+    background-image:
+      radial-gradient(75% 70% at 50% -8%, rgba(255,206,130,.3), rgba(255,190,110,.08) 55%, transparent 75%),
+      radial-gradient(48vh 70vh at 50% 50%, #5b3a1e 0%, rgba(91,58,30,.55) 55%, transparent 100%),
+      radial-gradient(120% 110% at 50% 40%, transparent 45%, rgba(8,4,2,.75) 100%),
+      /* walnut grain */
+      repeating-linear-gradient(179.3deg, transparent 0 7px, rgba(0,0,0,.14) 8px 9px, transparent 10px 23px, rgba(255,200,140,.035) 24px 26px, transparent 27px 41px),
+      repeating-linear-gradient(180.6deg, transparent 0 118px, rgba(0,0,0,.4) 119px 121px, rgba(255,205,150,.06) 122px, transparent 123px 171px),
+      linear-gradient(#3a2618, #2a1b11 55%, #1a120c);
+  }
+  /* Gold dust drifting in the lamplight: soft solid specks */
+  body::before, body::after {
+    content: ''; position: fixed; inset: -12vh 0; pointer-events: none; filter: blur(2px);
+    background-image:
+      radial-gradient(circle 7px at 12% 22%, rgba(255,214,130,.55), transparent),
+      radial-gradient(circle 4px at 23% 64%, rgba(255,224,150,.6), transparent),
+      radial-gradient(circle 11px at 8% 81%, rgba(255,196,100,.3), transparent),
+      radial-gradient(circle 5px at 31% 38%, rgba(255,230,170,.4), transparent),
+      radial-gradient(circle 9px at 72% 17%, rgba(255,206,120,.4), transparent),
+      radial-gradient(circle 4px at 81% 55%, rgba(255,230,160,.65), transparent),
+      radial-gradient(circle 13px at 91% 72%, rgba(255,190,95,.28), transparent),
+      radial-gradient(circle 6px at 66% 86%, rgba(255,218,140,.45), transparent);
+    animation: dust 26s ease-in-out infinite alternate;
+  }
+  body::after { scale: -1 1; filter: blur(5px); opacity: .7; animation-duration: 41s; animation-delay: -17s; }
   #root {
-    height: calc(100dvh - 2rem); width: calc((100dvh - 2rem) * 9 / 16); border-radius: 1.6rem;
-    box-shadow: 0 2rem 4rem rgba(48, 22, 4, .55), 0 .5rem 1.2rem rgba(48, 22, 4, .4), 0 0 0 .35rem var(--brass);
+    z-index: 1; height: calc(100dvh - 2rem); width: calc((100dvh - 2rem) * 9 / 16); border-radius: 1.6rem;
+    box-shadow:
+      0 0 0 1px rgba(255,205,140,.5), 0 0 0 6px #2c190c, 0 0 0 7px rgba(190,122,62,.75), 0 0 0 9px #160c05,
+      0 0 4rem 1rem rgba(255,176,82,.24), 0 2.2rem 4.5rem rgba(0,0,0,.75), 0 .8rem 1.6rem rgba(0,0,0,.6);
+  }
+  /* Inner lip of the frame, above whatever screen is showing */
+  #root::after {
+    content: ''; position: absolute; inset: 0; z-index: 20; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(30,15,5,.65), inset 0 2px 1px rgba(255,235,200,.3), inset 0 0 14px rgba(30,12,0,.28);
   }
   :root { --safe-t: 0px; --safe-b: 0px; --safe-l: 0px; --safe-r: 0px; }
 }
+@keyframes dust { to { translate: 1.5vw -9vh; } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none; } }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
 button:focus-visible { outline: 3px solid var(--enemy); outline-offset: 2px; }
 h1, h2, h3, h4, .cta { font-family: var(--head); font-weight: 800; line-height: 1.25; }
@@ -44,11 +79,7 @@ h1, h2, h3, h4, .cta { font-family: var(--head); font-weight: 800; line-height: 
 .cta:active, .round-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
 .link { font-weight: 800; text-decoration: underline; text-underline-offset: .2em; min-height: 44px; padding: 0 1rem; }
 
-/* Splash */
-.splash-center { position: relative; margin: auto; display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center; padding: 1rem; }
-.badge { width: 10rem; height: 10rem; }
-.splash h1 { font-size: 2.1rem; color: var(--lacquer); text-shadow: 0 2px 0 var(--parchment), 0 4px 0 rgba(90,52,25,.3); }
-.splash p { font-family: var(--head); font-weight: 800; font-size: 1.1rem; }
+/* Progress bar of the simulated ad */
 .loader { width: 11rem; height: .55rem; margin-top: 1rem; border-radius: 1rem; background: rgba(90,52,25,.3); overflow: hidden; }
 .loader i { display: block; height: 100%; background: linear-gradient(90deg, var(--brass), var(--amber)); transform-origin: left; animation: load linear both; }
 @keyframes load { from { transform: scaleX(.04); } }

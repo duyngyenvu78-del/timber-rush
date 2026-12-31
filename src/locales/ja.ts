@@ -6,6 +6,7 @@ const locale: Locale = {
     gameName: "どんぐり大砲",
     subName: "Timber Rush",
     loading: "ゼンマイを巻いています…",
+    tipCharge: "ヒント：チャージゲートを撃つと軍勢が倍増！", tipFire: "ヒント：炎ゲートは砦への攻撃を強化する。", tipTurtle: "ヒント：カメはすぐ後ろの兵士を守る。",
     tagline: "栗を撃って木の軍団を増やせ · オルゴールを取り戻そう",
     featGates: "属性ゲート",
     featGiants: "3体の巨人",

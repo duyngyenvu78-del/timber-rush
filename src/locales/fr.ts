@@ -6,6 +6,7 @@ const locale: Locale = {
     gameName: "TIMBER RUSH",
     subName: "Canon à châtaignes",
     loading: "On remonte le ressort…",
+    tipCharge: "Astuce : tirez sur la porte à charger pour multiplier l’armée !", tipFire: "Astuce : la porte de Feu frappe plus fort les forts.", tipTurtle: "Astuce : la tortue couvre les soldats qui la suivent.",
     tagline: "Tirez, multipliez votre armée de bois · Reprenez la Boîte à musique",
     featGates: "Portes élémentaires",
     featGiants: "3 géants",
