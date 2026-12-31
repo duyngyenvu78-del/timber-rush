@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../app-context.ts'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
-import { CalendarIcon, GiantIcon, NutIcon, QuestIcon } from '../ui/Icons.tsx'
+import { CalendarIcon, GiantIcon, MapCompassArt, NutIcon, QuestIcon } from '../ui/Icons.tsx'
 import { Modal } from '../ui/Modal.tsx'
 import { RewardMark } from '../ui/RewardMark.tsx'
 import { useReward } from '../ui/useReward.ts'
@@ -9,14 +9,15 @@ import { adsAvailable } from '../monetization/hooks.ts'
 import { useNow } from '../ui/useNow.ts'
 import { workshopScene } from '../art/scenes.ts'
 import { cardArt } from '../art/workshop.ts'
-import { getLevel } from '../game/levels.ts'
+import { LEVELS, getLevel } from '../game/levels.ts'
+import { chapters } from '../game/chapters.ts'
 import { QUEST_IDS, canClaimLogin, questState } from '../game/meta.ts'
 import { click } from '../audio.ts'
 import type { Actions, Trial } from './actions.ts'
 import { ChestShelf } from './ChestShelf.tsx'
 
-export function ArenaTab({ onFight, onDaily, onQuests, fitting, ...actions }: Actions & {
-  onFight: (level: number, trial?: Trial) => void; onDaily: () => void; onQuests: () => void
+export function ArenaTab({ onFight, onDaily, onQuests, onMap, fitting, ...actions }: Actions & {
+  onFight: (level: number, trial?: Trial) => void; onDaily: () => void; onQuests: () => void; onMap: () => void
   /** Spring Pieces the lobby has not shown yet. */
   fitting: number
 }) {
@@ -27,12 +28,19 @@ export function ArenaTab({ onFight, onDaily, onQuests, fitting, ...actions }: Ac
   const [trying, setTrying] = useState(false)
   const area = getLevel(save.level).area
   const count = save.springs.length
+  const stages = chapters(LEVELS, save).find((c) => c.area === area)!.stages
   const scene = useMemo(() => workshopScene(count, fitting), [count, fitting])
   return (
     <div className="arena">
       <div className="diorama">
         <SceneCanvas draw={scene} className="fill" label={story.title} />
-        <div className="area-sign"><small>{t('area', area)}</small> · {story.areas[area - 1]}</div>
+        <button className="area-sign map-sign" aria-haspopup="dialog" title={t('chapterMapTitle')}
+          aria-label={`${t('area', area)} · ${story.areas[area - 1]}. ${t('chapterMapTitle')}`} onClick={() => { click(); onMap() }}>
+          <MapCompassArt />
+          <span className="map-sign-name"><small>{t('area', area)}</small> · {story.areas[area - 1]}</span>
+          <i className="map-sign-go" aria-hidden="true">›</i>
+          <span className="map-sign-dots" aria-hidden="true">{stages.map((s) => <i key={s.level} className={s.state} />)}</span>
+        </button>
         <div className="side left">
           <button className="side-btn daily-btn" aria-label={t('daily')} title={t('daily')} onClick={() => { click(); onDaily() }}>
             <i className={`round-btn ${canClaimLogin(save, now) ? 'dot' : ''}`}><CalendarIcon /></i>

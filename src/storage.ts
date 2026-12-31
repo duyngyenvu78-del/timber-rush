@@ -32,8 +32,8 @@ export const easeFor = ({ defeats }: Pick<Save, 'defeats'>, level: number) =>
   defeats.level === level && defeats.count >= 2 ? Math.min(0.15, 0.07 * (defeats.count - 1)) : 0
 
 const KEY = 'timber-rush:v1'
-/** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab, ?chestDemo, ?winDemo, ?loseDemo) read the real save but keep their changes in memory. */
-export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab|chestDemo|winDemo|loseDemo)=/.test(location.search)
+/** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab, ?chestDemo, ?winDemo, ?loseDemo, ?mapDemo) read the real save but keep their changes in memory. */
+export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab|chestDemo|winDemo|loseDemo|mapDemo)=/.test(location.search)
 let memory: string | null = null
 /** ?chestDemo=1|royal lays sample chests over the real save, in memory only. */
 const chestDemo = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('chestDemo') : null
@@ -52,8 +52,22 @@ function demoSave(stored: string | null) {
   return JSON.stringify({ ...save, seenIntro: true, chestSlots })
 }
 
+/** ?mapDemo=mid stands the player halfway through area 3, in memory only. */
+const mapDemo = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mapDemo') : null
+
+function midSave(stored: string | null) {
+  let save: object = {}
+  try {
+    save = JSON.parse(stored ?? '{}') ?? {}
+  } catch {
+    /* a damaged save does not matter to a demo */
+  }
+  return JSON.stringify({ ...save, seenIntro: true, level: 12, springs: [1, 2], springsSeen: 2 })
+}
+
 const read = () => {
   if (chestDemo && memory === null) memory = demoSave(localStorage.getItem(KEY))
+  if (mapDemo === 'mid' && memory === null) memory = midSave(localStorage.getItem(KEY))
   return memory ?? localStorage.getItem(KEY)
 }
 

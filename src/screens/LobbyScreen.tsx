@@ -9,6 +9,7 @@ import { ChestOpenModal } from './shop/ChestOpenModal.tsx'
 import { celebrate } from '../ui/juice.ts'
 import { shopAlert } from '../game/shop.ts'
 import { useNow } from '../ui/useNow.ts'
+import { ChapterMapModal } from '../ui/ChapterMapModal.tsx'
 import { SettingsModal } from '../ui/SettingsModal.tsx'
 import { adsAvailable, billingAvailable } from '../monetization/hooks.ts'
 import { DailyModal, LootModal, QuestModal } from './rewards.tsx'
@@ -33,6 +34,9 @@ const linked = () => {
   return SHOP_TABS.find((id) => id === (q.get('shopTab') ?? q.get('shop'))) ?? 'deals'
 }
 
+/** ?mapDemo= opens the chapter map once; storage.ts keeps such a visit out of the save. */
+let mapLink = new URLSearchParams(location.search).has('mapDemo')
+
 export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
   tab: TabId
   onTab: (tab: TabId) => void
@@ -40,10 +44,10 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
   onFight: (level: number, trial?: Trial) => void
 }) {
   const { t } = useApp()
-  const [modal, setModal] = useState<'settings' | 'daily' | 'quests' | null>(null)
+  const [modal, setModal] = useState<'settings' | 'daily' | 'quests' | 'map' | null>(mapLink ? 'map' : null)
   const [got, setGot] = useState<{ loot: Loot; title?: string; chest?: ChestTier } | null>(null)
   const [section, setSection] = useState<ShopSection>(linked)
-  const close = useCallback(() => setModal(null), [])
+  const close = useCallback(() => { mapLink = false; setModal(null) }, [])
   // The rewards fly to the top bar as their popup goes.
   const closeLoot = useCallback(() => {
     if (got) celebrate(got.loot)
@@ -93,7 +97,7 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
 
       <main>
         {tab === 'arena' && (
-          <ArenaTab {...actions} fitting={fresh} onFight={onFight} onDaily={() => setModal('daily')} onQuests={() => setModal('quests')} />
+          <ArenaTab {...actions} fitting={fresh} onFight={onFight} onDaily={() => setModal('daily')} onQuests={() => setModal('quests')} onMap={() => setModal('map')} />
         )}
         {tab === 'shop' && <ShopTab {...actions} section={section} onSection={setSection} />}
         {tab === 'cards' && <CardsTab {...actions} />}
@@ -111,6 +115,9 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
         ))}
       </nav>
 
+      {modal === 'map' && (
+        <ChapterMapModal level={save.level} springs={save.springs} onClose={close} onPlay={(level) => { close(); onFight(level) }} />
+      )}
       {modal === 'daily' && <DailyModal {...actions} onClose={close} />}
       {modal === 'quests' && <QuestModal {...actions} onClose={close} />}
       {got && (got.chest

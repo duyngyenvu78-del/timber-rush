@@ -17,6 +17,7 @@ import {
   claimDailyGift, claimVip, equipSkin, gemAmount, grantProduct, normalizeShop, openShopChest, openZoneOffer, rerollMarket,
   rollShopDay, seeded, shopAlert, zoneOffer,
 } from '../src/game/shop.ts'
+import { acts, chapters, frontier } from '../src/game/chapters.ts'
 import { FAST_WIN, winStars } from '../src/game/result.ts'
 import { botInput } from '../src/game/bot.ts'
 import {
@@ -1086,4 +1087,18 @@ test('result stars: one for the win, one for the giant, one for a quick win', ()
   assert.equal(winStars(FAST_WIN, false), 2)
   assert.equal(winStars(FAST_WIN + 1, true), 2)
   assert.equal(winStars(20, true), 3)
+})
+
+test('chapter map: stages follow the save, the last level counts once its piece is won', () => {
+  const mid = chapters(LEVELS, { level: 12, springs: [1, 2] })
+  assert.deepEqual(mid.map((c) => c.state), ['done', 'done', 'current', 'locked', 'locked'])
+  assert.deepEqual(mid[2].stages.map((s) => s.state), ['done', 'current', 'locked', 'locked', 'locked'])
+  assert.ok(mid.every((c) => c.stages.at(-1).boss))
+  assert.equal(frontier({ level: 25, springs: [1, 2, 3, 4] }), 25)
+  assert.ok(chapters(LEVELS, { level: 25, springs: [1, 2, 3, 4, 5] }).every((c) => c.state === 'done'))
+})
+
+test('chapter map: twenty chapters make four acts', () => {
+  const many = Array.from({ length: 100 }, (_, i) => ({ ...LEVELS[i % 25], id: i + 1, area: Math.floor(i / 5) + 1 }))
+  assert.deepEqual(acts(chapters(many, { level: 27, springs: [1, 2, 3, 4, 5] })).map((a) => a.length), [5, 5, 5, 5])
 })

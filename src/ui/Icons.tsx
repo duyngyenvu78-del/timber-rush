@@ -351,3 +351,45 @@ export function ChampIcon({ champ }: { champ: 'scarab' | 'turtle' | 'dragonfly' 
     </svg>
   )
 }
+
+/* ---------- the chapter map ---------- */
+
+export const MapCompassArt = () => <Art body={(p) => <>
+  <path fill={p(PAPER)} d="M5 14l16-6 22 6 16-6v42l-16 6-22-6-16 6z" />
+  <path fill="none" opacity=".45" d="M21 8v42M43 14v42" />
+  <circle fill={p(BRASS)} cx="34" cy="33" r="17" />
+  <circle fill={p(PAPER)} cx="34" cy="33" r="11" />
+  <path fill={p(RED)} stroke="none" d="M41 26l-4 10-6-6z" />
+  <path fill={p(STEEL)} stroke="none" d="M27 40l4-10 6 6z" />
+  <circle fill={p(BRASS)} cx="34" cy="33" r="2.500" />
+  {shine('M21 30c1-5 4-9 9-10')}
+</>} />
+
+/** A boss level: the iron beetle under its crown. */
+export const CrownBossArt = () => <Art body={(p) => <>
+  <ellipse fill={p(STEEL)} cx="32" cy="42" rx="19" ry="15" />
+  <path fill="none" d="M15 38l-9-4M15 48l-8 5M49 38l9-4M49 48l8 5M32 30v26" />
+  <circle fill={p(RED)} cx="24" cy="41" r="4" /><circle fill={p(RED)} cx="40" cy="41" r="4" />
+  <path fill={p(BRASS)} d="M15 29l-4-23 12 10 9-13 9 13 12-10-4 23z" />
+  <circle fill={p(RED)} stroke="none" cx="32" cy="21" r="3.500" />
+  {shine('M17 15l2 9')}
+</>} />
+
+export const MusicShardArt = SpringArt
+
+export const MusicBoxArt = () => <Art body={(p) => <>
+  <path fill={p(RED)} d="M10 27L16 9h32l6 18z" />
+  <rect fill={p(WOOD)} x="8" y="27" width="48" height="29" rx="5" />
+  <path fill={p(BRASS)} d="M6 26h52v8H6z" />
+  <path fill={p(BRASS)} d="M27 50a5 4 0 1 0 8 0V38l9 2v5l-5-1v9a5 4 0 1 1-12-3z" />
+  {shine('M18 13h14M14 40v10')}
+</>} />
+
+export const ScrollCheckArt = () => <Art body={(p) => <>
+  <path fill={p(PAPER)} d="M15 10h34v44H15z" />
+  <rect fill={p(WOOD)} x="9" y="5" width="46" height="9" rx="4.500" />
+  <rect fill={p(WOOD)} x="9" y="50" width="46" height="9" rx="4.500" />
+  <circle fill={p(SAGE)} cx="32" cy="32" r="14" />
+  <path fill="none" stroke="#fff6d8" strokeWidth="5" d="M25 32l5 5 9-10" />
+  {shine('M19 18h8')}
+</>} />
