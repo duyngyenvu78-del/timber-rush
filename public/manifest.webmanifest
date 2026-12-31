@@ -1,0 +1,19 @@
+{
+  "name": "Đại Bác Hạt Dẻ · Timber Rush: Cannon Wars",
+  "short_name": "Hạt Dẻ",
+  "description": "Bắn hạt dẻ, nhân đội quân gỗ, giành lại Hộp Nhạc.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#c99862",
+  "theme_color": "#8b5a34",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-1024.png", "sizes": "1024x1024", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
