@@ -137,8 +137,8 @@ export interface SurgeDef {
   every: number
   /** Armoured beetles leading each wave. */
   armored: number
-  /** Reinforcement marks answered (65%, then 30%); 2 when absent. */
-  marks?: number
+  /** Health shares answered with reinforcements, high to low; 65% and 30% when absent. */
+  at?: number[]
 }
 
 export interface LevelDef {
@@ -200,7 +200,7 @@ export interface State {
   bombs: Bomb[]
   /** Seconds to the next regular wave. */
   surgeT: number
-  /** Seconds before another counter-attack may be announced. */
+  /** Shared budget: seconds before another wave, reinforcement or boss special may be announced. */
   surgeGap: number
   /** A counter-attack on its way: it pours out when `t` runs out. */
   incoming: { t: number; kind: 'wave' | 'rush' } | null
@@ -209,6 +209,8 @@ export interface State {
   /** Health marks (65%, 30%) already answered with reinforcements. */
   reinforced: number
   fortHp: number
+  /** Anti-frustration: share of enemy pressure taken away after repeated defeats; 0 normally. */
+  ease: number
   crack: number
   cannonX: number
   recoil: number

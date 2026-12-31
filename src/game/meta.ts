@@ -324,6 +324,16 @@ export function winBattle<T extends Meta>(m: T, level: number, gears: number, no
   return { meta: stored ?? paid, chest: stored ? tier : null }
 }
 
+/** Shards each equipped card earns the first time a level falls. */
+export const FIRST_CLEAR_SHARDS = 3
+
+/**
+ * The free path to the card levels the battle curve expects (Lv.2 by area 2, Lv.5 by area 5): moving forward trains
+ * the cards in use, with no chest timer, purchase or replay needed.
+ */
+export const trainEquipped = <T extends Meta>(m: T): T =>
+  apply(m, { shards: Object.values(m.equipped).map((id): [CardId, number] => [id, FIRST_CLEAR_SHARDS]) }).meta
+
 /* ---------- workshop and idle gears ---------- */
 
 export const workCost = (area: number, level: number) => [80, 160, 300][level] * area

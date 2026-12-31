@@ -18,14 +18,21 @@ export const SURGE_WARN = 1
 /** A wave is this many ordinary volleys from every cannon at once. */
 export const SURGE_SIZE = 1.8
 const REINFORCE_AT = [0.65, 0.3]
-/** Quiet time after a counter-attack pours out, so two never pile on each other. */
-export const SURGE_GAP = 6
+/**
+ * The surge budget, shared by waves, reinforcements, boss webs and boss charges: after one lands, no other
+ * lands for at least this long.
+ */
+export const SURGE_GAP = 7.5
+/** A boss holds its first special back this long. */
+const BOSS_GRACE = 9
 /** How far past its edge a helpful gate still catches a soldier. */
-export const GATE_GRACE = 8
+export const GATE_GRACE = 10
+/** A red gate is this much narrower than it looks, on each side: brushing its edge costs nothing. */
+export const RED_MERCY = 6
 /** Scales every source of rage: the giant should answer about twice in a battle. */
 const RAGE_GAIN = 1.25
 /** A red gate is hungry again this soon after eating its fill. */
-const SUB_REFILL = 0.45
+const SUB_REFILL = 0.9
 const WEB_TIME = 4
 const SLOW_TIME = 2.5
 const SLOW = 0.45
@@ -54,10 +61,12 @@ export interface Loadout {
   cannonLv?: number
   soldierLv?: number
   champLv?: number
+  /** See State.ease. */
+  ease?: number
 }
 
 export function createState(def: LevelDef | number, loadout: Loadout = {}): State {
-  const { cannon = 'chestnut', champ = 'scarab', soldier = 'wood', cannonLv, soldierLv, champLv } = loadout
+  const { cannon = 'chestnut', champ = 'scarab', soldier = 'wood', cannonLv, soldierLv, champLv, ease = 0 } = loadout
   const level = typeof def === 'number' ? getLevel(def) : def
   return {
     level, phase: 'play', time: 0, units: [],
@@ -69,8 +78,8 @@ export function createState(def: LevelDef | number, loadout: Loadout = {}): Stat
       webT: (level.boss.web ?? 0) * 0.8, kamiT: (level.boss.kami ?? 0) * 0.9, hurt: 0,
     } : null,
     cannon, champ, soldier, mods: cardMods(soldier, cannonLv, soldierLv, champLv), warnings: [], web: null, bombs: [],
-    surgeT: level.surge?.first ?? 0, surgeGap: 0, incoming: null, surgeFx: 0, reinforced: 0,
-    fortHp: level.fortHp, crack: 0,
+    surgeT: level.surge?.first ?? 0, surgeGap: level.boss ? BOSS_GRACE : 0, incoming: null, surgeFx: 0, reinforced: 0,
+    fortHp: level.fortHp, ease, crack: 0,
     cannonX: W / 2, recoil: 0, firing: false, fireCool: 0,
     rage: 0, lootT: 0, coins: 0, shots: 0, nextId: 1, seed: 20260101 + level.id, events: [],
   }
@@ -138,7 +147,7 @@ export function spawn(s: State, kind: UnitKind, x: number, y: number, from?: Uni
 /** A unit moved upward from prevY: apply every gate it just crossed, once each. */
 export function passGates(s: State, u: Unit, prevY: number) {
   for (const g of s.gates) {
-    if (!(prevY >= g.y && u.y < g.y) || Math.abs(u.x - g.x) > g.w / 2 + (g.op === 'sub' ? 0 : GATE_GRACE) || u.passedGateIds.includes(g.id)) continue
+    if (!(prevY >= g.y && u.y < g.y) || Math.abs(u.x - g.x) > g.w / 2 + (g.op === 'sub' ? -RED_MERCY : GATE_GRACE) || u.passedGateIds.includes(g.id)) continue
     if (gateLocked(s, g)) continue
     u.passedGateIds.push(g.id)
     applyGate(s, g, u)
@@ -531,22 +540,22 @@ function counterAttack(s: State) {
   if (!def) return
   s.surgeFx = Math.max(0, s.surgeFx - STEP)
   s.surgeT -= STEP
-  s.surgeGap = Math.max(0, s.surgeGap - STEP)
   const health = targetHealth(s)
   if (!s.incoming) {
-    // Reinforcements answer each health mark once; a slain boss leaves the fortress its own two.
-    const mark = REINFORCE_AT[s.reinforced % 2]
+    // Reinforcements answer each health mark once; a slain boss leaves the fortress its own set.
+    const marks = def.at ?? REINFORCE_AT
     const boss = s.level.boss !== undefined && s.boss === null
-    if (boss && s.reinforced < 2) s.reinforced = 2
-    // A counter-attack that falls due too soon after the last one waits its turn.
+    if (boss && s.reinforced < marks.length) s.reinforced = marks.length
+    // Whatever falls due while the budget is spent waits its turn.
     if (s.surgeGap > 0) return
-    if (s.reinforced < (boss ? 2 : 0) + (def.marks ?? 2) && health <= mark) {
+    if (s.reinforced < marks.length * (boss ? 2 : 1) && health <= marks[s.reinforced % marks.length]) {
       s.reinforced++
       s.incoming = { t: SURGE_WARN, kind: 'rush' }
     } else if (s.surgeT <= 0) {
-      s.surgeT += def.every
+      s.surgeT = def.every
       s.incoming = { t: SURGE_WARN, kind: 'wave' }
     } else return
+    s.surgeGap = SURGE_WARN + SURGE_GAP
     emit(s, 'surge', W / 2, FORT_Y)
     return
   }
@@ -554,11 +563,9 @@ function counterAttack(s: State) {
   const { kind } = s.incoming
   s.incoming = null
   s.surgeFx = 1.4
-  s.surgeGap = SURGE_GAP
-  s.surgeT = Math.max(s.surgeT, SURGE_GAP)
   const lanes = s.spawners.map((sp) => sp.x)
   if (!lanes.length) lanes.push(W / 2)
-  const size = Math.round(s.spawners.reduce((n, sp) => n + (sp.kind === 'enemy' ? sp.count : 0), 0) * SURGE_SIZE)
+  const size = Math.round(s.spawners.reduce((n, sp) => n + (sp.kind === 'enemy' ? sp.count : 0), 0) * SURGE_SIZE * (1 - s.ease))
   // Armour leads the way.
   for (let i = 0; i < def.armored; i++) launch(s, 'armored', W / 2 + (i - (def.armored - 1) / 2) * 120 + (random(s) - 0.5) * 40, FORT_Y + 58)
   if (kind === 'wave') lanes.forEach((x, i) => volley(s, 'enemy', x, Math.floor((size + i) / lanes.length)))
@@ -575,7 +582,7 @@ function enemyFire(s: State) {
     sp.recoil = Math.max(0, sp.recoil - STEP * 5)
     if (sp.stun > 0) { sp.stun -= STEP; continue }
     if ((sp.t -= STEP) > 0) continue
-    sp.t += sp.every
+    sp.t += sp.every / (1 - s.ease)
     volley(s, sp.kind, sp.x, sp.count)
     sp.recoil = 1
     emit(s, 'enemyShot', sp.x, FORT_Y)
@@ -589,19 +596,21 @@ function bossAct(s: State, b: Boss) {
   b.hurt = Math.max(0, b.hurt - STEP * 5)
   b.x = W / 2 + Math.sin(b.t * 0.7) * 110
   if ((b.fireT -= STEP) <= 0) {
-    b.fireT += b.every
+    b.fireT += b.every / (1 - s.ease)
     launch(s, 'armored', b.x, b.y + BOSS_R)
     emit(s, 'bossShot', b.x, b.y + BOSS_R)
   }
   const def = s.level.boss!
-  if (def.web && (b.webT -= STEP) <= 0) {
-    b.webT += def.web
+  if (def.web && (b.webT -= STEP) <= 0 && s.surgeGap <= 0) {
+    b.webT = def.web
+    s.surgeGap = WARN_TIME + SURGE_GAP
     const side = random(s) < 0.5 ? -1 : 1
     s.warnings.push({ type: 'web', side, x: W / 2 + side * W / 4, t: WARN_TIME })
     emit(s, 'warn', b.x, b.y)
   }
-  if (def.kami && (b.kamiT -= STEP) <= 0) {
-    b.kamiT += def.kami
+  if (def.kami && (b.kamiT -= STEP) <= 0 && s.surgeGap <= 0) {
+    b.kamiT = def.kami
+    s.surgeGap = WARN_TIME + SURGE_GAP
     // One lane aims at the cannon, one is anywhere else.
     const first = s.cannonX
     const second = ((first - CANNON_MIN + 100 + random(s) * 150) % (CANNON_MAX - CANNON_MIN)) + CANNON_MIN
@@ -640,6 +649,7 @@ export function revive(s: State): boolean {
   for (const sp of s.spawners) sp.t = Math.max(sp.t, 2.5)
   if (s.boss) { s.boss.fireT += 2.5; s.boss.kamiT += 2.5; s.boss.webT += 2.5 }
   s.incoming = null
+  s.surgeGap = Math.max(s.surgeGap, 5)
   s.surgeT = Math.max(s.surgeT, 5)
   emit(s, 'bomb', W / 2, RED_Y - 60)
   return true
@@ -673,6 +683,7 @@ export function step(s: State, input: Input) {
   }
   if (input.summon) summonChamp(s)
   if (s.phase === 'play') {
+    s.surgeGap = Math.max(0, s.surgeGap - STEP)
     enemyFire(s)
     counterAttack(s)
   }

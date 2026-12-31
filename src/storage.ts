@@ -2,7 +2,7 @@ import { isLang, type Lang } from './i18n/index.ts'
 import { deviceHints, offlineGuess, type LangMode } from './i18n/auto.ts'
 import { asCountry } from './i18n/geo.ts'
 import { LEVELS, springFor } from './game/levels.ts'
-import { normalizeMeta, winBattle, type ChestTier, type Meta } from './game/meta.ts'
+import { normalizeMeta, trainEquipped, winBattle, type ChestTier, type Meta } from './game/meta.ts'
 import { normalizeShop, openZoneOffer, type ShopState } from './game/shop.ts'
 
 export interface Save extends Meta, ShopState {
@@ -23,7 +23,13 @@ export interface Save extends Meta, ShopState {
   shake: boolean
   /** ×2 battle speed (No Ads pack only). */
   speed2: boolean
+  /** Defeats in a row on one level; a win clears it. */
+  defeats: { level: number; count: number }
 }
+
+/** How much enemy pressure to quietly take away: nothing until two straight defeats, then 7% a defeat, 15% at most. */
+export const easeFor = ({ defeats }: Pick<Save, 'defeats'>, level: number) =>
+  defeats.level === level && defeats.count >= 2 ? Math.min(0.15, 0.07 * (defeats.count - 1)) : 0
 
 const KEY = 'timber-rush:v1'
 /** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab, ?chestDemo, ?winDemo, ?loseDemo) read the real save but keep their changes in memory. */
@@ -63,8 +69,13 @@ export function loadSave(now = Date.now()): Save {
     : []
   const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback)
   const meta = normalizeMeta(raw, now)
+  const lost = (raw.defeats ?? {}) as Partial<Save['defeats']>
+  const defeats = Number.isInteger(lost.level) && Number.isInteger(lost.count) && lost.count! > 0
+    ? { level: lost.level!, count: lost.count! }
+    : { level: 0, count: 0 }
   return {
     ...meta,
+    defeats,
     ...normalizeShop(raw, meta, now),
     springs,
     musicShards: springs.length,
@@ -101,9 +112,18 @@ export function recordWin(level: number, gears: number, now = Date.now()): Chest
   const save = loadSave(now)
   const area = springFor(level)
   const springs = area && !save.springs.includes(area) ? [...save.springs, area] : save.springs
-  const { meta, chest } = winBattle(save, level, gears, now)
-  const next = { ...meta, springs, musicShards: springs.length, level: Math.max(save.level, Math.min(level + 1, LEVELS.length)) }
+  const won = winBattle(save, level, gears, now)
+  const first = level >= save.level && !(level === LEVELS.length && save.springs.includes(springFor(level)))
+  const { chest } = won
+  const meta = first ? trainEquipped(won.meta) : won.meta
+  const next = { ...meta, defeats: { level: 0, count: 0 }, springs, musicShards: springs.length, level: Math.max(save.level, Math.min(level + 1, LEVELS.length)) }
   // Winning an area for the first time starts its 24h offer.
   writeSave(openZoneOffer(next, now) ?? next)
   return chest
+}
+
+export function recordLoss(level: number) {
+  const save = loadSave()
+  const count = save.defeats.level === level ? save.defeats.count + 1 : 1
+  writeSave({ ...save, defeats: { level, count } })
 }

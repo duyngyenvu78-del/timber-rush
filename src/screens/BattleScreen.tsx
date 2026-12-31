@@ -9,7 +9,7 @@ import { bumpQuest, chestFor, loadoutOf, tripleGears, type ChestTier } from '../
 import { createLootState, createState, nearMiss, reward, revive, spawn, step, type Loadout } from '../game/sim.ts'
 import { CANNON_MAX, CANNON_MIN, W, type Phase, type State } from '../game/types.ts'
 import { createRenderer, type RendererOptions } from '../render/canvas.ts'
-import { loadSave, patchSave, recordWin, writeSave } from '../storage.ts'
+import { easeFor, recordLoss, loadSave, patchSave, recordWin, writeSave } from '../storage.ts'
 import { runLoop } from '../ui/runLoop.ts'
 import { ChampIcon, CloseIcon, GateIcon, MuteIcon, PlayIcon, RetryIcon, ShakeIcon, SoundIcon } from '../ui/Icons.tsx'
 import { useReward } from '../ui/useReward.ts'
@@ -82,7 +82,9 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
 
   useEffect(() => {
     const el = canvas.current!
-    const s = loot ? createLootState() : createState(level, cards)
+    const s = loot ? createLootState() : createState(level, { ...cards, ease: test ? 0 : easeFor(loadSave(), level) })
+    /** A revived battle that falls again is still one defeat. */
+    let defeated = false
     // A borrowed giant is ready to be called from the first second.
     if (trial) s.rage = 1
     battle.current = s
@@ -130,6 +132,7 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
       step(s, wanted)
       if (s.events.some((e) => e.type === 'bossDown')) hold = HIT_STOP
       if (s.phase === 'win' && before !== 'win' && !test) chest = recordWin(level, reward(s))
+      if (s.phase === 'lose' && before !== 'lose' && !test && !defeated) { defeated = true; recordLoss(level) }
       if (s.phase === 'play') tally = null
       else tally ??= { survivors: s.units.filter((u) => u.team === 0 && !u.dead).length, time: s.time }
       // 'scarab' is the event for any giant being called.

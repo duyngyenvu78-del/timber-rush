@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { LEVELS, springFor } from '../src/game/levels.ts'
 import {
-  SHIELD_HALF, SURGE_GAP, SURGE_SIZE, SURGE_WARN, WARN_TIME, createLootState, createState, gateLocked, heat, nearMiss, revive, passGates, reward, shieldAngle, spawn, step, summonChamp,
+  GATE_GRACE, RED_MERCY, SHIELD_HALF, SURGE_GAP, SURGE_SIZE, SURGE_WARN, WARN_TIME, createLootState, createState, gateLocked, heat, nearMiss, revive, passGates, reward, shieldAngle, spawn, step, summonChamp,
 } from '../src/game/sim.ts'
 import { CANNONS, CHAMPS, DRAGONFLY_BOMBS, isCannon, isChampId } from '../src/game/arsenal.ts'
-import { loadSave, recordWin, writeSave } from '../src/storage.ts'
+import { easeFor, loadSave, recordLoss, recordWin, writeSave } from '../src/storage.ts'
 import {
   AFK_CAP, CARD_IDS, CHEST_TIME, LOGIN_GIFTS, chestReady, MAX_LEVEL, QUEST_IDS, addChest, afkPending, afkRate, cardCost, chestFor, claimAfk,
   claimLogin, claimQuest, equipCard,
-  claimAllPass, claimPass, claimQuickAfk, dayKey, grantPurchase, passState, passTier, quickAfkLeft, restorePurchases, speedUpChest, tripleGears, loadoutOf, normalizeMeta, openChest, questState, rushCost, startUnlock, upgradeCard, upgradeWork, winBattle, workCost,
+  FIRST_CLEAR_SHARDS, trainEquipped, claimAllPass, claimPass, claimQuickAfk, dayKey, grantPurchase, passState, passTier, quickAfkLeft, restorePurchases, speedUpChest, tripleGears, loadoutOf, normalizeMeta, openChest, questState, rushCost, startUnlock, upgradeCard, upgradeWork, winBattle, workCost,
 } from '../src/game/meta.ts'
 import {
   BULK, GEAR_BAGS, PITY, RARE_CARDS, SHOP_CHESTS, VIP_AMBER, ZONE_TIME, buyGears, buyMarket, buyShopChest, buySkin, chestPrice,
@@ -162,9 +162,9 @@ test('spike walls eat soldiers and break; bars only hold them back', () => {
   assert.ok(t.units[0].x > 230)
 })
 
-test('Iron Pincer: 420 HP, throws armored beetles twice the size, seals the fortress', () => {
+test('Iron Pincer: throws armored beetles twice the size, seals the fortress', () => {
   const s = createState(5)
-  assert.equal(s.boss.hp, 420)
+  assert.equal(s.boss.hp, s.level.boss.hp)
   run(s, 3.2)
   const armored = s.units.find((u) => u.kind === 'armored')
   assert.equal(armored?.r, 18)
@@ -188,11 +188,15 @@ test('5 biomes × 5 levels are well formed', () => {
     assert.equal(!!l.boss, l.id % 5 === 0, `level ${l.id} boss`)
   })
   const ops = (n) => LEVELS[n - 1].gates.map((g) => g.op + g.n)
-  assert.deepEqual(ops(2), ['mul3', 'mul2', 'sub4'])
+  assert.deepEqual(ops(2), ['mul3', 'mul2', 'sub2'])
   assert.ok(LEVELS.slice(1).every((l) => l.gates.some((g) => g.op === 'sub')), 'a red gate from level 2 on')
   assert.equal(LEVELS[0].surge, undefined, 'no counter-attack on the first level')
-  assert.ok(LEVELS.slice(1).every((l) => l.surge && l.surge.every >= 8 && l.surge.every <= 11))
-  assert.deepEqual(ops(3), ['mul3', 'sub4'])
+  assert.deepEqual([LEVELS[1].surge.at, LEVELS[1].surge.armored, LEVELS[1].surge.first > 300], [[0.3], 0, true], 'level 2: one late, light push')
+  assert.ok(LEVELS.slice(2).every((l) => l.surge && l.surge.every >= SURGE_GAP && l.surge.every <= 12))
+  assert.ok(LEVELS.slice(0, 4).every((l) => !l.surge?.armored), 'no armoured waves early')
+  const reds = LEVELS.flatMap((l) => l.gates.filter((g) => g.op === 'sub').map((g) => [l.id, g.n]))
+  assert.ok(reds.every(([id, n]) => n <= (id <= 3 ? 2 : id <= 7 ? 3 : 6)), 'red gates stay gentle early on')
+  assert.deepEqual(ops(3), ['mul3', 'sub2'])
   assert.ok(ops(4).includes('fire1') && LEVELS[3].walls.some((w) => w.type === 'bar'))
   const has = (area, type) => LEVELS.filter((l) => l.area === area).every((l) => l.walls.some((w) => w.type === type) || l.id % 5 === 1)
   assert.ok(has(2, 'pot') && has(3, 'bridge') && has(4, 'heat'))
@@ -390,7 +394,7 @@ test('each area boss awards its Spring Piece exactly once', () => {
 
 test('every cannon and giant can clear every boss', () => {
   for (const cannon of Object.keys(CANNONS)) for (const champ of Object.keys(CHAMPS)) for (const id of [5, 10, 15, 20, 25]) {
-    const s = createState(id, { cannon, champ })
+    const s = createState(id, { cannon, champ, ...zoneCards(id) })
     for (let i = 0; i < 180 / STEP && (s.phase === 'play' || s.phase === 'loot'); i++) { step(s, botInput(s)); s.events.length = 0 }
     assert.equal(s.phase, 'win', `level ${id} with ${cannon} + ${champ}`)
   }
@@ -398,7 +402,7 @@ test('every cannon and giant can clear every boss', () => {
 
 test('balance: the autopilot wins every level; doing nothing loses where beetles attack', () => {
   for (const level of LEVELS) {
-    const s = createState(level)
+    const s = createState(level, zoneCards(level.id))
     let peak = 0, slowest = 0
     for (let i = 0; i < 150 / STEP && (s.phase === 'play' || s.phase === 'loot'); i++) {
       const t0 = performance.now()
@@ -417,6 +421,9 @@ test('balance: the autopilot wins every level; doing nothing loses where beetles
     }
   }
 })
+
+/** Card levels a free player holds on arriving in a level's area. */
+const zoneCards = (id) => { const lv = Math.ceil(id / 5); return { cannonLv: lv, soldierLv: lv, champLv: lv } }
 
 /* ---------- counter-attacks ---------- */
 
@@ -464,6 +471,86 @@ test('two counter-attacks never pour out within the gap of each other', () => {
   }
   assert.ok(poured.length >= 3, `waves ${poured.length}`)
   for (let i = 1; i < poured.length; i++) assert.ok(poured[i] - poured[i - 1] >= SURGE_GAP, `${poured}`)
+})
+
+test('surge budget: waves, reinforcements and boss specials never stack, on any level', () => {
+  for (const level of LEVELS) {
+    const s = createState(level)
+    let free = 0, last = ''
+    for (let i = 0; i < 100 / STEP && (s.phase === 'play' || s.phase === 'loot'); i++) {
+      step(s, botInput(s))
+      // A warning lands after its own delay; the next one may not even be announced until the budget is back.
+      const notes = s.events.filter((e) => e.type === 'surge' || e.type === 'warn')
+      assert.ok(notes.length <= 1, `level ${level.id}: two at once at ${s.time.toFixed(1)}s`)
+      for (const e of notes) {
+        assert.ok(s.time >= free - 1e-6, `level ${level.id}: ${e.type} at ${s.time.toFixed(1)}s, ${last} still holds until ${free.toFixed(1)}s`)
+        free = s.time + (e.type === 'warn' ? WARN_TIME : SURGE_WARN) + SURGE_GAP
+        last = e.type
+      }
+      s.events.length = 0
+    }
+  }
+})
+
+test('every level has a safe way past its red gates and walls', () => {
+  const at = (o, t) => (o.amp ? o.x + Math.sin(t * (o.speed ?? 1) + (o.phase ?? 0)) * o.amp : o.x)
+  const lanes = Array.from({ length: (CANNON_MAX - CANNON_MIN) / 4 + 1 }, (_, i) => CANNON_MIN + i * 4)
+  for (const l of LEVELS) {
+    let paired = 0, samples = 0
+    for (let t = 0; t < 60; t += 0.1) {
+      const clear = lanes.filter((x) => l.gates.every((g) => g.op !== 'sub' || Math.abs(x - at(g, t)) > g.w / 2 - RED_MERCY))
+      assert.ok(clear.length >= 10, `level ${l.id}: the red gates leave no room at ${t.toFixed(1)}s`)
+      samples++
+      if (clear.some((x) => l.gates.some((g) => g.op !== 'sub' && Math.abs(x - at(g, t)) <= g.w / 2 + GATE_GRACE))) paired++
+      for (const w of l.walls) {
+        if (w.type === 'bridge') { assert.ok(w.w >= 100, `level ${l.id}: bridge too narrow`); continue }
+        const row = l.walls.filter((o) => o.type !== 'bridge' && Math.abs(o.y - w.y) < 20)
+        assert.ok(lanes.some((x) => row.every((o) => Math.abs(x - at(o, t)) > o.w / 2)), `level ${l.id}: wall row ${w.y} is shut at ${t.toFixed(1)}s`)
+      }
+    }
+    assert.ok(paired === samples, `level ${l.id}: a helpful gate beside the red one only ${paired}/${samples}`)
+  }
+})
+
+test('anti-frustration: two straight defeats ease the beetles, a win resets, test links never save', () => {
+  const store = new Map()
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+  const ease = (level) => easeFor(loadSave(), level)
+  recordLoss(3)
+  assert.equal(ease(3), 0, 'one defeat changes nothing')
+  recordLoss(3)
+  assert.ok(Math.abs(ease(3) - 0.07) < 1e-9)
+  assert.equal(ease(4), 0, 'only on that level')
+  for (let i = 0; i < 5; i++) recordLoss(3)
+  assert.equal(ease(3), 0.15, 'capped')
+  recordWin(3, 1)
+  assert.equal(ease(3), 0)
+  assert.deepEqual(loadSave().defeats, { level: 0, count: 0 })
+  delete globalThis.localStorage
+
+  const plain = createState(8), eased = createState(8, { ease: 0.15 })
+  assert.equal(plain.ease, 0, 'off unless asked for')
+  run(plain, 8); run(eased, 8)
+  assert.ok(eased.units.length < plain.units.length, 'fewer beetles')
+  run(eased, 60)
+  assert.equal(eased.phase, 'lose', 'idling still loses')
+})
+
+test('a free player reaches each area’s card level by moving forward, with no chest opened', () => {
+  let m = fresh()
+  for (let level = 1; level <= 20; level++) {
+    // The level's gears and a modest coin bonus.
+    m = trainEquipped({ ...m, gears: m.gears + LEVELS[level - 1].gears + 30 })
+    for (let again = true; again;) {
+      again = false
+      const low = Object.values(m.equipped).sort((a, b) => m.cards[a].level - m.cards[b].level)
+      for (const id of low) { const up = upgradeCard(m, id, NOON); if (up) { m = up; again = true; break } }
+    }
+    if (level % 5 === 0) {
+      const want = level / 5 + 1
+      for (const id of Object.values(m.equipped)) assert.ok(m.cards[id].level >= want, `area ${want}: ${id} is Lv.${m.cards[id].level}`)
+    }
+  }
 })
 
 test('beetles past the cap are folded together, keeping their strength', () => {
@@ -543,9 +630,9 @@ test('soldier cards behave differently, and −N still eats whole soldiers when 
   assert.ok(s.units.every((u) => u.brass))
 })
 
-test('every soldier can clear every boss at level 1', () => {
+test('every soldier can clear every boss at its area’s card level', () => {
   for (const soldier of ['pine', 'bronze']) for (const id of [5, 10, 15, 20, 25]) {
-    const s = createState(id, { soldier })
+    const s = createState(id, { soldier, ...zoneCards(id) })
     for (let i = 0; i < 180 / STEP && (s.phase === 'play' || s.phase === 'loot'); i++) { step(s, botInput(s)); s.events.length = 0 }
     assert.equal(s.phase, 'win', `level ${id} with ${soldier}`)
   }
