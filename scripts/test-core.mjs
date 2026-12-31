@@ -17,6 +17,7 @@ import {
   claimDailyGift, claimVip, equipSkin, gemAmount, grantProduct, normalizeShop, openShopChest, openZoneOffer, rerollMarket,
   rollShopDay, seeded, shopAlert, zoneOffer,
 } from '../src/game/shop.ts'
+import { FAST_WIN, winStars } from '../src/game/result.ts'
 import { botInput } from '../src/game/bot.ts'
 import {
   CANNON_MAX, CANNON_MIN, FIRE_MULT, FORT_Y, LOOT_TIME, MAX_ENEMIES, MAX_UNITS, RED_Y, STEP, W,
@@ -991,4 +992,11 @@ test('all 12 locale files on disk have the same keys, none empty, and there is n
     for (const k of keys) assert.ok(dict[k].trim(), `${lang}.${k} is empty`)
   }
   assert.ok(!('ru' in dicts))
+})
+
+test('result stars: one for the win, one for the giant, one for a quick win', () => {
+  assert.equal(winStars(FAST_WIN + 1, false), 1)
+  assert.equal(winStars(FAST_WIN, false), 2)
+  assert.equal(winStars(FAST_WIN + 1, true), 2)
+  assert.equal(winStars(20, true), 3)
 })

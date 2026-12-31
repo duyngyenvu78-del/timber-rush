@@ -155,9 +155,12 @@ async function smoke(chrome) {
       const cut = [...document.querySelectorAll('#root :is(button,h1,h2,h3,h4,p,span,b,em,strong,small,li,a,.chip,.area-sign,.slot,.modal,.cell)')]
         .filter((e) => {
           const r = e.getBoundingClientRect()
-          if (!r.width || e.closest('.demo')) return false
+          // The result panel's sunburst is meant to spill past the frame.
+          if (!r.width || e.closest('.demo') || e.matches('.res-burst')) return false
           const box = e.parentElement.closest('.slot, .days li, .part, .card, .item, .row, .cell, .afk, nav button, .modal')?.getBoundingClientRect()
-          return (e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1) || r.left < frame.left - 1 || r.right > frame.right + 1
+          // Ribbon tails, oak sprigs and the ×3 badge hang outside their boxes on purpose.
+          const hangs = e.matches('.res-ribbon, .res-stars, .bevel.honey')
+          return (!hangs && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1) || r.left < frame.left - 1 || r.right > frame.right + 1
             || (box && (r.right > box.right + 1 || r.left < box.left - 1))
             || (!e.closest('.page, .modal') && r.bottom > frame.bottom + 1)
         }).map((e) => 'cut: ' + (e.className || e.tagName) + ' “' + e.textContent.trim().slice(0, 40) + '”')

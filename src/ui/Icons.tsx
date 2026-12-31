@@ -51,13 +51,14 @@ export const BackIcon = icon(<path strokeWidth="3" d="M19 12H6M11 5.500L4.500 12
 /* ---------- shop illustrations: layered toy pieces, dark wood outline, light from the top left ---------- */
 
 const WOOD = ['#f0c283', '#a9662f'], BRASS = ['#ffe9a0', '#c98a22'], RED = ['#f4766a', '#a92a22'],
-  GEM = ['#ffd06a', '#d9610f'], SAGE = ['#a9c9a2', '#4f7350'], PAPER = ['#fffaf0', '#e8cf9e']
+  GEM = ['#ffd06a', '#d9610f'], SAGE = ['#a9c9a2', '#4f7350'], PAPER = ['#fffaf0', '#e8cf9e'],
+  STEEL = ['#cdd6e4', '#56657e']
 type Paint = (colors: string[]) => string
 
 /** 64 grid. `body` asks for a gradient by its colours. */
 function Art({ body }: { body: (paint: Paint) => ReactNode }) {
   const id = useId().replace(/\W/g, '')
-  const all = [WOOD, BRASS, RED, GEM, SAGE, PAPER]
+  const all = [WOOD, BRASS, RED, GEM, SAGE, PAPER, STEEL]
   return (
     <svg className="art" viewBox="0 0 64 64" aria-hidden="true">
       <defs>
@@ -207,6 +208,116 @@ export const GearBagArt = ({ big = false }: { big?: boolean }) => <Art body={(p)
   <path fill={p(BRASS)} d="M29 30h6l1 4 4-2 4 4-2 4 4 1v6l-4 1 2 4-4 4-4-2-1 4h-6l-1-4-4 2-4-4 2-4-4-1v-6l4-1-2-4 4-4 4 2z" transform="translate(32 42) scale(.82) translate(-32 -42)" />
   <circle fill={p(WOOD)} cx="32" cy="42" r="4" />
   {shine('M15 40c1-6 4-10 8-13')}
+</>} />
+
+/* ---------- battle results ---------- */
+
+/** Eight blunt teeth round the origin. */
+const COG = 'M-5-27H5L6.5-20 12-17.7 18-21.6 24-14 19-9 20.5-4 27-3V6L20.5 7 18 12.5 22 18.500 15 24.500 9.500 20 5 21.800 4 27H-5L-6.500 21.500-12 19-18 23-24.500 16-20 10.500-22 5-27 4V-5L-21-6.500-18.500-12-22.500-18-16-24.500-10-20-6-21.500z'
+
+export const GearArt = () => <Art body={(p) => <g transform="translate(32 31)">
+  <path fill={p(BRASS)} d={COG} />
+  <circle fill={p(GEM)} r="12.500" />
+  <circle fill={p(BRASS)} r="6" />
+  {shine('M-17-7c2-6 7-10 12-11.500')}
+</g>} />
+
+/** A wind-up key off the Music Box: the Spring Piece. */
+export const SpringArt = () => <Art body={(p) => <>
+  <path fill={p(BRASS)} d="M28 30h8v26h-8zM36 43h9v6h-9zM36 51h7v5h-7z" />
+  <path fill={p(BRASS)} fillRule="evenodd" d="M32 30C24 38 7 33 7 20S24 3 32 13c8-10 25-6 25 7S40 38 32 30zM15 20c0 6 6 8 10 4s0-11-4-11-6 3-6 7zm34 0c0-4-2-7-6-7s-8 7-4 11 10 2 10-4z" />
+  <circle fill={p(RED)} cx="32" cy="22" r="6" />
+  {shine('M12 17c1-4 4-7 8-7')}
+</>} />
+
+export const StarArt = () => <Art body={(p) => <>
+  <path fill={p(BRASS)} d="M32 4l8.500 17.500L60 24 46 38l3.500 19L32 48l-17.500 9L18 38 4 24l19.500-2.500z" />
+  <path fill={p(GEM)} stroke="none" opacity=".55" d="M32 17l4.500 9.500 10.500 1.500-7.500 7.500 2 10-9.500-5-9.500 5 2-10-7.500-7.500 10.500-1.500z" />
+  {shine('M14 26l11-1.500L30 14')}
+</>} />
+
+/** Two oak leaves and an acorn, to cradle the victory stars. */
+export const SprigArt = () => <Art body={(p) => <>
+  <path fill="none" d="M58 52C46 50 36 44 30 34" />
+  <path fill={p(SAGE)} d="M33 37C24 40 20 34 14 36c1-6-6-6-8-11 6-1 2-8 8-10 3 4 7-3 11 0 0 6 7 5 6 11 5 2 3 8 2 11z" />
+  <path fill={p(SAGE)} d="M42 44c-2-7 3-9 2-15 5 1 5-5 10-6 1 5 7 3 8 8-4 2 0 8-4 11-3-2-4 4-8 3-3-1-5 1-8-1z" />
+  <ellipse fill={p(GEM)} cx="34" cy="50" rx="6" ry="7" />
+  <path fill={p(WOOD)} d="M27 47c0-8 14-8 14 0z" />
+  <path d="M29 33L14 20M46 41l9-12" fill="none" strokeWidth="1.6" opacity=".6" />
+</>} />
+
+export const SoldierArt = () => <Art body={(p) => <>
+  <path fill={p(WOOD)} d="M20 36h24l5 21H15z" />
+  <path fill={p(RED)} d="M19 41h26v6H19z" />
+  <circle fill={p(WOOD)} cx="32" cy="27" r="14" />
+  <path fill={p(SAGE)} d="M16 24C17 2 47 2 48 24c-10-4-22-4-32 0z" />
+  <path d="M26 30v2M38 30v2" fill="none" strokeWidth="3.500" />
+  {shine('M21 17c2-4 5-6 9-7')}
+</>} />
+
+export const ClockArt = () => <Art body={(p) => <>
+  <path fill={p(BRASS)} d="M26 3h12v8H26z" />
+  <circle fill={p(BRASS)} cx="32" cy="34" r="24" />
+  <circle fill={p(PAPER)} cx="32" cy="34" r="17" />
+  <path d="M32 23v11l8 5" fill="none" strokeWidth="3.500" />
+  {shine('M13 29c2-7 7-12 13-14')}
+</>} />
+
+export const CannonArt = () => <Art body={(p) => <>
+  <path fill={p(STEEL)} d="M14 30L47 8l11 16-31 22z" />
+  <path fill={p(BRASS)} d="M44 6l6-4 12 18-6 4z" />
+  <circle fill={p(WOOD)} cx="23" cy="43" r="15" />
+  <circle fill={p(BRASS)} cx="23" cy="43" r="5" />
+  <path d="M23 29v8M23 49v8M9 43h8M29 43h8" fill="none" />
+  {shine('M21 29l20-13')}
+</>} />
+
+/** An iron beetle's mark on a split shield. */
+export const BrokenShieldArt = () => <Art body={(p) => <>
+  <path fill={p(STEEL)} d="M32 3l25 8v19c0 15-11 24-25 30C18 54 7 45 7 30V11z" />
+  <ellipse fill={p(RED)} cx="32" cy="32" rx="11" ry="13" />
+  <path fill={p(RED)} d="M25 19c-5-3-5-7-3-10 2 4 5 5 7 6zm14 0c5-3 5-7 3-10-2 4-5 5-7 6z" />
+  <path d="M21 28l-8-3M21 36l-8 3M43 28l8-3M43 36l8 3" fill="none" />
+  <path d="M35 4l-7 17 8 8-8 12 5 18" fill="none" stroke="#1d2433" strokeWidth="3.500" />
+  {shine('M13 15l12-4')}
+</>} />
+
+export const WaveShieldArt = () => <Art body={(p) => <>
+  <path fill={p(SAGE)} d="M24 8l19 7v15c0 12-8 20-19 25C13 50 5 42 5 30V15z" />
+  <path fill={p(BRASS)} d="M24 18l3.500 8 8.500 1-6.500 6 2 9-7.500-4.500L16.500 42l2-9-6.500-6 8.500-1z" />
+  <path d="M48 16c7 8 7 22 0 30M55 9c11 13 11 31 0 44" fill="none" stroke="#fff6d8" strokeWidth="4" />
+</>} />
+
+export const VideoArt = () => <Art body={(p) => <>
+  <rect fill={p(PAPER)} x="4" y="13" width="56" height="39" rx="9" />
+  <path fill={p(RED)} d="M25 22l19 10.500L25 43z" />
+  {shine('M10 22c1-3 3-4 6-4')}
+</>} />
+
+export const BoltArt = () => <Art body={(p) => <>
+  <path fill={p(BRASS)} d="M38 3L11 36h15l-6 25 33-37H36z" />
+  {shine('M20 31l14-18')}
+</>} />
+
+export const HomeArt = () => <Art body={(p) => <>
+  <path fill={p(WOOD)} d="M11 29h42v27H11z" />
+  <path fill={p(RED)} d="M4 30L32 5l28 25-5 5-23-20L9 35z" />
+  <path fill={p(BRASS)} d="M25 56V42a7 7 0 0 1 14 0v14z" />
+  {shine('M15 36v14')}
+</>} />
+
+export const CardDeckArt = () => <Art body={(p) => <>
+  <rect fill={p(SAGE)} x="8" y="11" width="31" height="43" rx="5" transform="rotate(-10 23 32)" />
+  <rect fill={p(PAPER)} x="24" y="9" width="31" height="44" rx="5" transform="rotate(8 40 31)" />
+  <path fill={p(BRASS)} d="M41 18l4 9 9.500 1-7 6.500 2 9.500-8.500-5-8.500 5 2-9.500-7-6.500 9.500-1z" />
+</>} />
+
+export const PadlockArt = () => <Art body={(p) => <>
+  <path fill="none" stroke="#5a3419" strokeWidth="11" d="M19 30V20a13 13 0 0 1 26 0v10" />
+  <path fill="none" stroke="#cdd6e4" strokeWidth="6" d="M19 30V20a13 13 0 0 1 26 0v10" />
+  <rect fill={p(RED)} x="10" y="28" width="44" height="30" rx="7" />
+  <path fill={p(BRASS)} d="M32 35a5 5 0 0 1 2.500 9.300L36 52h-8l1.500-7.700A5 5 0 0 1 32 35z" />
+  {shine('M16 37v12')}
 </>} />
 
 /* ---------- the giant on the battle button ---------- */

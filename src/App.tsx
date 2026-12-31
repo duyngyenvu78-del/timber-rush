@@ -7,6 +7,7 @@ import { loadSave, patchSave, writeSave } from './storage.ts'
 import { getLevel } from './game/levels.ts'
 import { click, setSound } from './audio.ts'
 import { BattleScreen } from './screens/BattleScreen.tsx'
+import { DEMO_LEVEL, type ResultDemo } from './game/result.ts'
 import { SplashScreen } from './screens/SplashScreen.tsx'
 import { EntryGate } from './screens/EntryGate.tsx'
 import { IntroCutscene } from './screens/IntroCutscene.tsx'
@@ -21,6 +22,9 @@ const previewIntro = query.get('intro') === '1'
 /** ?play=1..25 and ?loot=1 jump straight into a battle and never write to the save. */
 const testLevel = Number(query.get('play')) || 0
 const testLoot = query.get('loot') === '1'
+/** ?winDemo=1|boss|full and ?loseDemo=1 show a result panel over a staged battle, never writing to the save. */
+const demo: ResultDemo | null = query.get('loseDemo') === '1' ? 'lose'
+  : ({ '1': 'win', boss: 'boss', full: 'full' } as const)[query.get('winDemo') as '1' | 'boss' | 'full'] ?? null
 /** ?splash=1 holds the splash on screen until tapped and leaves the save untouched at start-up. */
 const previewSplash = query.get('splash') === '1'
 /** ?entry=1 always shows the title poster (dev/QA); storage.ts keeps such a visit out of the save. */
@@ -32,10 +36,12 @@ const shopLink = query.has('shopTab') || query.has('shop')
 type Screen = 'splash' | 'gate' | 'intro' | 'lobby' | 'battle'
 /** The title poster greets a first-time player only; afterwards the game opens on the lobby. */
 const startScreen = (): Screen => (previewIntro ? 'intro' : previewEntry || !loadSave().seenIntro ? 'gate' : 'lobby')
-interface Battle { level: number; loot: boolean; test: boolean; run: number; trial?: Trial }
-const testBattle: Battle | null = testLevel || testLoot
-  ? { level: getLevel(testLevel || 1).id, loot: testLoot, test: true, run: 0 }
-  : null
+interface Battle { level: number; loot: boolean; test: boolean; run: number; trial?: Trial; demo?: ResultDemo }
+const testBattle: Battle | null = demo
+  ? { level: DEMO_LEVEL[demo], loot: false, test: true, run: 0, demo }
+  : testLevel || testLoot
+    ? { level: getLevel(testLevel || 1).id, loot: testLoot, test: true, run: 0 }
+    : null
 
 /** Choosing "automatic" means it: ?lang= stops applying, while ?country= still stands in for the location. */
 const autoQuery = new URLSearchParams(location.search)
@@ -153,7 +159,10 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
     setBattle((b) => ({ level, loot: false, test: b.test, run: b.run + 1, trial }))
     setScreen('battle')
   }, [])
-  const leaveBattle = useCallback(() => setScreen('lobby'), [])
+  const leaveBattle = useCallback((to?: TabId) => {
+    if (to) setTab(to)
+    setScreen('lobby')
+  }, [])
 
   return (
     <AppContext.Provider value={value}>

@@ -26,8 +26,8 @@ export interface Save extends Meta, ShopState {
 }
 
 const KEY = 'timber-rush:v1'
-/** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab, ?chestDemo) read the real save but keep their changes in memory. */
-export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab|chestDemo)=/.test(location.search)
+/** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab, ?chestDemo, ?winDemo, ?loseDemo) read the real save but keep their changes in memory. */
+export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab|chestDemo|winDemo|loseDemo)=/.test(location.search)
 let memory: string | null = null
 /** ?chestDemo=1|royal lays sample chests over the real save, in memory only. */
 const chestDemo = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('chestDemo') : null

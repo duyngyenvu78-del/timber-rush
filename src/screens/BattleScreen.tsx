@@ -6,18 +6,22 @@ import { botInput } from '../game/bot.ts'
 import { LEVELS, springFor } from '../game/levels.ts'
 import { isCannon, isChampId, isSoldier } from '../game/arsenal.ts'
 import { bumpQuest, chestFor, loadoutOf, tripleGears, type ChestTier } from '../game/meta.ts'
-import { createLootState, createState, nearMiss, reward, revive, step, type Loadout } from '../game/sim.ts'
+import { createLootState, createState, nearMiss, reward, revive, spawn, step, type Loadout } from '../game/sim.ts'
 import { CANNON_MAX, CANNON_MIN, W, type Phase, type State } from '../game/types.ts'
 import { createRenderer, type RendererOptions } from '../render/canvas.ts'
 import { loadSave, patchSave, recordWin, writeSave } from '../storage.ts'
 import { runLoop } from '../ui/runLoop.ts'
-import { RewardMark } from '../ui/RewardMark.tsx'
 import { ChampIcon, CloseIcon, GateIcon, MuteIcon, PlayIcon, RetryIcon, ShakeIcon, SoundIcon } from '../ui/Icons.tsx'
 import { useReward } from '../ui/useReward.ts'
 import { adsAvailable } from '../monetization/hooks.ts'
+import { ResultModal } from './ResultModal.tsx'
+import { DEMO, winStars, type ResultDemo } from '../game/result.ts'
+import type { TabId } from './LobbyScreen.tsx'
 import type { Trial } from './actions.ts'
 
 interface Hud { phase: Phase; rage: number; fortPct: number; gears: number; hint: boolean; springs: number
+  /** Shown on the result panel: gears from the loot time, and how the battle went. */
+  bonus: number; survivors: number; time: number; stars: number
   /** Chest dropped by a win; null when all slots were taken. */
   chest: ChestTier | null
   /** A defeat close enough to be revived. */
@@ -43,8 +47,9 @@ const KEYS: Record<string, 'left' | 'right' | 'fire'> = {
 }
 const clampX = (x: number) => Math.min(CANNON_MAX, Math.max(CANNON_MIN, x))
 
-export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
-  level: number; loot: boolean; test: boolean; trial?: Trial; onPlay: (level: number) => void; onLeave: () => void
+export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }: {
+  level: number; loot: boolean; test: boolean; demo?: ResultDemo; trial?: Trial
+  onPlay: (level: number) => void; onLeave: (to?: TabId) => void
 }) {
   const { t, sound, toggleSound } = useApp()
   const [shake, setShake] = useState(() => loadSave().shake)
@@ -65,7 +70,7 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
   const input = useRef({ x: W / 2, pointer: -1, lastX: 0, keys: new Set<string>(), summon: false, moved: false, tapAt: 0, tapX: 0 })
   const paused = useRef(false)
   const [isPaused, setPaused] = useState(false)
-  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot, springs: 0, chest: null, close: false })
+  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot, springs: 0, bonus: 0, survivors: 0, time: 0, stars: 1, chest: null, close: false })
   const over = hud.phase === 'win' || hud.phase === 'lose'
 
   const pause = useCallback((on: boolean) => {
@@ -95,6 +100,22 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
     const renderer = createRenderer(el, opts)
     let shown = '', endedFor = 0, hold = 0
     let chest: ChestTier | null = test ? chestFor(level) : null
+    // Read before any win is banked: only a first victory over an area brings a new Spring Piece.
+    const area = springFor(level)
+    const newSpring = demo === 'boss' || (area > 0 && !loadSave().springs.includes(area))
+    /** How the battle stood when it was decided, before the loot time. */
+    let tally: { survivors: number; time: number } | null = null
+    let summoned = false
+    const staged = demo ? DEMO[demo] : null
+    if (staged) {
+      s.time = staged.time
+      summoned = staged.summoned
+      for (let i = 0; i < staged.survivors; i++) spawn(s, 'soldier', 60 + (i % 10) * 33, 300 + Math.floor(i / 10) * 28)
+      // Rounded down, so the panel reads exactly the staged percentage.
+      s.fortHp = Math.floor(s.level.fortHp * staged.fort)
+      s.phase = demo === 'lose' ? 'lose' : 'win'
+      if (demo === 'full') chest = null
+    }
     setMusic(false)
     // Test links expose the live state so the screenshot script can stage a moment.
     if (test) Object.assign(window, { __battle: s })
@@ -109,7 +130,10 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
       step(s, wanted)
       if (s.events.some((e) => e.type === 'bossDown')) hold = HIT_STOP
       if (s.phase === 'win' && before !== 'win' && !test) chest = recordWin(level, reward(s))
+      if (s.phase === 'play') tally = null
+      else tally ??= { survivors: s.units.filter((u) => u.team === 0 && !u.dead).length, time: s.time }
       // 'scarab' is the event for any giant being called.
+      if (s.events.some((e) => e.type === 'scarab')) summoned = true
       if (!test && s.events.some((e) => e.type === 'scarab')) writeSave(bumpQuest(loadSave(), ['summon'], Date.now()))
       renderer.handle(s.events)
       playEvents(s.events)
@@ -122,10 +146,14 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
         phase: ended && endedFor < 0.7 ? (s.phase === 'win' ? 'loot' : 'play') : s.phase,
         rage: Math.floor(s.rage * 20) / 20,
         fortPct: Math.ceil((s.fortHp / s.level.fortHp) * 100),
-        gears: s.phase === 'win' ? reward(s) : 0,
+        gears: s.phase !== 'win' ? 0 : staged ? staged.gears : reward(s),
+        bonus: s.phase !== 'win' ? 0 : staged ? staged.bonus : reward(s) - s.level.gears,
+        survivors: ended ? tally?.survivors ?? 0 : 0,
+        time: ended ? Math.round(tally?.time ?? 0) : 0,
+        stars: s.phase === 'win' ? winStars(tally?.time ?? s.time, summoned) : 0,
         hint: level === 1 && !loot && s.time < 2 && !i.moved,
         // A test battle shows what the win would give without banking it.
-        springs: s.phase === 'win' ? new Set([...loadSave().springs, springFor(level)].filter(Boolean)).size : 0,
+        springs: s.phase === 'win' && newSpring ? new Set([...loadSave().springs, area]).size : 0,
         chest: s.phase === 'win' ? chest : null,
         close: s.phase === 'lose' && nearMiss(s),
       }
@@ -139,7 +167,7 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
       setMusic(true)
     }
     // A battle is remounted (App's key) rather than restarted, so labels stay as they were at the start.
-  }, [level, loot, test]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [level, loot, test, demo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -277,27 +305,14 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
         </div>
       )}
       {over && (
-        <div className="veil">
-          <div className="modal result" role="dialog" aria-modal="true" aria-label={t(hud.phase === 'win' ? 'winTitle' : 'loseTitle')}>
-            <h2>{t(hud.phase === 'win' ? 'winTitle' : 'loseTitle')}</h2>
-            <p>{hud.phase === 'lose' ? t('fortLeft', hud.fortPct) : tripled ? t('x3Done', hud.gears * 3) : t('reward', hud.gears)}</p>
-            {hud.phase === 'win' && !tripled && canReward && (
-              <button className="row bonus x3" onClick={() => { click(); triple() }}><span>{t('x3Gears')}</span><b><RewardMark noAds={noAds} /></b></button>
-            )}
-            {hud.phase === 'lose' && hud.close && !revived.current && canReward && (
-              <>
-                <p>{t('reviveNote')}</p>
-                <button className="row bonus revive" onClick={() => { click(); comeBack() }}><span>{t('revive')}</span><b><RewardMark noAds={noAds} /></b></button>
-              </>
-            )}
-            {hud.phase === 'win' && springFor(level) > 0 && <p className="spring-won">{t('springWon', hud.springs)}</p>}
-            {hud.phase === 'win' && <p>{hud.chest ? t('chestWon', t(`chest_${hud.chest}`)) : t('chestFull')}</p>}
-            {hud.phase === 'win' && level < LEVELS.length
-              ? <button className="cta" onClick={() => { click(); onPlay(level + 1) }}>{t('next')}</button>
-              : <button className="cta" onClick={() => { click(); onPlay(level) }}>{t('retry')}</button>}
-            <button className="link" onClick={onLeave}>{t('toLobby')}</button>
-          </div>
-        </div>
+        <ResultModal
+          won={hud.phase === 'win'} level={level} last={level >= LEVELS.length} fortPct={hud.fortPct}
+          gears={hud.gears} bonus={hud.bonus} tripled={tripled} stars={hud.stars} survivors={hud.survivors} time={hud.time}
+          cannon={cards.cannon ?? 'chestnut'} chest={hud.chest} springs={hud.springs} noAds={noAds}
+          canTriple={canReward && !tripled} canRevive={hud.close && !revived.current && canReward}
+          onTriple={triple} onRevive={comeBack} onNext={() => onPlay(level + 1)} onRetry={() => onPlay(level)}
+          onUpgrade={() => onLeave('cards')} onLobby={() => onLeave()}
+        />
       )}
     </div>
   )
