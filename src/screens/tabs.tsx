@@ -3,6 +3,8 @@ import { SceneCanvas } from '../ui/SceneCanvas.tsx'
 import { AmberIcon, ArenaIcon, BoxIcon, CardsIcon, ChestIcon, GateIcon, GearIcon, LockIcon, WorkshopIcon } from '../ui/Icons.tsx'
 import { beetleKing, bombDragonfly, oakTurtle, woodBeetle } from '../art/characters.ts'
 import { STORY } from '../data/story.ts'
+import { loadSave } from '../storage.ts'
+import { getLevel } from '../game/levels.ts'
 import type { Key } from '../i18n.ts'
 import type { Ctx } from '../art/prims.ts'
 
@@ -62,6 +64,8 @@ const FOES: Record<string, ReturnType<typeof portrait>> = {
 export function BookTab() {
   const { t, lang } = useApp()
   const story = STORY[lang]
+  const save = loadSave()
+  const here = getLevel(save.level).area - 1
   const foes = [...story.giants, { id: 'king', ...story.king }]
   return (
     <section className="page">
@@ -78,10 +82,10 @@ export function BookTab() {
       ))}
       <h4>{t('bookAreas')}</h4>
       {story.areas.map((name, i) => (
-        <article className={`item ${i ? 'locked' : ''}`} key={name}>
-          <span className="token wood">{i ? <LockIcon size="55%" /> : <b>1</b>}</span>
+        <article className={`item ${i > here ? 'locked' : ''}`} key={name}>
+          <span className="token wood">{i > here ? <LockIcon size="55%" /> : <b>{i + 1}</b>}</span>
           <div>
-            <h3>{name}<em>{t(i ? 'bookLocked' : 'bookHere')}</em></h3>
+            <h3>{name}{(i === here || i > here) && <em>{t(i > here ? 'bookLocked' : 'bookHere')}</em>}</h3>
             <p>{story.areaNotes[i]}</p>
           </div>
         </article>

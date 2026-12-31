@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useApp } from '../app-context.ts'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
 import { Modal } from '../ui/Modal.tsx'
@@ -8,7 +8,8 @@ import { SPRING_PIECES, STORY } from '../data/story.ts'
 import { BookTab, CardsTab, ShopTab, WorkshopTab } from './tabs.tsx'
 import { click } from '../audio.ts'
 import type { Key } from '../i18n.ts'
-import { loadSave } from '../storage.ts'
+import { loadSave, patchSave } from '../storage.ts'
+import { getLevel } from '../game/levels.ts'
 
 const TABS = [
   { id: 'shop', label: 'tabShop', icon: ShopIcon },
@@ -24,15 +25,22 @@ export function LobbyScreen({ onReplayIntro, onFight }: { onReplayIntro: () => v
   const [tab, setTab] = useState<TabId>('arena')
   const [modal, setModal] = useState<'settings' | null>(null)
   const close = useCallback(() => setModal(null), [])
-  const [{ level, gears }] = useState(loadSave)
+  const [{ level, gears, springs, springsSeen }] = useState(loadSave)
+  const [shake, setShake] = useState(() => loadSave().shake)
+  const area = getLevel(level).area
+  const count = springs.length
+  const fitting = count > springsSeen
+  const scene = useMemo(() => workshopScene(count, count - springsSeen), [count, springsSeen])
+  // The new piece flashes into place once; later visits just show it fitted.
+  useEffect(() => { if (fitting) patchSave({ springsSeen: count }) }, [fitting, count])
 
   return (
     <div className="screen lobby">
       <header className="topbar">
         <span className="chip gears" title={t('gears')} aria-label={`${t('gears')}: ${gears}`}><GearIcon size="1.3em" />{gears}</span>
         <span className="chip amber" title={t('amber')} aria-label={`${t('amber')}: 0`}><AmberIcon size="1.3em" />0</span>
-        <span className="chip box" title={t('musicBox')} aria-label={`${t('musicBox')}: 0/${SPRING_PIECES}`}>
-          <BoxIcon size="1.3em" />0/{SPRING_PIECES}
+        <span className={`chip box ${fitting ? 'flash' : ''}`} title={t('musicBox')} aria-label={`${t('musicBox')}: ${count}/${SPRING_PIECES}`}>
+          <BoxIcon size="1.3em" />{count}/{SPRING_PIECES}
         </span>
         <button className="round-btn" onClick={() => setModal('settings')} aria-label={t('settings')}><GearIcon /></button>
       </header>
@@ -41,8 +49,8 @@ export function LobbyScreen({ onReplayIntro, onFight }: { onReplayIntro: () => v
         {tab === 'arena' && (
           <div className="arena">
             <div className="diorama">
-              <SceneCanvas draw={workshopScene} className="fill" label={STORY[lang].title} />
-              <div className="area-sign"><small>{t('area', 1)}</small> · {STORY[lang].areas[0]}</div>
+              <SceneCanvas draw={scene} className="fill" label={STORY[lang].title} />
+              <div className="area-sign"><small>{t('area', area)}</small> · {STORY[lang].areas[area - 1]}</div>
             </div>
             <div className="chests">
               {[0, 1, 2].map((i) => (
@@ -71,6 +79,7 @@ export function LobbyScreen({ onReplayIntro, onFight }: { onReplayIntro: () => v
       {modal === 'settings' && (
         <Modal title={t('settings')} closeLabel={t('close')} onClose={close}>
           <button className="row" onClick={toggleSound}><span>{t('sound')}</span><b>{t(sound ? 'soundOn' : 'soundOff')}</b></button>
+          <button className="row" onClick={() => { patchSave({ shake: !shake }); setShake(!shake) }}><span>{t('shake')}</span><b>{t(shake ? 'soundOn' : 'soundOff')}</b></button>
           <button className="row" onClick={toggleLang}><span>{t('language')}</span><b>{lang.toUpperCase()}</b></button>
           <button className="row" onClick={onReplayIntro}><span>{t('replayIntro')}</span><b>▶</b></button>
         </Modal>

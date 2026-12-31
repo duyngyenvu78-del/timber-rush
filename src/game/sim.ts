@@ -1,33 +1,54 @@
 /** Deterministic battle simulation. No DOM: the renderer and audio only read State and its events. */
 import {
   CANNON_MAX, CANNON_MIN, CANNON_Y, ENEMY_RESERVE, FIRE_MULT, FORT_Y, H, LOOT_TIME, MAX_UNITS, RED_Y, STEP, W,
-  type Boss, type EventType, type Gate, type Input, type LevelDef, type State, type Unit, type UnitKind,
+  isChamp, type Boss, type CannonKind, type ChampKind, type EnemyKind, type EventType, type Gate, type Input,
+  type LevelDef, type State, type Unit, type UnitKind, type Wall,
 } from './types.ts'
 import { getLevel } from './levels.ts'
+import { CANNONS, CHAMPS, COVER_DEPTH, COVER_W, DRAGONFLY_BOMBS } from './arsenal.ts'
 
-const FIRE_EVERY = 0.11
-/** Chestnuts per volley. */
-const VOLLEY = 2
 const MUZZLE_Y = CANNON_Y - 44
 const BOSS_Y = 262
 const BOSS_R = 46
-export const SCARAB_R = 24
+/** Half the arc the rotating shield covers, in radians. */
+export const SHIELD_HALF = 1.05
+export const shieldAngle = (b: Boss) => b.t * 1.5
+export const WARN_TIME = 1.2
+const WEB_TIME = 4
+const SLOW_TIME = 2.5
+const SLOW = 0.45
+export const CHARGE_MAX = 20
+/** A charge gate's extra soldiers for each one passing, at its current value. */
+export const chargeBonus = (v: number) => (v >= 12 ? 2 : v >= 5 ? 1 : 0)
 
 const STATS: Record<UnitKind, { r: number; hp: number; speed: number }> = {
   soldier: { r: 9, hp: 1, speed: 98 },
   enemy: { r: 10, hp: 1, speed: 46 },
   armored: { r: 18, hp: 9, speed: 34 },
-  scarab: { r: SCARAB_R, hp: 90, speed: 132 },
+  bomber: { r: 13, hp: 3, speed: 112 },
+  ...CHAMPS,
 }
 
-export function createState(def: LevelDef | number): State {
+/** Heat bars are lit for part of every 3.4s cycle; `glowing` warns just before. */
+export function heat(w: Wall, time: number) {
+  const t = (time + (w.phase ?? 0)) % 3.4
+  return { on: t >= 1.9, glowing: t >= 1.3 && t < 1.9 }
+}
+
+export interface Loadout { cannon?: CannonKind; champ?: ChampKind }
+
+export function createState(def: LevelDef | number, { cannon = 'chestnut', champ = 'scarab' }: Loadout = {}): State {
   const level = typeof def === 'number' ? getLevel(def) : def
   return {
     level, phase: 'play', time: 0, units: [],
-    gates: level.gates.map((g, id) => ({ ...g, id, baseX: g.x, pulse: 0, charge: g.op === 'add' || g.op === 'sub' ? g.n : 0, cool: 0 })),
+    gates: level.gates.map((g, id) => ({ ...g, id, baseX: g.x, pulse: 0, charge: g.op === 'add' || g.op === 'sub' || g.op === 'charge' ? g.n : 0, cool: 0 })),
     walls: level.walls.map((w) => ({ ...w, baseX: w.x, hp: w.hp ?? Infinity, max: w.hp ?? Infinity })),
-    spawners: level.spawners.map((s) => ({ ...s, t: s.delay, recoil: 0 })),
-    boss: level.boss ? { x: W / 2, y: BOSS_Y, hp: level.boss.hp, max: level.boss.hp, t: 0, fireT: 3, hurt: 0 } : null,
+    spawners: level.spawners.map((s) => ({ ...s, t: s.delay, recoil: 0, stun: 0 })),
+    boss: level.boss ? {
+      ...level.boss, x: W / 2, y: BOSS_Y, max: level.boss.hp, t: 0, fireT: 3,
+      webT: (level.boss.web ?? 0) * 0.8, kamiT: (level.boss.kami ?? 0) * 0.9, hurt: 0,
+    } : null,
+    cannon, champ, warnings: [], web: null, bombs: [],
     fortHp: level.fortHp, crack: 0,
     cannonX: W / 2, recoil: 0, firing: false, fireCool: 0,
     rage: 0, lootT: 0, coins: 0, shots: 0, nextId: 1, seed: 20260101 + level.id, events: [],
@@ -59,29 +80,34 @@ function addRage(s: State, v: number) {
   if (s.rage >= 1) emit(s, 'rage', s.cannonX, CANNON_Y)
 }
 
+/** The web covers whichever half a gate calls home. */
+export const gateLocked = (s: State, g: Gate) => s.web !== null && (g.baseX < W / 2 ? -1 : 1) === s.web.side
+
 /**
  * Adds a unit, or, at the cap, folds its strength into one of the same side.
  * Returns the new unit, or null when it was merged.
  */
 export function spawn(s: State, kind: UnitKind, x: number, y: number, from?: Unit, share = from?.hp): Unit | null {
-  const team = kind === 'soldier' || kind === 'scarab' ? 0 : 1
+  const champ = isChamp(kind)
+  const team = kind === 'soldier' || champ ? 0 : 1
   const st = STATS[kind]
   const hp = share ?? st.hp
   let mine = 0
   if (team === 0) for (const u of s.units) if (u.team === 0 && !u.dead) mine++
   const full = s.units.length >= MAX_UNITS || (team === 0 && mine >= MAX_UNITS - ENEMY_RESERVE)
-  if (full && kind !== 'scarab') {
-    const host = from ?? s.units.findLast((u) => u.team === team && u.kind !== 'scarab' && !u.dead)
+  if (full && !champ) {
+    const host = from ?? s.units.findLast((u) => u.team === team && !isChamp(u.kind) && !u.dead)
     if (host) { host.hp += hp; return null }
   }
   if (s.units.length >= MAX_UNITS) {
     // The giant always gets a slot: retire one soldier and keep its strength.
-    const i = s.units.findIndex((u) => u.kind !== 'scarab')
+    const i = s.units.findIndex((u) => !isChamp(u.kind))
     s.units.splice(i, 1)
   }
   const unit: Unit = {
     id: s.nextId++, kind, team, x: clamp(x, st.r, W - st.r), y, vx: 0, r: st.r, hp,
-    fire: from?.fire ?? false, age: from ? 1 : 0, passedGateIds: from ? from.passedGateIds.slice() : [], dead: false,
+    fire: from?.fire ?? false, ice: from?.ice ?? false, brass: from?.brass ?? false, dented: from?.dented ?? false,
+    cone: from?.cone ?? false, shot: false, shielded: false, slow: 0, bombs: 0, cool: 0, age: from ? 1 : 0, passedGateIds: from ? from.passedGateIds.slice() : [], dead: false,
   }
   s.units.push(unit)
   return unit
@@ -91,6 +117,7 @@ export function spawn(s: State, kind: UnitKind, x: number, y: number, from?: Uni
 export function passGates(s: State, u: Unit, prevY: number) {
   for (const g of s.gates) {
     if (!(prevY >= g.y && u.y < g.y) || Math.abs(u.x - g.x) > g.w / 2 || u.passedGateIds.includes(g.id)) continue
+    if (gateLocked(s, g)) continue
     u.passedGateIds.push(g.id)
     applyGate(s, g, u)
     if (u.dead) return
@@ -112,10 +139,21 @@ function applyGate(s: State, g: Gate, u: Unit) {
   if (g.op === 'mul') {
     g.pulse = 1
     clones(s, g, u, g.n - 1)
-  } else if (g.op === 'fire') {
+  } else if (g.op === 'fire' || g.op === 'ice' || g.op === 'brass') {
     g.pulse = 1
-    u.fire = true
+    u[g.op] = true
     emit(s, 'gate', u.x, g.y, 0)
+  } else if (g.op === 'charge') {
+    g.pulse = 0.6
+    if (u.shot) {
+      if (g.charge < CHARGE_MAX) g.charge++
+      g.cool = 1.2 // decay waits while the gate is being fed
+      emit(s, 'charge', u.x, g.y, g.charge)
+    }
+    if (g.charge <= 0) {
+      u.dead = true
+      emit(s, 'eat', u.x, g.y)
+    } else if (chargeBonus(g.charge)) clones(s, g, u, chargeBonus(g.charge))
   } else if (g.charge > 0) {
     g.pulse = 1
     if (g.op === 'add') {
@@ -131,10 +169,11 @@ function applyGate(s: State, g: Gate, u: Unit) {
   }
 }
 
-export function summonScarab(s: State): boolean {
+export function summonChamp(s: State): boolean {
   if (s.phase !== 'play' || s.rage < 1) return false
   s.rage = 0
-  spawn(s, 'scarab', s.cannonX, MUZZLE_Y - 10)
+  const u = spawn(s, s.champ, s.cannonX, MUZZLE_Y - 10)!
+  if (s.champ === 'dragonfly') { u.bombs = DRAGONFLY_BOMBS; u.cool = 0 }
   emit(s, 'scarab', s.cannonX, MUZZLE_Y)
   return true
 }
@@ -144,6 +183,9 @@ function breakFort(s: State) {
   s.lootT = LOOT_TIME
   s.fortHp = 0
   s.crack = 3
+  s.warnings = []
+  s.web = null
+  s.bombs = []
   for (const u of s.units) if (u.team === 1) { u.dead = true; emit(s, 'kill', u.x, u.y) }
   s.units = s.units.filter((u) => !u.dead)
   emit(s, 'break', W / 2, FORT_Y - 60)
@@ -153,19 +195,22 @@ function hitFort(s: State, dmg: number, x: number) {
   const before = s.fortHp
   s.fortHp = Math.max(0, s.fortHp - dmg)
   addRage(s, (before - s.fortHp) * 0.0006)
-  emit(s, 'fort', x, FORT_Y)
+  emit(s, 'fort', x, FORT_Y, before - s.fortHp)
   const stage = Math.min(3, Math.floor((1 - s.fortHp / s.level.fortHp) * 4))
   if (stage > s.crack) { s.crack = stage; emit(s, 'crack', x, FORT_Y - 40) }
   if (s.fortHp <= 0) breakFort(s)
 }
 
 function hitBoss(s: State, b: Boss, dmg: number) {
+  emit(s, 'bossHit', b.x, b.y - 30, Math.min(dmg, b.hp))
   b.hp = Math.max(0, b.hp - dmg)
   b.hurt = 1
   addRage(s, dmg * 0.0008)
   if (b.hp <= 0) {
     emit(s, 'bossDown', b.x, b.y)
     s.boss = null
+    s.warnings = []
+    s.web = null
   }
 }
 
@@ -201,12 +246,14 @@ function explode(s: State, x: number, y: number) {
   near(x, y, 30, (e) => { if (Math.hypot(e.x - x, e.y - y) < 30 + e.r) hurt(s, e, 1) })
 }
 
+/** One soldier or giant trades blows with the beetles touching it. */
 function fight(s: State, u: Unit) {
-  const scarab = u.kind === 'scarab'
-  near(u.x, u.y, u.r + 20, (e) => {
+  const scarab = u.kind === 'scarab', turtle = u.kind === 'turtle'
+  near(u.x, u.y, turtle ? COVER_W + 20 : u.r + 20, (e) => {
     if (u.dead || e.dead) return
     const dx = e.x - u.x, dy = e.y - u.y, min = u.r + e.r
-    if (dx * dx + dy * dy > min * min) return
+    // The turtle's opened shell is far wider than its body.
+    if (turtle ? Math.abs(dx) > COVER_W + e.r || Math.abs(dy) > min : dx * dx + dy * dy > min * min) return
     const mult = u.fire ? FIRE_MULT : 1
     if (scarab) {
       // The giant ploughs through: the whole pack around the contact goes flying.
@@ -214,23 +261,73 @@ function fight(s: State, u: Unit) {
       hurt(s, e, 12)
       u.hp -= blow * 0.5
       if (u.hp <= 0) u.dead = true
+    } else if (turtle) {
+      u.hp -= Math.min(e.hp, 6)
+      hurt(s, e, 6)
+      if (u.hp <= 0) u.dead = true
     } else {
       const give = u.hp * mult, take = e.hp
-      const used = Math.min(u.hp, take / mult)
       hurt(s, e, give)
-      u.hp -= used
-      if (u.hp <= 0.001) u.dead = true
+      if (u.ice) frost(e.x, e.y)
+      if (u.shielded) { /* covered by the turtle */ }
+      else if (u.brass && !u.dented) u.dented = true
+      else {
+        u.hp -= Math.min(u.hp, take / mult)
+        if (u.hp <= 0.001) u.dead = true
+      }
     }
     emit(s, 'clash', (u.x + e.x) / 2, (u.y + e.y) / 2)
     if (u.fire) explode(s, e.x, e.y)
   })
 }
 
-function moveSoldier(s: State, u: Unit) {
+function frost(x: number, y: number) {
+  near(x, y, 34, (e) => { e.slow = SLOW_TIME })
+}
+
+/** Flies over everything, hovers over a target and drops its bombs. */
+function moveDragonfly(s: State, u: Unit) {
+  const b = s.boss
+  const post = s.spawners.length ? s.spawners[((DRAGONFLY_BOMBS - u.bombs) >> 1) % s.spawners.length].x : W / 2
+  const tx = b ? b.x : post, ty = b ? b.y : FORT_Y + 8
+  const dx = tx - u.x, dy = ty + 70 - u.y, d = Math.hypot(dx, dy)
+  const go = Math.min(d, CHAMPS.dragonfly.speed * STEP)
+  if (d > 0.01) { u.x += (dx / d) * go; u.y += (dy / d) * go }
+  u.cool -= STEP
+  if (u.y > ty + 130 || u.cool > 0) return
+  u.cool = 0.55
+  u.bombs--
+  s.bombs.push({ x: u.x + (random(s) - 0.5) * 20, y: ty, t: 0.35 })
+  if (u.bombs <= 0) {
+    u.dead = true
+    emit(s, 'kill', u.x, u.y, 0)
+  }
+}
+
+function dropBombs(s: State) {
+  for (let i = s.bombs.length - 1; i >= 0; i--) {
+    const m = s.bombs[i]
+    if ((m.t -= STEP) > 0) continue
+    s.bombs.splice(i, 1)
+    emit(s, 'bomb', m.x, m.y)
+    near(m.x, m.y, 46, (e) => { if (Math.hypot(e.x - m.x, e.y - m.y) < 46 + e.r) hurt(s, e, 4) })
+    for (const sp of s.spawners) if (m.y < FORT_Y + 40 && Math.abs(sp.x - m.x) < 40) sp.stun = 3
+    if (s.boss) { if (Math.hypot(s.boss.x - m.x, s.boss.y - m.y) < BOSS_R + 24) hitBoss(s, s.boss, 14) }
+    else if (s.phase === 'play' && m.y < FORT_Y + 40) hitFort(s, s.level.fortHp * CHAMPS.dragonfly.fort, m.x)
+  }
+}
+
+function moveSoldier(s: State, u: Unit, cover: Unit[]) {
   const prevY = u.y
   const loot = s.phase === 'loot'
+  if (u.kind === 'dragonfly' && !loot) return moveDragonfly(s, u)
   let speed = STATS[u.kind].speed
-  if (u.kind === 'soldier' && u.age < 0.18) speed = 250 // still flying out of the barrel
+  if (u.kind === 'soldier') {
+    if (u.cone) speed = CANNONS.ember.speed
+    u.shielded = cover.some((t) => u.y >= t.y - 6 && u.y - t.y < COVER_DEPTH && Math.abs(u.x - t.x) < COVER_W)
+    if (u.shielded) speed = CHAMPS.turtle.speed // march in step behind the shell
+    if (u.age < 0.18) speed = 250 // still flying out of the barrel
+  }
   if (loot) {
     // Everyone mobs the gold vault behind the broken gate, bouncing off it again and again.
     const tx = W / 2 + ((u.id * 47) % 190) - 95
@@ -247,18 +344,20 @@ function moveSoldier(s: State, u: Unit) {
     return
   }
   // Steer: lean into nearby beetles, then toward the target once past the gates.
-  let pull = 0
-  let best = 56 * 56
-  if (u.y < RED_Y && (u.id + Math.floor(s.time * 30)) % 3 === 0) {
-    near(u.x, u.y - 24, 48, (e) => {
-      const d = (e.x - u.x) ** 2 + (e.y - u.y) ** 2
-      if (e.y < u.y && d < best) { best = d; pull = Math.sign(e.x - u.x) * 55 }
-    })
-    if (pull) u.vx = pull
-  }
-  if (u.y < 350) {
-    const tx = s.boss ? s.boss.x : W / 2 + ((u.id * 31) % 160) - 80
-    u.vx += clamp(tx - u.x, -60, 60) * STEP * 4
+  if (!u.cone) {
+    let pull = 0
+    let best = 56 * 56
+    if (u.y < RED_Y && (u.id + Math.floor(s.time * 30)) % 3 === 0) {
+      near(u.x, u.y - 24, 48, (e) => {
+        const d = (e.x - u.x) ** 2 + (e.y - u.y) ** 2
+        if (e.y < u.y && d < best) { best = d; pull = Math.sign(e.x - u.x) * 55 }
+      })
+      if (pull) u.vx = pull
+    }
+    if (u.y < 350) {
+      const tx = s.boss ? s.boss.x : W / 2 + ((u.id * 31) % 160) - 80
+      u.vx += clamp(tx - u.x, -60, 60) * STEP * 4
+    }
   }
   u.vx *= 0.94
   u.x = clamp(u.x + u.vx * STEP, u.r, W - u.r)
@@ -267,44 +366,82 @@ function moveSoldier(s: State, u: Unit) {
   if (u.dead) return
 
   for (const w of s.walls) {
-    if (w.hp <= 0 || Math.abs(u.x - w.x) > w.w / 2 + u.r * 0.5 || Math.abs(u.y - w.y) > 8 + u.r * 0.5) continue
+    if (w.hp <= 0) continue
+    const over = Math.abs(u.x - w.x) <= w.w / 2 + u.r * 0.5
+    if (w.type === 'bridge') {
+      // Water: wait on the bank and shuffle along to the planks. Giants simply wade.
+      if (u.kind === 'soldier' && Math.abs(u.x - w.x) > w.w / 2 && u.y < w.y + 18 && prevY >= w.y - 18) funnel(u, w, w.y + 18)
+      continue
+    }
+    if (!over || Math.abs(u.y - w.y) > 8 + u.r * 0.5) continue
     if (w.type === 'spike') {
-      const bite = Math.min(u.hp, w.hp, u.kind === 'scarab' ? 45 : 6)
+      const bite = Math.min(u.hp, w.hp, isChamp(u.kind) ? 45 : 6)
       w.hp -= bite
-      u.hp -= u.kind === 'scarab' ? bite * 0.3 : bite
+      if (u.kind === 'soldier' && u.brass && !u.dented) u.dented = true
+      else u.hp -= isChamp(u.kind) ? bite * 0.3 : bite
       if (u.hp <= 0) u.dead = true
       emit(s, 'wall', u.x, w.y)
-    } else if (u.kind === 'soldier') {
-      // Held under the bar and shoved toward the nearer end.
-      u.y = w.y + 8 + u.r * 0.5
-      u.x += (u.x < w.x ? -1 : 1) * 95 * STEP
-    }
+    } else if (w.type === 'heat') {
+      if (u.kind !== 'soldier' || !heat(w, s.time).on || u.shielded) continue
+      if (u.brass && !u.dented) { u.dented = true; u.y = w.y - 14 - u.r }
+      else { u.dead = true; emit(s, 'burn', u.x, w.y) }
+    } else if (w.type === 'pot') {
+      // Soldiers chip the clay while being turned aside; a giant smashes straight through.
+      const bite = isChamp(u.kind) ? w.hp : STEP * 1.5 * u.hp
+      w.hp -= bite
+      if (w.hp <= 0) emit(s, 'wall', u.x, w.y, 1)
+      else if (u.kind === 'soldier') shove(u, w)
+    } else if (u.kind === 'soldier') shove(u, w)
   }
   if (u.dead) return
 
   const b = s.boss
   if (b && Math.hypot(u.x - b.x, u.y - b.y) < BOSS_R + u.r) {
-    const dmg = u.kind === 'scarab' ? 110 : u.hp * (u.fire ? FIRE_MULT : 1)
+    const champ = isChamp(u.kind)
     u.dead = true
+    if (!champ && b.shield && angleGap(Math.atan2(u.y - b.y, u.x - b.x), shieldAngle(b)) < SHIELD_HALF) {
+      emit(s, 'blocked', u.x, u.y)
+      return
+    }
     emit(s, 'clash', u.x, u.y)
     if (u.fire) explode(s, u.x, u.y)
-    hitBoss(s, b, dmg)
+    hitBoss(s, b, champ ? 110 : u.hp * (u.fire ? FIRE_MULT : 1))
     return
   }
   if (u.y <= FORT_Y + u.r) {
     u.dead = true
-    if (s.boss) return // the fortress stays sealed while Iron Pincer stands
+    if (s.boss) return // the fortress stays sealed while its boss stands
     if (u.fire) explode(s, u.x, u.y)
-    hitFort(s, u.kind === 'scarab' ? Math.max(40, s.level.fortHp * 0.18) : u.hp * (u.fire ? FIRE_MULT : 1), u.x)
+    const share = isChamp(u.kind) ? CHAMPS[u.kind].fort : 0
+    hitFort(s, share ? Math.max(40, s.level.fortHp * share) : u.hp * (u.fire ? FIRE_MULT : 1), u.x)
   }
 }
 
+const angleGap = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+
+/** Held under an obstacle and pushed toward its nearer end. */
+function shove(u: Unit, w: Wall) {
+  u.y = w.y + 8 + u.r * 0.5
+  u.x += (u.x < w.x ? -1 : 1) * 95 * STEP
+}
+
+/** Held on a river bank and pushed toward the bridge. */
+function funnel(u: Unit, w: Wall, bank: number) {
+  u.y = bank
+  u.x += Math.sign(w.x - u.x) * 130 * STEP
+}
+
 function moveEnemy(s: State, u: Unit) {
-  u.vx += clamp(s.cannonX - u.x, -26, 26) * STEP * 2
+  const frozen = u.slow > 0 ? 1 - SLOW : 1
+  u.slow = Math.max(0, u.slow - STEP)
+  if (u.kind !== 'bomber') u.vx += clamp(s.cannonX - u.x, -26, 26) * STEP * 2
   u.vx *= 0.97
   u.x = clamp(u.x + u.vx * STEP, u.r, W - u.r)
   const prevY = u.y
-  u.y += STATS[u.kind].speed * STEP
+  u.y += STATS[u.kind].speed * STEP * frozen
+  for (const w of s.walls) {
+    if (w.type === 'bridge' && Math.abs(u.x - w.x) > w.w / 2 && u.y > w.y - 18 && prevY <= w.y + 18) funnel(u, w, w.y - 18)
+  }
   if (prevY < RED_Y - 80 && u.y >= RED_Y - 80) emit(s, 'near', u.x, u.y)
   if (u.y + u.r * 0.5 >= RED_Y && s.phase === 'play') {
     s.phase = 'lose'
@@ -320,7 +457,7 @@ function separate(s: State) {
     for (let j = i + 1; j < sorted.length && j < i + 7; j++) {
       const b = sorted[j]
       if (b.y - a.y > 14) break
-      if (a.team !== b.team || a.kind === 'scarab' || b.kind === 'scarab') continue
+      if (a.team !== b.team || isChamp(a.kind) || isChamp(b.kind)) continue
       const dx = b.x - a.x, min = (a.r + b.r) * 0.72
       if (Math.abs(dx) >= min) continue
       const push = (min - Math.abs(dx)) * 0.12 * (dx < 0 || (dx === 0 && a.id > b.id) ? -1 : 1)
@@ -334,29 +471,68 @@ function moveWorld(s: State) {
   for (const g of s.gates) {
     if (g.amp) g.x = g.baseX + Math.sin(s.time * (g.speed ?? 1) + (g.phase ?? 0)) * g.amp
     g.pulse = Math.max(0, g.pulse - STEP * 6)
-    if (g.cool > 0 && (g.cool -= STEP) <= 0) g.charge = g.n
+    if (g.op === 'charge') {
+      // Left alone, the number sags back to where it started.
+      if (g.charge > g.n && (g.cool -= STEP) <= 0) { g.cool = 0.25; g.charge-- }
+    } else if (g.cool > 0 && (g.cool -= STEP) <= 0) g.charge = g.n
   }
-  for (const w of s.walls) if (w.amp) w.x = w.baseX + Math.sin(s.time * (w.speed ?? 1)) * w.amp
+  for (const w of s.walls) if (w.amp) w.x = w.baseX + Math.sin(s.time * (w.speed ?? 1) + (w.phase ?? 0)) * w.amp
+  if (s.web && (s.web.t -= STEP) <= 0) s.web = null
+}
+
+function launch(s: State, kind: EnemyKind, x: number, y: number) {
+  spawn(s, kind, x, y)
 }
 
 function enemyFire(s: State) {
   for (const sp of s.spawners) {
     sp.recoil = Math.max(0, sp.recoil - STEP * 5)
+    if (sp.stun > 0) { sp.stun -= STEP; continue }
     if ((sp.t -= STEP) > 0) continue
     sp.t += sp.every
-    for (let i = 0; i < sp.count; i++) spawn(s, sp.kind, sp.x + (i - (sp.count - 1) / 2) * 22 + (random(s) - 0.5) * 14, FORT_Y + 14 + random(s) * 18)
+    for (let i = 0; i < sp.count; i++) launch(s, sp.kind, sp.x + (i - (sp.count - 1) / 2) * 22 + (random(s) - 0.5) * 14, FORT_Y + 14 + random(s) * 18)
     sp.recoil = 1
     emit(s, 'enemyShot', sp.x, FORT_Y)
   }
   const b = s.boss
-  if (!b) return
+  if (b) bossAct(s, b)
+}
+
+function bossAct(s: State, b: Boss) {
   b.t += STEP
   b.hurt = Math.max(0, b.hurt - STEP * 5)
   b.x = W / 2 + Math.sin(b.t * 0.7) * 110
   if ((b.fireT -= STEP) <= 0) {
-    b.fireT += s.level.boss!.every
-    spawn(s, 'armored', b.x, b.y + BOSS_R)
+    b.fireT += b.every
+    launch(s, 'armored', b.x, b.y + BOSS_R)
     emit(s, 'bossShot', b.x, b.y + BOSS_R)
+  }
+  const def = s.level.boss!
+  if (def.web && (b.webT -= STEP) <= 0) {
+    b.webT += def.web
+    const side = random(s) < 0.5 ? -1 : 1
+    s.warnings.push({ type: 'web', side, x: W / 2 + side * W / 4, t: WARN_TIME })
+    emit(s, 'warn', b.x, b.y)
+  }
+  if (def.kami && (b.kamiT -= STEP) <= 0) {
+    b.kamiT += def.kami
+    // One lane aims at the cannon, one is anywhere else.
+    const first = s.cannonX
+    const second = ((first - CANNON_MIN + 100 + random(s) * 150) % (CANNON_MAX - CANNON_MIN)) + CANNON_MIN
+    for (const x of [first, second]) s.warnings.push({ type: 'kami', side: x < W / 2 ? -1 : 1, x, t: WARN_TIME })
+    emit(s, 'warn', b.x, b.y)
+  }
+  for (let i = s.warnings.length - 1; i >= 0; i--) {
+    const w = s.warnings[i]
+    if ((w.t -= STEP) > 0) continue
+    s.warnings.splice(i, 1)
+    if (w.type === 'web') {
+      s.web = { side: w.side, t: WEB_TIME }
+      emit(s, 'web', w.x, 470)
+    } else {
+      for (let k = 0; k < 2; k++) launch(s, 'bomber', w.x, b.y + 40 - k * 28)
+      emit(s, 'bossShot', w.x, b.y + 40)
+    }
   }
 }
 
@@ -373,28 +549,36 @@ export function step(s: State, input: Input) {
   // During loot the cannon celebrates on its own, so there is always a crowd.
   s.firing = input.firing || s.phase === 'loot'
   if (s.firing && s.fireCool <= 0) {
-    s.fireCool = FIRE_EVERY
+    const gun = CANNONS[s.cannon]
+    s.fireCool = gun.every
     s.recoil = 1
     s.shots++
-    for (let i = 0; i < VOLLEY; i++) spawn(s, 'soldier', s.cannonX + (i - (VOLLEY - 1) / 2) * 13 + (random(s) - 0.5) * 8, MUZZLE_Y - random(s) * 6)
+    for (const lane of gun.lanes) {
+      const u = spawn(s, 'soldier', s.cannonX + lane + (random(s) - 0.5) * 8, MUZZLE_Y - random(s) * 6, undefined, gun.hp)
+      if (!u) continue
+      u.shot = true
+      if (gun.cone) u.cone = u.fire = true
+    }
     emit(s, 'shot', s.cannonX, MUZZLE_Y)
   }
-  if (input.scarab) summonScarab(s)
+  if (input.summon) summonChamp(s)
   if (s.phase === 'play') enemyFire(s)
 
   fillGrid(s)
+  const cover = s.units.filter((u) => u.kind === 'turtle')
   // Snapshot the length: clones born this step start moving next step.
   for (let i = 0, n = s.units.length; i < n; i++) {
     const u = s.units[i]
     if (!u || u.dead) continue
     u.age += STEP
     if (u.team === 0) {
-      moveSoldier(s, u)
-      if (!u.dead && s.phase === 'play') fight(s, u)
+      moveSoldier(s, u, cover)
+      if (!u.dead && u.kind !== 'dragonfly' && s.phase === 'play') fight(s, u)
     } else {
       moveEnemy(s, u)
     }
   }
+  dropBombs(s)
   separate(s)
   s.units = s.units.filter((u) => !u.dead)
 

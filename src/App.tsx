@@ -14,7 +14,7 @@ const query = new URLSearchParams(location.search)
 /** ?intro=1 previews the cutscene and must not touch the save's seenIntro flag. */
 const previewIntro = query.get('intro') === '1'
 
-/** ?play=1..5 and ?loot=1 jump straight into a battle and never write to the save. */
+/** ?play=1..25 and ?loot=1 jump straight into a battle and never write to the save. */
 const testLevel = Number(query.get('play')) || 0
 const testLoot = query.get('loot') === '1'
 

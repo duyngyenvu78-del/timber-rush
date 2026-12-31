@@ -3,14 +3,25 @@ import { useApp } from '../app-context.ts'
 import { click, setMusic } from '../audio.ts'
 import { coinSound, playEvents } from '../audio/sound.ts'
 import { botInput } from '../game/bot.ts'
-import { LEVELS } from '../game/levels.ts'
+import { LEVELS, springFor } from '../game/levels.ts'
+import { isCannon, isChampId } from '../game/arsenal.ts'
 import { createLootState, createState, reward, step } from '../game/sim.ts'
 import { CANNON_MAX, CANNON_MIN, W, type Phase } from '../game/types.ts'
 import { createRenderer } from '../render/canvas.ts'
 import { loadSave, recordWin } from '../storage.ts'
 import { runLoop } from '../ui/runLoop.ts'
 
-interface Hud { phase: Phase; rage: number; fortPct: number; gears: number; hint: boolean }
+interface Hud { phase: Phase; rage: number; fortPct: number; gears: number; hint: boolean; springs: number }
+
+/** A short freeze when a boss falls, in seconds. */
+const HIT_STOP = 0.14
+const CHAMP_NAME = { scarab: 'scarab', turtle: 'turtle', dragonfly: 'dragonfly' } as const
+/** ?cannon= and ?champ= try out the arsenal until cards unlock it. */
+function loadout() {
+  const q = new URLSearchParams(location.search)
+  const cannon = q.get('cannon'), champ = q.get('champ')
+  return { cannon: isCannon(cannon) ? cannon : 'chestnut', champ: isChampId(champ) ? champ : 'scarab' } as const
+}
 
 const KEYS: Record<string, 'left' | 'right' | 'fire'> = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'fire', ArrowUp: 'fire',
@@ -21,11 +32,14 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
   level: number; loot: boolean; test: boolean; onPlay: (level: number) => void; onLeave: () => void
 }) {
   const { t } = useApp()
+  const [{ cannon, champ }] = useState(loadout)
+  const area = LEVELS[level - 1].area
+  const boss = LEVELS[level - 1].boss?.kind
   const canvas = useRef<HTMLCanvasElement>(null)
-  const input = useRef({ x: W / 2, pointer: -1, lastX: 0, keys: new Set<string>(), scarab: false, moved: false, tapAt: 0, tapX: 0 })
+  const input = useRef({ x: W / 2, pointer: -1, lastX: 0, keys: new Set<string>(), summon: false, moved: false, tapAt: 0, tapX: 0 })
   const paused = useRef(false)
   const [isPaused, setPaused] = useState(false)
-  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot })
+  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot, springs: 0 })
   const over = hud.phase === 'win' || hud.phase === 'lose'
 
   const pause = useCallback((on: boolean) => {
@@ -37,13 +51,17 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
 
   useEffect(() => {
     const el = canvas.current!
-    const s = loot ? createLootState() : createState(level)
+    const s = loot ? createLootState() : createState(level, { cannon, champ })
     const auto = test && new URLSearchParams(location.search).get('auto') === '1'
     const renderer = createRenderer(el, {
-      labels: { level: t('levelShort', level), fire: t('fireGate'), boss: t('boss'), loot: t('lootTime'), gears: loadSave().gears },
+      labels: {
+        level: t('levelShort', level), fire: t('fireGate'), ice: t('iceGate'), brass: t('brassGate'),
+        boss: boss ? t(`boss_${boss}`) : '', loot: t('lootTime'), gears: loadSave().gears,
+      },
+      shake: loadSave().shake && !matchMedia('(prefers-reduced-motion: reduce)').matches,
       onCoin: coinSound,
     })
-    let shown = '', endedFor = 0
+    let shown = '', endedFor = 0, hold = 0
     setMusic(false)
     // Test links expose the live state so the screenshot script can stage a moment.
     if (test) Object.assign(window, { __battle: s })
@@ -51,10 +69,12 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
       const i = input.current
       const dir = (i.keys.has('right') ? 1 : 0) - (i.keys.has('left') ? 1 : 0)
       if (dir) i.x = clampX(i.x + dir * 390 * dt)
-      const wanted = auto ? botInput(s) : { x: i.x, firing: i.pointer >= 0 || i.keys.size > 0, scarab: i.scarab }
-      i.scarab = false
+      if (hold > 0) { hold -= dt; return }
+      const wanted = auto ? botInput(s) : { x: i.x, firing: i.pointer >= 0 || i.keys.size > 0, summon: i.summon }
+      i.summon = false
       const before = s.phase
       step(s, wanted)
+      if (s.events.some((e) => e.type === 'bossDown')) hold = HIT_STOP
       if (s.phase === 'win' && before !== 'win' && !test) recordWin(level, reward(s))
       renderer.handle(s.events)
       playEvents(s.events)
@@ -69,6 +89,8 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
         fortPct: Math.ceil((s.fortHp / s.level.fortHp) * 100),
         gears: s.phase === 'win' ? reward(s) : 0,
         hint: level === 1 && !loot && s.time < 2 && !i.moved,
+        // A test battle shows what the win would give without banking it.
+        springs: s.phase === 'win' ? new Set([...loadSave().springs, springFor(level)].filter(Boolean)).size : 0,
       }
       const key = JSON.stringify(next)
       if (key !== shown) { shown = key; setHud(next) }
@@ -85,7 +107,7 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
       if (e.code === 'Escape') return pause(!paused.current)
       if (e.code === 'Space') {
         e.preventDefault()
-        if (!e.repeat) input.current.scarab = true
+        if (!e.repeat) input.current.summon = true
       }
       const k = KEYS[e.code]
       if (k && !paused.current) { input.current.keys.add(k); input.current.moved = true }
@@ -113,7 +135,7 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
     i.pointer = e.pointerId
     i.lastX = e.clientX
     // Double tap calls the giant.
-    if (e.timeStamp - i.tapAt < 280 && Math.abs(e.clientX - i.tapX) < 40) i.scarab = true
+    if (e.timeStamp - i.tapAt < 280 && Math.abs(e.clientX - i.tapX) < 40) i.summon = true
     i.tapAt = e.timeStamp
     i.tapX = e.clientX
   }
@@ -132,7 +154,7 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
   }
 
   return (
-    <div className="screen battle" onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}
+    <div className="screen battle" data-area={area} onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}
       onContextMenu={(e) => e.preventDefault()}>
       <canvas ref={canvas} role="img" aria-label={t('levelShort', level)} />
       {!over && (
@@ -143,10 +165,10 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
             </svg>
           </button>
           <button className={`scarab-btn ${hud.rage >= 1 && hud.phase === 'play' ? 'ready' : ''}`}
-            aria-disabled={hud.rage < 1} aria-label={`${t('scarab')} ${Math.round(hud.rage * 100)}%`}
-            onPointerDown={() => { input.current.scarab = true }}>
+            aria-disabled={hud.rage < 1} aria-label={`${t(CHAMP_NAME[champ])} ${Math.round(hud.rage * 100)}%`}
+            onPointerDown={() => { input.current.summon = true }}>
             <i style={{ width: `${hud.rage * 100}%` }} />
-            <span>{t('scarab')}</span>
+            <span>{t(CHAMP_NAME[champ])}</span>
           </button>
         </>
       )}
@@ -174,6 +196,7 @@ export function BattleScreen({ level, loot, test, onPlay, onLeave }: {
           <div className="modal result" role="dialog" aria-modal="true" aria-label={t(hud.phase === 'win' ? 'winTitle' : 'loseTitle')}>
             <h2>{t(hud.phase === 'win' ? 'winTitle' : 'loseTitle')}</h2>
             <p>{hud.phase === 'win' ? t('reward', hud.gears) : t('fortLeft', hud.fortPct)}</p>
+            {hud.phase === 'win' && springFor(level) > 0 && <p className="spring-won">{t('springWon', hud.springs)}</p>}
             {hud.phase === 'win' && level < LEVELS.length
               ? <button className="cta" onClick={() => { click(); onPlay(level + 1) }}>{t('next')}</button>
               : <button className="cta" onClick={() => { click(); onPlay(level) }}>{t('retry')}</button>}

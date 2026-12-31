@@ -10,6 +10,7 @@
     "assets": "node scripts/make-assets.mjs",
     "shots": "node scripts/shots.mjs",
     "shots:p2": "node scripts/shots-p2.mjs",
+    "shots:p3": "node scripts/shots-p3.mjs",
     "test": "node scripts/test-core.mjs"
   },
   "dependencies": {

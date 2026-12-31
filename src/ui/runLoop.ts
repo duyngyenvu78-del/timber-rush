@@ -29,7 +29,7 @@ export function runLoop(
   const ro = new ResizeObserver(() => renderer.resize())
   ro.observe(canvas)
   // Gate numbers are baked into sprites, so bake again once the display font has arrived.
-  void document.fonts.load("800 30px 'Baloo 2'", 'LỬA FIRE ×−+0123456789').then(() => renderer.rebake())
+  void document.fonts.load("800 30px 'Baloo 2'", 'LỬA BĂNG GIÁP FIRE ICE BRASS ×−+0123456789').then(() => renderer.rebake())
   return () => {
     cancelAnimationFrame(raf)
     ro.disconnect()

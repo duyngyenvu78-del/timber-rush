@@ -131,6 +131,10 @@ export function playEvents(events: GameEvent[]) {
     else if (type === 'fort') sfx.knock(ctx)
     else if (type === 'crack') sfx.crack(ctx)
     else if (type === 'scarab' || type === 'bossShot') sfx.slam(ctx)
+    else if (type === 'blocked' || type === 'charge') sfx.knock(ctx)
+    else if (type === 'bomb' || type === 'burn') sfx.boom(ctx)
+    else if (type === 'warn' && ready(ctx, 'warn', 0.5)) sfx.chime(ctx, [880, 880, 880], 0.16)
+    else if (type === 'web') sfx.crack(ctx)
     else if (type === 'break' || type === 'bossDown') { sfx.slam(ctx); sfx.crack(ctx) }
     else if (type === 'rage') sfx.chime(ctx, [523, 784], 0.09)
     else if (type === 'near' && ready(ctx, 'near', 1)) sfx.chime(ctx, [311, 262], 0.14)

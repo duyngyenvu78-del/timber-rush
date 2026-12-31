@@ -12,7 +12,11 @@ export const ENEMY_RESERVE = 40
 export const LOOT_TIME = 6
 export const FIRE_MULT = 1.6
 
-export type UnitKind = 'soldier' | 'enemy' | 'armored' | 'scarab'
+export type ChampKind = 'scarab' | 'turtle' | 'dragonfly'
+export type CannonKind = 'chestnut' | 'twin' | 'ember'
+export type EnemyKind = 'enemy' | 'armored' | 'bomber'
+export type UnitKind = 'soldier' | EnemyKind | ChampKind
+export const isChamp = (k: UnitKind): k is ChampKind => k === 'scarab' || k === 'turtle' || k === 'dragonfly'
 
 export interface Unit {
   id: number
@@ -26,14 +30,31 @@ export interface Unit {
   /** Also the damage it deals; units merged at the cap carry more. */
   hp: number
   fire: boolean
+  /** Slows whatever it hits. */
+  ice: boolean
+  /** Brass coat: the first clash costs nothing, then it is `dented`. */
+  brass: boolean
+  dented: boolean
+  /** Ember-cannon pine cone: flies straight. */
+  cone: boolean
+  /** Fired by the cannon (not a clone): only these charge a Shoot-to-Charge gate. */
+  shot: boolean
+  /** Marching in the turtle's shadow, safe from clashes. */
+  shielded: boolean
+  /** Seconds of frost left (beetles). */
+  slow: number
+  /** Dragonfly: bombs left and seconds to the next drop. */
+  bombs: number
+  cool: number
   age: number
   passedGateIds: number[]
   dead: boolean
 }
 
-export type GateOp = 'mul' | 'add' | 'sub' | 'fire'
+export type GateOp = 'mul' | 'add' | 'sub' | 'fire' | 'ice' | 'brass' | 'charge'
 export interface GateDef {
   op: GateOp
+  /** charge gates: the starting value (−2 or +1). */
   n: number
   x: number
   y: number
@@ -48,20 +69,25 @@ export interface Gate extends GateDef {
   baseX: number
   /** 1 right after a pass, decays to 0: drives the bounce. */
   pulse: number
-  /** add/sub: how much of the current charge is left, and seconds until refill. */
+  /** add/sub: how much of the current charge is left. charge: the live value. */
   charge: number
+  /** add/sub: seconds until refill. charge: seconds until the next decay tick. */
   cool: number
 }
 
 export interface WallDef {
-  /** spike walls destroy units, bars only push them aside. */
-  type: 'spike' | 'bar'
+  /**
+   * spike: destroys units. bar: pushes them aside. pot: a bar that can be broken.
+   * heat: burns soldiers on a rhythm. bridge: water across the field, x/w is the plank bridge.
+   */
+  type: 'spike' | 'bar' | 'pot' | 'heat' | 'bridge'
   x: number
   y: number
   w: number
   hp?: number
   amp?: number
   speed?: number
+  phase?: number
 }
 export interface Wall extends WallDef { baseX: number; max: number; hp: number }
 
@@ -72,23 +98,52 @@ export interface SpawnerDef {
   count: number
   kind: 'enemy' | 'armored'
 }
-export interface Spawner extends SpawnerDef { t: number; recoil: number }
+/** `stun`: seconds a dragonfly bomb keeps the cannon quiet. */
+export interface Spawner extends SpawnerDef { t: number; recoil: number; stun: number }
 
-export interface Boss { x: number; y: number; hp: number; max: number; t: number; fireT: number; hurt: number }
+export type BossKind = 'pincer' | 'cactus' | 'crab' | 'furnace' | 'king'
+export interface BossDef {
+  kind: BossKind
+  hp: number
+  /** Seconds between armoured beetles. */
+  every: number
+  /** Rotating shield that blocks soldiers. */
+  shield?: boolean
+  /** Seconds between webs that lock the gates of one side. */
+  web?: number
+  /** Seconds between kamikaze charges. */
+  kami?: number
+}
+export interface Boss extends Omit<BossDef, 'web' | 'kami'> {
+  x: number
+  y: number
+  max: number
+  t: number
+  fireT: number
+  webT: number
+  kamiT: number
+  hurt: number
+}
+/** A telegraphed attack: it lands when `t` runs out. `x` is a lane, `side` a half of the field. */
+export interface Warning { type: 'web' | 'kami'; x: number; side: -1 | 1; t: number }
+export interface Bomb { x: number; y: number; t: number }
 
 export interface LevelDef {
   id: number
+  /** 1..5: which of the five toy biomes. */
+  area: number
   fortHp: number
   gates: GateDef[]
   walls: WallDef[]
   spawners: SpawnerDef[]
-  boss?: { hp: number; every: number }
+  boss?: BossDef
   gears: number
 }
 
 export type EventType =
   | 'shot' | 'gate' | 'eat' | 'clash' | 'kill' | 'boom' | 'wall' | 'fort' | 'crack' | 'scarab'
   | 'bossShot' | 'bossDown' | 'enemyShot' | 'near' | 'break' | 'coin' | 'win' | 'lose' | 'rage'
+  | 'charge' | 'blocked' | 'warn' | 'web' | 'bomb' | 'bossHit' | 'burn' 
 export interface GameEvent { type: EventType; x: number; y: number; n?: number }
 
 export type Phase = 'play' | 'loot' | 'win' | 'lose'
@@ -102,6 +157,12 @@ export interface State {
   walls: Wall[]
   spawners: Spawner[]
   boss: Boss | null
+  cannon: CannonKind
+  champ: ChampKind
+  warnings: Warning[]
+  /** A web currently locking one side's gates. */
+  web: { side: -1 | 1; t: number } | null
+  bombs: Bomb[]
   fortHp: number
   crack: number
   cannonX: number
@@ -121,6 +182,6 @@ export interface Input {
   /** Wanted cannon position. */
   x: number
   firing: boolean
-  /** Edge-triggered request for the giant scarab. */
-  scarab: boolean
+  /** Edge-triggered request for the giant champion. */
+  summon: boolean
 }

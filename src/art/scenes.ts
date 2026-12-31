@@ -131,8 +131,41 @@ function windmill(x: Ctx, cx: number, base: number, s: number, t: number) {
   x.restore()
 }
 
-/** Lobby centrepiece: a warm autumn workshop. */
-export function workshopScene(x: Ctx, w: number, h: number, t: number) {
+/** The Music Box on the lobby floor, with a socket for each of the five Spring Pieces. */
+function fittedBox(x: Ctx, cx: number, base: number, s: number, t: number, count: number, fresh: number, since: number) {
+  musicBox(x, cx, base, s, t, 0)
+  const r = 17 * s / 0.5
+  for (let i = 0; i < 5; i++) {
+    // An arc over the open lid.
+    const a = Math.PI * (1.13 + i * 0.185)
+    const px = cx + Math.cos(a) * 150 * s, py = base - 110 * s + Math.sin(a) * 138 * s
+    ball(x, px, py, r, r, '#8a5430', 2)
+    ball(x, px, py, r * 0.68, r * 0.68, '#4a2a12', 0)
+    if (i >= count) continue
+    const isNew = i >= count - fresh
+    springPiece(x, px, py, r * 0.82, isNew ? Math.max(0, 1.6 - since) * 8 : t * 0.5 + i)
+    if (!isNew || since > 2.4) continue
+    const k = since / 2.4
+    glow(x, px, py, r * (2 + k * 4), '255,250,210', 1 - k)
+    x.strokeStyle = `rgba(255,240,170,${1 - k})`
+    x.lineWidth = 3
+    x.beginPath()
+    x.arc(px, py, r * (1 + k * 3), 0, TAU)
+    x.stroke()
+  }
+}
+
+/** Lobby centrepiece: a warm autumn workshop. `fresh` pieces flash as they are fitted. */
+export const workshopScene = (springs: number, fresh: number) => {
+  let start = 0
+  return (x: Ctx, w: number, h: number, t: number) => {
+    start ||= t
+    // With reduced motion the scene is painted once: show the fitted pieces mid-flash.
+    drawWorkshop(x, w, h, t, springs, fresh, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : t - start)
+  }
+}
+
+function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, fresh: number, since: number) {
   const u = Math.min(w / 390, h / 400)
   const floor = h * 0.66
   planks(x, 0, 0, w, floor, '#e0b47c', 34 * u + 6, 3, true)
@@ -153,7 +186,7 @@ export function workshopScene(x: Ctx, w: number, h: number, t: number) {
   }
   x.restore()
   windmill(x, w * 0.12, floor + 14 * u, 70 * u, t)
-  musicBox(x, w * 0.84, floor + 12 * u, 0.36 * u, t, 0)
+  fittedBox(x, w * 0.79, floor + 12 * u, 0.42 * u, t, springs, fresh, since)
   // workbench rug and heroes
   x.save()
   x.translate(w * 0.5, h * 0.92)

@@ -3,8 +3,10 @@
  * a soft contact shadow cast down-right, a grained and bevelled wooden body, a top-left highlight.
  */
 import { C } from '../art/palette.ts'
-import { TAU, ball, darken, ellipsePath, gear, gloss, glow, lighten, paint, planks, poly, rng, shadow, type Ctx } from '../art/prims.ts'
-import { chestnut, flame } from '../art/characters.ts'
+import { TAU, ball, darken, ellipsePath, gear, gloss, glow, lighten, paint, poly, rng, shadow, type Ctx } from '../art/prims.ts'
+import { beetleKing, chestnut, flame } from '../art/characters.ts'
+import type { BossKind } from '../game/types.ts'
+import { BIOMES } from './biomes.ts'
 import { FORT_Y, W } from '../game/types.ts'
 
 export interface Sprite { c: HTMLCanvasElement; ax: number; ay: number; w: number; h: number }
@@ -68,13 +70,14 @@ const slab = (x: Ctx, px: number, py: number, w: number, h: number, r: number, c
 /* ---------- troops ---------- */
 
 /** Orange wooden soldier under a carved leaf hat. Anchor = feet. */
-function soldier(x: Ctx, fire: boolean) {
+function soldier(x: Ctx, coat: 'wood' | 'fire' | 'ice' | 'brass') {
+  const fire = coat === 'fire'
   for (const d of [-1, 1]) oval(x, d * 3.6, -1.4, 3.2, 2.2, '#7a4420', 3)
-  const body = fire ? '#e8502a' : C.amber
+  const body = fire ? '#e8502a' : coat === 'ice' ? '#57b9d9' : coat === 'brass' ? '#b86b32' : C.amber
   slab(x, -7.5, -13.5, 15, 13, 6, body, 4)
   x.fillStyle = '#f6c453'
   x.fillRect(-7, -7.4, 14, 1.8)
-  oval(x, 0, -16.5, 6.4, 6, '#f7b566', 5)
+  oval(x, 0, -16.5, 6.4, 6, coat === 'ice' ? '#d4f0f8' : '#f7b566', 5)
   x.fillStyle = C.ink
   for (const d of [-1, 1]) { ellipsePath(x, d * 2.4, -15.6, 1.05, 1.4); x.fill() }
   // leaf hat: an autumn leaf, so the whole soldier reads orange at a glance
@@ -86,7 +89,7 @@ function soldier(x: Ctx, fire: boolean) {
     x.quadraticCurveTo(8, -19, 0, -19.5)
     x.quadraticCurveTo(-3, -19.5, -7.5, -19.5)
   }
-  wood(x, leaf, fire ? '#ffd23f' : '#e0521c', 0, -23, 8, 6)
+  wood(x, leaf, fire ? '#ffd23f' : coat === 'ice' ? '#bdefff' : coat === 'brass' ? '#e8a860' : '#e0521c', 0, -23, 8, 6)
   x.strokeStyle = 'rgba(255,240,190,.85)'
   x.lineWidth = 0.9
   x.beginPath()
@@ -95,6 +98,11 @@ function soldier(x: Ctx, fire: boolean) {
   x.stroke()
   gloss(x, -2.8, -23, 2.4, 1.1, -0.4, 0.7)
   gloss(x, -4, -10.5, 1.3, 3, 0.3, 0.55)
+  if (coat === 'brass') { // riveted brass breastplate
+    slab(x, -6, -11.5, 12, 8, 3, '#d99a4e', 9)
+    for (const d of [-1, 1]) ball(x, d * 3.6, -9, 1, 1, '#fff0c8', 0)
+  }
+  if (coat === 'ice') for (const d of [-1, 1]) { poly(x, [d * 7, -12, d * 12, -18, d * 9, -9]); paint(x, '#d8f7ff', d * 9, -13, 5, 0.8) }
   if (fire) flame(x, 2, -26, 4, 10)
 }
 
@@ -213,6 +221,98 @@ function pincerClaw(x: Ctx) {
   gloss(x, -9, 22, 2, 6, -0.3, 0.6)
 }
 
+function legs(x: Ctx, color: string, reach: number, width: number) {
+  x.lineCap = 'round'
+  x.lineJoin = 'round'
+  x.strokeStyle = color
+  x.lineWidth = width
+  for (const d of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      x.beginPath()
+      x.moveTo(d * 24, -12 + i * 14)
+      x.lineTo(d * reach, -24 + i * 19)
+      x.lineTo(d * (reach + 6), -8 + i * 19)
+      x.stroke()
+    }
+  }
+}
+
+function spikes(x: Ctx, rx: number, ry: number, n: number, color: string) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, c = Math.cos(a), s = Math.sin(a)
+    poly(x, [c * rx - s * 4, s * ry - 4 + c * 4, c * (rx + 13), s * (ry + 13) - 4, c * rx + s * 4, s * ry - 4 - c * 4])
+    paint(x, color, c * rx, s * ry, 8, 1.2)
+  }
+}
+
+function eyes(x: Ctx, y: number, gap: number) {
+  for (const d of [-1, 1]) {
+    glow(x, d * gap, y, 13, '255,70,40', 0.9)
+    ball(x, d * gap, y, 5, 4.4, '#ff6a3d', 1)
+  }
+}
+
+function cactusBody(x: Ctx) {
+  legs(x, '#2f4a2c', 46, 6)
+  spikes(x, 34, 32, 16, '#f2e6c0')
+  oval(x, 0, -4, 36, 34, '#4f8a4a', 90)
+  x.strokeStyle = 'rgba(30,70,30,.65)'
+  x.lineWidth = 2.5
+  for (const k of [-22, -8, 8, 22]) {
+    x.beginPath()
+    x.moveTo(k * 0.4, -36)
+    x.quadraticCurveTo(k * 1.5, -4, k * 0.4, 28)
+    x.stroke()
+  }
+  oval(x, 0, 22, 21, 15, '#3c6b3a', 91)
+  eyes(x, 24, 9)
+  for (let i = 0; i < 5; i++) { ellipsePath(x, Math.cos(i * 1.257) * 7, -34 + Math.sin(i * 1.257) * 7, 6, 4, i * 1.257); paint(x, '#ef6f8e', 0, -34, 10, 1) }
+  ball(x, 0, -34, 4, 4, '#ffd23f', 1)
+  gloss(x, -18, -18, 5, 12, 0.55, 0.45)
+}
+
+function crabBody(x: Ctx) {
+  legs(x, '#3b5560', 58, 7)
+  oval(x, 0, -2, 50, 31, '#6fa3a8', 92)
+  for (const px of [-28, 0, 28]) slab(x, px - 10, -28, 20, 46, 6, '#8fc0c2', 93)
+  for (const px of [-28, 0, 28]) for (const py of [-22, 12]) ball(x, px, py, 2.6, 2.6, '#f2fbfb', 1)
+  for (const d of [-1, 1]) {
+    slab(x, d * 14 - 3, 22, 6, 16, 3, '#4f777c', 94)
+    ball(x, d * 14, 39, 7, 7, '#f4f7ff', 1.4)
+    ball(x, d * 14, 40, 3, 3.4, '#1a2234', 0)
+  }
+  gear(x, 0, -8, 12, 0.3, '#d9a441')
+  gloss(x, -30, -14, 8, 6, 0.4, 0.55)
+}
+
+function furnaceBody(x: Ctx) {
+  legs(x, '#3a1f16', 50, 8)
+  for (const d of [-1, 1]) {
+    slab(x, d * 22 - 7, -52, 14, 28, 4, '#6b3a2a', 95)
+    slab(x, d * 22 - 9, -55, 18, 7, 3, C.brass, 96)
+  }
+  oval(x, 0, -2, 41, 38, '#b0623a', 97)
+  for (const py of [-22, 16]) slab(x, -38, py, 76, 7, 3, C.brass, 98)
+  glow(x, 0, 2, 34, '255,150,40', 0.95)
+  slab(x, -19, -12, 38, 26, 9, '#3a1408', 99)
+  flame(x, -8, 12, 8, 18)
+  flame(x, 8, 12, 8, 20)
+  flame(x, 0, 12, 9, 24)
+  for (const px of [-10, 0, 10]) slab(x, px - 1.5, -12, 3, 26, 1.5, '#57362a', 100)
+  oval(x, 0, 30, 20, 13, '#6b3a2a', 101)
+  eyes(x, 31, 9)
+  gloss(x, -22, -20, 6, 10, 0.55, 0.45)
+}
+
+const BOSS_ART: Record<BossKind, (x: Ctx) => void> = {
+  pincer: pincerBody,
+  cactus: cactusBody,
+  crab: crabBody,
+  furnace: furnaceBody,
+  king: (x) => beetleKing(x, 0, 12, 0.34),
+}
+export const bakeBoss = (S: number, kind: BossKind) => bake(S, 150, 128, 75, 70, BOSS_ART[kind])
+
 /* ---------- cannons ---------- */
 function carriage(x: Ctx) {
   for (const d of [-1, 1]) {
@@ -226,6 +326,38 @@ function carriage(x: Ctx) {
   slab(x, -21, 0, 42, 24, 9, '#b9793f', 18)
   gear(x, 0, 13, 8, 0.2)
   gloss(x, -12, 5, 7, 2, -0.2, 0.55)
+}
+
+function emberBarrel(x: Ctx) {
+  const shape = () => {
+    x.beginPath()
+    x.moveTo(-23, 8)
+    x.quadraticCurveTo(0, 20, 23, 8)
+    x.lineTo(19, -42)
+    x.lineTo(-19, -42)
+    x.closePath()
+  }
+  wood(x, shape, '#a9432a', 0, -16, 33, 102)
+  slab(x, -23, -8, 46, 8, 3, '#57362a', 103)
+  slab(x, -23, -48, 46, 11, 4, '#57362a', 104)
+  ellipsePath(x, 0, -47, 14, 4)
+  x.fillStyle = '#2a0e04'
+  x.fill()
+  glow(x, 0, -47, 20, '255,160,40', 0.95)
+  flame(x, 0, -10, 9, 22)
+  gloss(x, -12, -26, 2.8, 13, 0.08, 0.5)
+}
+
+function twinBarrel(x: Ctx) {
+  for (const d of [-1, 1]) {
+    x.save()
+    x.translate(d * 22, 0)
+    x.rotate(d * 0.1)
+    x.scale(0.72, 0.94)
+    barrel(x)
+    x.restore()
+  }
+  slab(x, -20, -2, 40, 9, 4, C.brass, 105)
 }
 
 function barrel(x: Ctx) {
@@ -269,19 +401,103 @@ function coin(x: Ctx) {
   gloss(x, -3, -3.4, 2.4, 1.4, -0.7, 0.85)
 }
 
+/* ---------- new troops ---------- */
+function pinecone(x: Ctx) {
+  flame(x, 0, 13, 7, 8)
+  oval(x, 0, 0, 7.5, 10, '#8a5430', 80)
+  for (let row = 0; row < 4; row++) {
+    for (const d of row % 2 ? [-0.5, 0.5] : [-1, 0, 1]) {
+      ellipsePath(x, d * 4.6, -6 + row * 4, 2.8, 2)
+      paint(x, row < 2 ? '#c98a4c' : '#a86c38', d * 4.6, -6 + row * 4, 3, 0.7)
+    }
+  }
+  flame(x, 2, -8, 4, 10)
+}
+
+/** Seen from above: an oak shell with a wide brass shield held out in front. */
+function turtle(x: Ctx) {
+  for (const d of [-1, 1]) for (const py of [-10, 20]) oval(x, d * 25, py, 9, 8, '#7f9a5a', 81)
+  oval(x, 0, -28, 10, 11, '#94ad66', 82)
+  for (const d of [-1, 1]) ball(x, d * 4, -32, 1.8, 2, C.ink, 0)
+  oval(x, 0, 6, 28, 30, '#a5723d', 83)
+  x.strokeStyle = 'rgba(70,34,8,.7)'
+  x.lineWidth = 2
+  for (const k of [0.62, 0.3]) { ellipsePath(x, 0, 6, 28 * k, 30 * k); x.stroke() }
+  gear(x, 0, 6, 9, 0.2)
+  x.lineCap = 'round'
+  for (const [w, col] of [[12, '#6b3c10'], [8, '#d9a441'], [2.5, '#fff0b8']] as const) {
+    x.strokeStyle = col
+    x.lineWidth = w
+    x.beginPath()
+    x.moveTo(-54, -24)
+    x.quadraticCurveTo(0, -56, 54, -24)
+    x.stroke()
+  }
+  for (const d of [-1, 0, 1]) ball(x, d * 40, d ? -32 : -40, 3, 3, '#fff3c0', 1)
+  gloss(x, -12, -6, 5, 11, 0.55, 0.45)
+}
+
+/** Seen from above, wings drawn separately so they can flap. */
+function dragonflyBody(x: Ctx) {
+  for (let i = 3; i >= 0; i--) oval(x, 0, 6 + i * 9, 8.5 - i * 1.3, 7, i % 2 ? C.brass : '#3f8f96', 84 + i)
+  oval(x, 0, -8, 13, 13, '#3f8f96', 88)
+  for (const d of [-1, 1]) ball(x, d * 7, -18, 6.5, 7, C.lacquer, 1.6)
+  ball(x, 0, 2, 6.5, 6.5, '#3b3b46', 1.5)
+  flame(x, 2, -3, 2.6, 7)
+  gloss(x, -5, -12, 3, 5, 0.5, 0.6)
+}
+function dragonflyWings(x: Ctx) {
+  for (const d of [-1, 1]) {
+    for (const [py, rx, a] of [[-8, 25, -0.22], [6, 21, 0.24]] as const) {
+      ellipsePath(x, d * (rx + 4), py, rx, 7.5, d * a)
+      x.fillStyle = 'rgba(200,242,240,.82)'
+      x.fill()
+      x.strokeStyle = '#3f7f86'
+      x.lineWidth = 1.4
+      x.stroke()
+    }
+  }
+}
+
+/** A swollen red-backed beetle with a lit fuse. */
+function bomber(x: Ctx) {
+  beetle(x, 13, false)
+  ball(x, 0, -3, 9.5, 10.5, '#d64538', 1.6)
+  ball(x, 0, -3, 3.4, 3.4, '#ffd23f', 1)
+  flame(x, 1, -14, 4, 11)
+  gloss(x, -4, -7, 2, 3.5, 0.5, 0.6)
+}
+
+function bombSeed(x: Ctx) {
+  ball(x, 0, 0, 7, 8, '#3b3b46', 1.6)
+  flame(x, 2, -7, 3, 8)
+  gloss(x, -2.5, -3, 2, 3, 0.5, 0.7)
+}
+
 export function bakeTroops(S: number) {
   const shade = (rx: number, ry: number) => bake(S, rx * 2 + 4, ry * 2 + 4, rx + 2, ry + 2, (x) => shadow(x, 0, 0, rx, ry, 0.45))
   return {
-    soldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, false)),
-    fireSoldier: bake(S, 30, 44, 15, 40, (x) => soldier(x, true)),
+    soldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'wood')),
+    fireSoldier: bake(S, 30, 44, 15, 40, (x) => soldier(x, 'fire')),
+    iceSoldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'ice')),
+    brassSoldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'brass')),
+    pinecone: bake(S, 24, 40, 12, 22, pinecone),
+    turtle: bake(S, 124, 96, 62, 56, turtle),
+    dragonfly: bake(S, 34, 68, 17, 28, dragonflyBody),
+    wings: bake(S, 116, 40, 58, 20, dragonflyWings),
+    bomber: bake(S, 40, 52, 20, 30, bomber),
+    bombSeed: bake(S, 20, 28, 10, 17, bombSeed),
     enemy: bake(S, 30, 34, 15, 15, (x) => beetle(x, 10, false)),
     armored: bake(S, 52, 60, 26, 26, (x) => beetle(x, 18, true)),
     scarab: bake(S, 72, 90, 36, 56, scarab),
     chestnut: bake(S, 20, 22, 10, 11, (x) => chestnut(x, 0, 0, 7.5)),
-    boss: bake(S, 124, 92, 62, 46, pincerBody),
     claw: bake(S, 48, 56, 24, 6, pincerClaw),
     carriage: bake(S, 76, 44, 38, 14, carriage),
-    barrel: bake(S, 44, 68, 22, 50, barrel),
+    barrel: {
+      chestnut: bake(S, 44, 68, 22, 50, barrel),
+      twin: bake(S, 80, 72, 40, 54, twinBarrel),
+      ember: bake(S, 56, 74, 28, 54, emberBarrel),
+    },
     foeCannon: bake(S, 50, 46, 25, 17, foeCannon),
     coin: bake(S, 20, 20, 10, 10, coin),
     shadowS: shade(9, 4.5),
@@ -297,13 +513,15 @@ const GATE_STYLE = {
   add: { glass: '58,160,220', label: '#eefaff', edge: '#12527c' },
   sub: { glass: '224,70,56', label: '#fff1ee', edge: '#7a1610' },
   fire: { glass: '255,128,24', label: '#fff6d8', edge: '#8a2c04' },
+  ice: { glass: '126,220,255', label: '#ffffff', edge: '#1a6f96' },
+  brass: { glass: '196,118,52', label: '#fff0d0', edge: '#6b3208' },
+  chargeLow: { glass: '224,70,56', label: '#fff1ee', edge: '#7a1610' },
+  chargeHigh: { glass: '156,214,48', label: '#fff3a0', edge: '#3f6a06' },
 } as const
+export type GateLook = keyof typeof GATE_STYLE
 
-export const gateLabel = (op: keyof typeof GATE_STYLE, n: number, fire: string) =>
-  op === 'mul' ? `×${n}` : op === 'add' ? `+${n}` : op === 'sub' ? `−${n}` : fire
-
-export function bakeGate(S: number, op: keyof typeof GATE_STYLE, w: number, label: string): Sprite {
-  const st = GATE_STYLE[op]
+export function bakeGate(S: number, look: GateLook, w: number, label: string, note = ''): Sprite {
+  const st = GATE_STYLE[look]
   return bake(S, w + 40, 92, w / 2 + 20, 46, (x) => {
     shadow(x, 6, 24, w / 2 + 10, 12, 0.35)
     glow(x, -w / 4, 0, w * 0.34, st.glass, 0.45)
@@ -324,8 +542,19 @@ export function bakeGate(S: number, op: keyof typeof GATE_STYLE, w: number, labe
       ball(x, d * (w / 2), -31, 6.5, 6.5, C.brass, 1.5)
       gloss(x, d * (w / 2) - 2, -33, 2.4, 1.6, -0.6, 0.8)
     }
-    if (op === 'fire') for (const d of [-1, 1]) flame(x, d * (w / 2 - 20), 15, 9, 30)
-    x.font = `800 ${op === 'fire' ? 26 : 34}px 'Baloo 2', system-ui, sans-serif`
+    if (look === 'ice') {
+      for (let px = -w / 2 + 14; px < w / 2 - 10; px += 17) {
+        poly(x, [px - 5, 24, px, 24 + 8 + (px & 7), px + 5, 24])
+        paint(x, '#d8f7ff', px, 28, 8, 0.9, '#3f9ac0')
+      }
+    }
+    if (look === 'brass') for (let px = -w / 2 + 18; px <= w / 2 - 16; px += 20) for (const py of [-21, 21]) ball(x, px, py, 2.4, 2.4, '#ffe2a8', 1)
+    if (look === 'chargeLow' || look === 'chargeHigh') { // a chestnut target: shoot me
+      for (const d of [-1, 1]) chestnut(x, d * (w / 2 - 20), 0, 7)
+      if (look === 'chargeHigh') glow(x, 0, 0, w * 0.45, '255,240,120', 0.6)
+    }
+    if (look === 'fire') for (const d of [-1, 1]) flame(x, d * (w / 2 - 20), 15, 9, 30)
+    x.font = `800 ${/\d/.test(label) ? 34 : 24}px 'Baloo 2', system-ui, sans-serif`
     x.textAlign = 'center'
     x.textBaseline = 'middle'
     x.lineJoin = 'round'
@@ -334,12 +563,42 @@ export function bakeGate(S: number, op: keyof typeof GATE_STYLE, w: number, labe
     x.strokeText(label, 0, 2)
     x.fillStyle = st.label
     x.fillText(label, 0, 2)
+    if (note) {
+      x.font = `800 17px 'Baloo 2', system-ui, sans-serif`
+      x.lineWidth = 4
+      x.strokeText(note, w / 2 - 20, -27)
+      x.fillText(note, w / 2 - 20, -27)
+    }
   })
 }
 
-export function bakeWall(S: number, type: 'spike' | 'bar', w: number): Sprite {
-  return bake(S, w + 30, 54, w / 2 + 15, 27, (x) => {
+export type WallLook = 'spike' | 'bar' | 'pot' | 'heatOff' | 'heatOn'
+
+export function bakeWall(S: number, type: WallLook, w: number): Sprite {
+  return bake(S, w + 30, 62, w / 2 + 15, 32, (x) => {
     shadow(x, 6, 12, w / 2 + 8, 9, 0.4)
+    if (type === 'pot') { // a row of little clay flowerpots
+      const n = Math.max(2, Math.round(w / 34)), each = w / n
+      for (let i = 0; i < n; i++) {
+        const px = -w / 2 + each * (i + 0.5), r = each / 2 - 1
+        poly(x, [px - r, -8, px + r, -8, px + r * 0.7, 15, px - r * 0.7, 15])
+        paint(x, '#b5583a', px, 3, r * 1.3, 1.6)
+        slab(x, px - r - 1, -12, r * 2 + 2, 7, 2, '#cf7450', 106 + i)
+        for (const d of [-1, 0, 1]) oval(x, px + d * r * 0.5, -16 - (d ? 0 : 4), 5.5, 3.5, '#6f9a4c', 107, d * 0.6)
+      }
+      return
+    }
+    if (type === 'heatOff' || type === 'heatOn') {
+      const on = type === 'heatOn'
+      if (on) { glow(x, -w / 4, 0, 32, '255,120,30', 0.8); glow(x, w / 4, 0, 32, '255,120,30', 0.8) }
+      slab(x, -w / 2, -6, w, 12, 5, on ? '#ff7a26' : '#6b4438', 110)
+      for (let px = -w / 2 + 14; px < w / 2 - 8; px += 18) {
+        if (on) flame(x, px, 3, 7, 24)
+        else { ellipsePath(x, px, 0, 3, 3); x.fillStyle = '#2a140c'; x.fill() }
+      }
+      for (const d of [-1, 1]) slab(x, d * (w / 2) - 7, -13, 14, 26, 4, C.brass, 111)
+      return
+    }
     if (type === 'spike') {
       for (let px = -w / 2 + 7; px <= w / 2 - 6; px += 13) {
         for (const d of [-1, 1]) {
@@ -380,7 +639,8 @@ function crackLine(x: Ctx, px: number, py: number, len: number, seed: number) {
 }
 
 /** Three wooden tiers; cracks and missing planks grow with `stage` 0..3. Drawn in world coordinates. */
-export function bakeFort(S: number, stage: number): Sprite {
+export function bakeFort(S: number, stage: number, area: number): Sprite {
+  const { wall, roof } = BIOMES[area - 1]
   return bake(S, W, FORT_Y + 16, 0, 0, (x) => {
     const base = FORT_Y
     shadow(x, W / 2 + 8, base, 200, 14, 0.45)
@@ -394,14 +654,14 @@ export function bakeFort(S: number, stage: number): Sprite {
       }
       for (let mx = px + 6; mx < px + w - 14; mx += 24) slab(x, mx, py - 9, 13, 12, 3, lighten(color, 0.08), seed + 1)
     }
-    tier(150, 76, 120, 40, '#a4693a', 40)
-    tier(96, 112, 228, 40, '#b4763f', 42)
-    tier(30, 148, 360, base - 148, '#c08247', 44)
+    tier(150, 76, 120, 40, wall[0], 40)
+    tier(96, 112, 228, 40, wall[1], 42)
+    tier(30, 148, 360, base - 148, wall[2], 44)
     for (const d of [-1, 1]) {
       const cx = W / 2 + d * 168
       slab(x, cx - 26, 108, 52, base - 108, 8, '#9d6032', 46)
       poly(x, [cx - 33, 112, cx, 76, cx + 33, 112])
-      wood(x, () => poly(x, [cx - 33, 112, cx, 76, cx + 33, 112]), C.enemy, cx, 100, 34, 47)
+      wood(x, () => poly(x, [cx - 33, 112, cx, 76, cx + 33, 112]), roof, cx, 100, 34, 47)
       ball(x, cx, 76, 5, 5, C.brass, 1.2)
       ellipsePath(x, cx, 140, 8, 11)
       paint(x, '#3d2010', cx, 140, 10, 2)
@@ -460,36 +720,5 @@ export function bakeVault(S: number): Sprite {
       slab(x, -28, -6, 56, 12, 3, '#b4763f', 65)
       x.restore()
     }
-  })
-}
-
-/* ---------- the workbench ---------- */
-/** The bench under everything, painted for the whole canvas; (ox, oy) is where the logic area starts. */
-export function bakeBoard(S: number, w: number, h: number, ox: number, oy: number): Sprite {
-  return bake(S, w, h, 0, 0, (x) => {
-    planks(x, 0, 0, w, h, '#d9ab72', 46, 71, true)
-    x.translate(ox, oy)
-    glow(x, W * 0.3, 240, 360, '255,236,180', 0.55)
-    for (const d of [-1, 1]) {
-      const px = d < 0 ? -12 : W + 2
-      slab(x, px, -oy, 10, h, 4, '#9d6434', 72)
-    }
-    const r = rng(73)
-    for (let i = 0; i < 90; i++) {
-      ellipsePath(x, r() * W, 210 + r() * 560, 1 + r() * 2.6, 0.8 + r() * 1.4, r() * TAU)
-      x.fillStyle = `rgba(${r() > 0.5 ? '255,232,190' : '130,80,34'},${0.25 + r() * 0.35})`
-      x.fill()
-    }
-    for (const [px, py, s] of [[22, 366, 11], [400, 552, 9], [20, 566, 7], [402, 286, 8]]) {
-      shadow(x, px + 3, py + s * 0.8, s * 1.4, s * 0.6, 0.35)
-      chestnut(x, px, py, s)
-    }
-    gear(x, 396, 372, 13, 0.2)
-    gear(x, 24, 252, 10, 0.5)
-    const shadeTop = x.createLinearGradient(0, -oy, 0, 90)
-    shadeTop.addColorStop(0, 'rgba(70,34,10,.55)')
-    shadeTop.addColorStop(1, 'rgba(70,34,10,0)')
-    x.fillStyle = shadeTop
-    x.fillRect(-ox, -oy, w, oy + 90)
   })
 }
