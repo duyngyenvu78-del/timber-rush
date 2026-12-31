@@ -39,7 +39,7 @@ const viewport = (width, height) =>
 const seed = async (extra = {}) => {
   await open('privacy.html', 300)
   await run(`localStorage.clear(); localStorage.setItem('timber-rush:v1', JSON.stringify(${JSON.stringify({
-    seenIntro: true, lang: 'vi', languageMode: 'manual', sound: false, demo: false, level: 6, gears: 2400, amber: 900,
+    seenIntro: true, lang: 'vi', languageMode: 'manual', sound: false, level: 6, gears: 2400, amber: 900,
     springs: [1], springsSeen: 1, passPoints: 75, chestPityRoyal: 7, cards: { ember: { level: 2 }, pine: { level: 1, shards: 5 } }, ...extra,
   })}))`)
 }

@@ -23,13 +23,11 @@ export interface Save extends Meta, ShopState {
   shake: boolean
   /** ×2 battle speed (No Ads pack only). */
   speed2: boolean
-  /** Live battle behind the entry gate. */
-  demo: boolean
 }
 
 const KEY = 'timber-rush:v1'
-/** Test links (?play, ?loot, ?intro, ?auto, ?shop, ?shopTab) read the real save but keep their changes in memory. */
-export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|auto|shop|shopTab)=/.test(location.search)
+/** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab) read the real save but keep their changes in memory. */
+export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab)=/.test(location.search)
 let memory: string | null = null
 const read = () => memory ?? localStorage.getItem(KEY)
 
@@ -60,7 +58,6 @@ export function loadSave(now = Date.now()): Save {
     lastDetectedCountry: asCountry(raw.lastDetectedCountry),
     sound: bool(raw.sound, true),
     level: Number.isInteger(raw.level) ? Math.min(Math.max(raw.level as number, 1), LEVELS.length) : 1,
-    demo: bool(raw.demo, true),
   }
 }
 

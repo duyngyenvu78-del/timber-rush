@@ -53,7 +53,6 @@ try {
   await open('?skipSplash=1', 300)
   await run(`localStorage.setItem('timber-rush:v1', JSON.stringify({ seenIntro: true, lang: 'vi', level: 11, springs: [1, 2], springsSeen: 1 }))`)
   await open('?skipSplash=1&cannon=twin')
-  await run(`document.querySelector('.gate .cta').click()`)
   await sleep(700)
   await shot('lobby-spring-flash')
   await sleep(2500)

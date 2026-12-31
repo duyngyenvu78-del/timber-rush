@@ -182,7 +182,7 @@ async function smoke(chrome) {
   const seed = async (lang, extra = {}) => {
     await open('?skipSplash=1', 300)
     await run(`localStorage.clear(); localStorage.setItem('timber-rush:v1', JSON.stringify(${JSON.stringify({
-      seenIntro: true, lang, languageMode: 'manual', sound: false, demo: false, level: 12, gears: 4000, amber: 20, springs: [1, 2], springsSeen: 2, passPoints: 200, ...extra,
+      seenIntro: true, lang, languageMode: 'manual', sound: false, level: 12, gears: 4000, amber: 20, springs: [1, 2], springsSeen: 2, passPoints: 200, ...extra,
     })}))`)
     // Chest timers are relative to the page's clock.
     await run(`(() => { const s = ${saved('valueOf()')}, now = Date.now()
@@ -198,6 +198,8 @@ async function smoke(chrome) {
   async function walk(lang) {
     await seed(lang)
     await expect('language applied', `document.documentElement.lang === '${lang}'`)
+    await expect('returning player lands in the lobby', `!!document.querySelector('.lobby') && !document.querySelector('.back-btn')`)
+    await open('?entry=1&skipSplash=1', 700)
     await shot('01-gate')
     await tap('.gate-top .lang-badge')
     await tap('.lang-more')
@@ -205,6 +207,7 @@ async function smoke(chrome) {
     await shot('02-languages')
     await closeModal()
     await tap('.gate .cta', 700)
+    await open('?skipSplash=1', 700)
     if (await run('innerWidth >= 700')) await framed()
     await shot('03-arena')
     await tap('.trial-btn')
@@ -361,8 +364,9 @@ async function smoke(chrome) {
     for (const lang of ['en', 'ko', 'zh-CN', 'zh-TW', 'id', 'fr', 'es', 'pt']) {
       at = `375x667-${lang}`
       await seed(lang)
+      await open('?entry=1&skipSplash=1', 700)
       await shot('01-gate')
-      await tap('.gate .cta', 700)
+      await open('?skipSplash=1', 700)
       await shot('03-arena')
       await nav(1)
       await shot('06-shop')

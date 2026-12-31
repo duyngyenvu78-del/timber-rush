@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { launch, sleep } from './cdp.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:4176/'
-const OUT = '/dev/shm/timber-p1'
+const OUT = process.env.OUT ?? '/dev/shm/timber-p1'
 mkdirSync(OUT, { recursive: true })
 const chrome = await launch()
 const issues = []
@@ -65,9 +65,16 @@ try {
   await chrome.evaluate(`document.querySelector('.page').scrollTop = 420`)
   await sleep(300)
   await shot('10-book-scrolled')
-  await open('?skipSplash=1&lang=vi')
-  await tap('.gate .cta')
-  await expect('second visit goes straight to lobby', `!!document.querySelector('.lobby')`)
+  await open('?lang=vi', 2600)
+  await expect('second visit goes straight to lobby', `!!document.querySelector('.lobby') && !document.querySelector('.gate')`)
+  await tap('.topbar .settings-btn')
+  await expect('no way back to the title', `!document.querySelector('.to-title') && !document.querySelector('.back-btn')`)
+  await tap('.replay-intro')
+  await expect('replay lies over the lobby', `!!document.querySelector('.intro') && !!document.querySelector('.lobby')`)
+  await tap('.skip')
+  await expect('replay returns to the lobby', `!document.querySelector('.intro') && !!document.querySelector('.lobby') && !document.querySelector('.gate')`)
+  await open('?entry=1&skipSplash=1&lang=vi')
+  await expect('?entry=1 shows the title', `!!document.querySelector('.gate')`)
 
   await reset()
   await open('?intro=1&skipSplash=1&lang=vi')
@@ -82,6 +89,22 @@ try {
   await shot('12-intro-375')
   await tap('.skip')
   await shot('13-lobby-375')
+  await tap('.topbar .settings-btn')
+  await shot('13b-settings-375')
+  await reset()
+  await open('?entry=1&skipSplash=1&lang=vi')
+  const before = await chrome.evaluate(`localStorage.getItem('timber-rush:v1')`)
+  await tap('.gate .cta')
+  await tap('.skip')
+  await expect('?entry=1 leaves the save alone', `localStorage.getItem('timber-rush:v1') === ${JSON.stringify(before)}`)
+  for (const q of ['lang=en', 'country=DE']) {
+    await reset()
+    await open(`?skipSplash=1&${q}`, 1500)
+    await shot(`13c-gate-${q.slice(-2)}`)
+    await tap('.gate .cta')
+    await tap('.skip')
+    await shot(`13d-lobby-${q.slice(-2)}`)
+  }
 
   await viewport(390, 844)
   await reset()
@@ -95,6 +118,7 @@ try {
   await shot('17-book-en')
 
   await viewport(1280, 720)
+  await reset()
   await open('?skipSplash=1&lang=vi')
   await shot('18-gate-desktop')
   await tap('.gate .cta')

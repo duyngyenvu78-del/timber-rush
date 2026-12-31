@@ -1,6 +1,6 @@
 import { C } from './palette.ts'
 import { TAU, ball, block, darken, glow, lighten, paint, planks, poly, rng, rrect, shadow, type Ctx } from './prims.ts'
-import { beetleKing, cannon, chestnut, musicBox, springPiece, squirrel, woodBeetle, flame } from './characters.ts'
+import { beetleKing, cannon, chestnut, musicBox, springPiece, squirrel, flame } from './characters.ts'
 
 export interface Look { px: number; py: number }
 const still: Look = { px: 0, py: 0 }
@@ -131,26 +131,29 @@ function windmill(x: Ctx, cx: number, base: number, s: number, t: number) {
   x.restore()
 }
 
-/** The Music Box on the lobby floor, with a socket for each of the five Spring Pieces. */
-function fittedBox(x: Ctx, cx: number, base: number, s: number, t: number, count: number, fresh: number, since: number) {
-  musicBox(x, cx, base, s, t, 0)
-  const r = 17 * s / 0.5
+/** Five small brass padlocks on a plinth under the Music Box; each lights up with its Spring Piece. */
+function springLocks(x: Ctx, cx: number, top: number, u: number, t: number, count: number, fresh: number, since: number) {
+  const step = 15.5 * u
+  block(x, cx - step * 2.75, top, step * 5.5, 22 * u, 6 * u, '#7a4a24', 2.5)
   for (let i = 0; i < 5; i++) {
-    // An arc over the open lid.
-    const a = Math.PI * (1.13 + i * 0.185)
-    const px = cx + Math.cos(a) * 150 * s, py = base - 110 * s + Math.sin(a) * 138 * s
-    ball(x, px, py, r, r, '#8a5430', 2)
-    ball(x, px, py, r * 0.68, r * 0.68, '#4a2a12', 0)
-    if (i >= count) continue
-    const isNew = i >= count - fresh
-    springPiece(x, px, py, r * 0.82, isNew ? Math.max(0, 1.6 - since) * 8 : t * 0.5 + i)
+    const px = cx + (i - 2) * step, py = top + 12 * u
+    const on = i < count
+    const isNew = on && i >= count - fresh
+    if (on) glow(x, px, py, 13 * u, '255,220,110', 0.55 + 0.15 * Math.sin(t * 2 + i))
+    x.strokeStyle = on ? '#ffe27a' : '#d3b98a'
+    x.lineWidth = 2.2 * u
+    x.beginPath()
+    x.arc(px, py - 1.5 * u, 3.6 * u, Math.PI, TAU)
+    x.stroke()
+    block(x, px - 5.5 * u, py - 1.5 * u, 11 * u, 9 * u, 2.5 * u, on ? '#f5bd35' : '#a07c4e', 1.5)
+    ball(x, px, py + 3 * u, 1.5 * u, 1.9 * u, on ? '#7a4a0c' : '#2f2116', 0)
     if (!isNew || since > 2.4) continue
     const k = since / 2.4
-    glow(x, px, py, r * (2 + k * 4), '255,250,210', 1 - k)
+    glow(x, px, py, (12 + k * 26) * u, '255,250,210', 1 - k)
     x.strokeStyle = `rgba(255,240,170,${1 - k})`
     x.lineWidth = 3
     x.beginPath()
-    x.arc(px, py, r * (1 + k * 3), 0, TAU)
+    x.arc(px, py, (7 + k * 22) * u, 0, TAU)
     x.stroke()
   }
 }
@@ -170,9 +173,10 @@ function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, 
   const floor = h * 0.66
   planks(x, 0, 0, w, floor, '#e0b47c', 34 * u + 6, 3, true)
   glow(x, w * 0.5, h * 0.22, w * 0.75, '255,232,170', 0.6)
-  autumnWindow(x, w * 0.5, h * 0.07, 150 * u, 190 * u, t)
-  toyShelf(x, 10 * u, h * 0.2, 98 * u, 34 * u, 4)
-  toyShelf(x, w - 108 * u, h * 0.25, 98 * u, 34 * u, 9)
+  autumnWindow(x, w * 0.5, h * 0.13, 130 * u, 180 * u, t)
+  // The shelves stand clear of the lobby's side buttons, which keep to the two edges.
+  toyShelf(x, 66, h * 0.23, 54 * u, 22 * u, 4)
+  toyShelf(x, w - 66 - 54 * u, h * 0.23, 54 * u, 22 * u, 9)
   planks(x, 0, floor, w, h - floor, '#a86d3d', 24 * u + 6, 21)
   x.fillStyle = 'rgba(70,35,10,.28)'
   x.fillRect(0, floor, w, 6 * u)
@@ -186,7 +190,7 @@ function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, 
   }
   x.restore()
   windmill(x, w * 0.12, floor + 14 * u, 70 * u, t)
-  fittedBox(x, w * 0.79, floor + 12 * u, 0.42 * u, t, springs, fresh, since)
+  musicBox(x, w * 0.81, floor - 24 * u, 0.4 * u, t, 0)
   // workbench rug and heroes
   x.save()
   x.translate(w * 0.5, h * 0.92)
@@ -194,7 +198,8 @@ function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, 
   ball(x, 0, 0, 165 * u, 165 * u, C.sage, 4)
   x.restore()
   squirrel(x, w * 0.34, h * 0.925, 0.54 * u, t, false)
-  cannon(x, w * 0.62, h * 0.935, 0.7 * u, t)
+  cannon(x, w * 0.56, h * 0.94, 0.65 * u, t)
+  springLocks(x, w * 0.81, floor - 22 * u, u, t, springs, fresh, since)
   for (const [px, py, r] of [[0.86, 0.93, 12], [0.92, 0.955, 10], [0.88, 0.97, 11], [0.09, 0.95, 11]]) {
     shadow(x, w * px, h * py + r * u, r * u * 1.5, r * u * 0.5)
     chestnut(x, w * px, h * py, r * u)
@@ -202,65 +207,92 @@ function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, 
   dust(x, w, h, t, 30)
 }
 
-/** EntryGate poster: layered diorama with light parallax. The middle band stays clear of UI. */
-export function keyArtScene(x: Ctx, w: number, h: number, t: number, look: Look = still) {
-  const u = Math.min(w / 390, h / 760)
-  const shift = (depth: number) => ({ x: look.px * depth * u, y: look.py * depth * u * 0.5 })
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-  const base = Math.min(h * 0.685, h - 17.4 * rem)
-  const horizon = base - h * 0.085
-
-  // back wall and sunburst
-  planks(x, 0, 0, w, horizon + 30, '#e8be84', 46 * u + 4, 5, true)
-  const b = shift(5)
-  glow(x, w * 0.5 + b.x, h * 0.27 + b.y, h * 0.36, '255,240,185', 1)
+/** An oak bough reaching in from a corner of the poster. */
+function bough(x: Ctx, ox: number, oy: number, dir: 1 | -1, u: number, t: number, seed: number) {
+  const r = rng(seed)
   x.save()
-  x.translate(w * 0.5 + b.x, h * 0.285 + b.y)
-  for (let i = 0; i < 16; i++) {
-    x.rotate(TAU / 16)
-    poly(x, [0, 0, -26 * u, -h * 0.5, 26 * u, -h * 0.5])
-    x.fillStyle = `rgba(255,238,180,${0.1 + 0.05 * Math.sin(t + i)})`
+  x.translate(ox, oy)
+  x.scale(dir * u, u)
+  x.rotate(Math.sin(t * 0.7 + seed) * 0.025)
+  x.strokeStyle = '#6d4120'
+  x.lineCap = 'round'
+  x.lineWidth = 7
+  x.beginPath()
+  x.moveTo(-10, -6)
+  x.quadraticCurveTo(50, 8, 100, 52)
+  x.stroke()
+  const shades = ['#d9582f', '#e98a2e', '#f0b23c', '#7f9a55']
+  for (let i = 0; i < 26; i++) {
+    const k = r()
+    leaf(x, k * 104 + (r() - 0.5) * 34, k * k * 52 + (r() - 0.3) * 36, 11 + r() * 8, r() * TAU, shades[i % 4])
+  }
+  x.restore()
+}
+
+/** Title poster: the workshop heroes up close, with calm space for the logo above and the buttons below. */
+export function posterScene(x: Ctx, w: number, h: number, t: number, look: Look = still) {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  // The logo ends about 11rem down; tagline, pills and button take the last 10rem.
+  const top = 11 * rem
+  const base = h - 11.2 * rem
+  const u = Math.min(w / 390, (base - top) / 330)
+  const shift = (depth: number) => ({ x: look.px * depth * u, y: look.py * depth * u * 0.5 })
+  const table = base - 58 * u
+
+  planks(x, 0, 0, w, table + 4, '#e2b57d', 40 * u + 6, 5, true)
+  glow(x, w * 0.5, base - 210 * u, w * 0.85, '255,236,175', 0.85)
+
+  const b = shift(4)
+  const wh = Math.min(table - top - 6 * u, 390 * u)
+  const wy = table - wh - 16 * u
+  autumnWindow(x, w * 0.5 + b.x, wy + b.y, 232 * u, wh, t)
+  // The Beetle King, far off beyond the glass.
+  x.save()
+  x.globalAlpha = 0.34
+  beetleKing(x, w * 0.5 + 46 * u + b.x * 1.5, wy + wh * 0.34 + Math.sin(t) * 3, 0.24 * u, t)
+  x.restore()
+  toyShelf(x, -14 * u + b.x, table - 132 * u, 80 * u, 28 * u, 2)
+  toyShelf(x, w - 66 * u + b.x, table - 158 * u, 80 * u, 28 * u, 6)
+
+  planks(x, 0, table, w, h - table, '#a96c3b', 30 * u + 6, 13)
+  x.fillStyle = 'rgba(255,224,170,.55)'
+  x.fillRect(0, table, w, 4 * u)
+
+  // slanting sunlight
+  x.save()
+  x.globalCompositeOperation = 'lighter'
+  for (const [a, c, s] of [[-0.45, -0.2, 0], [-0.14, 0.16, 2]]) {
+    poly(x, [w * 0.62, wy, w * 0.78, wy, w * (0.78 + c), base + 20 * u, w * (0.62 + a), base + 20 * u])
+    x.fillStyle = `rgba(255,214,130,${0.09 + 0.03 * Math.sin(t * 0.8 + s)})`
     x.fill()
   }
   x.restore()
-  toyShelf(x, -8 * u + b.x, h * 0.3 + b.y, 100 * u, 32 * u, 2)
-  toyShelf(x, w - 92 * u + b.x, h * 0.22 + b.y, 100 * u, 32 * u, 6)
-  const m = shift(9)
-  musicBox(x, w * 0.5 + m.x, h * 0.385 + m.y, 0.48 * u, t)
 
-  // cold side: the Beetle King looming far right
-  const k = shift(13)
-  const cold = x.createRadialGradient(w * 0.93, h * 0.42, 0, w * 0.93, h * 0.42, w * 0.62)
-  cold.addColorStop(0, 'rgba(46,60,86,.85)')
-  cold.addColorStop(1, 'rgba(46,60,86,0)')
-  x.fillStyle = cold
-  x.fillRect(0, 0, w, horizon + 30)
-  beetleKing(x, w * 0.82 + k.x, horizon - h * 0.14 + k.y + Math.sin(t * 1.1) * 3, 0.48 * u, t)
-  woodBeetle(x, w * 0.93 + k.x, horizon - h * 0.025 + k.y, 0.3 * u)
-  woodBeetle(x, w * 0.69 + k.x, horizon - h * 0.015 + k.y, 0.22 * u)
-
-  // table
-  const f = shift(18)
-  planks(x, 0, horizon + f.y * 0.3, w, h - horizon + 10, '#a96c3b', 34 * u + 4, 13)
-  x.fillStyle = 'rgba(255,224,170,.55)'
-  x.fillRect(0, horizon + f.y * 0.3, w, 4 * u)
-  glow(x, w * 0.4, horizon + 40 * u, w * 0.6, '255,206,120', 0.5)
-
-  // hero group
-  cannon(x, w * 0.57 + f.x, base - h * 0.02 + f.y, 0.9 * u, t, -0.55)
-  squirrel(x, w * 0.25 + f.x * 1.15, base + f.y, 0.74 * u, t)
-  const n = shift(26)
-  for (const [px, py, r] of [[0.07, 0.005, 16], [0.13, 0.02, 12], [0.9, -0.005, 14]]) {
-    shadow(x, w * px + n.x, base + h * py + r * u, r * u * 1.6, r * u * 0.5)
-    chestnut(x, w * px + n.x, base + h * py + n.y, r * u)
+  const m = shift(8)
+  // The Music Box on its own stand, clear of both heroes.
+  block(x, w * 0.5 - 40 * u + m.x, table - 34 * u, 80 * u, 52 * u, 7 * u, '#8b5a34', 3)
+  block(x, w * 0.5 - 47 * u + m.x, table - 40 * u, 94 * u, 12 * u, 5 * u, '#c58c54', 2.5)
+  musicBox(x, w * 0.5 + m.x, table - 40 * u, 0.4 * u, t, 0)
+  const f = shift(13)
+  cannon(x, w * 0.69 + f.x, base - 2 * u, 0.78 * u, t, -0.55)
+  squirrel(x, w * 0.25 + f.x * 1.15, base + 2 * u, 0.78 * u, t)
+  for (const [px, py, r] of [[0.1, -2, 13], [0.89, 4, 12], [0.95, -8, 9]]) {
+    shadow(x, w * px, base + py * u + r * u, r * u * 1.6, r * u * 0.5)
+    chestnut(x, w * px, base + py * u, r * u)
   }
-  // shade behind the text block so it reads on any screen
-  const veil = x.createLinearGradient(0, h * 0.7, 0, h)
-  veil.addColorStop(0, 'rgba(92,52,26,0)')
-  veil.addColorStop(1, 'rgba(92,52,26,.72)')
-  x.fillStyle = veil
-  x.fillRect(0, h * 0.7, w, h * 0.3)
-  dust(x, w, h, t, 54)
+
+  // deep sage-to-walnut scrim under the text
+  const from = base + 4 * u
+  const scrim = x.createLinearGradient(0, from, 0, h)
+  scrim.addColorStop(0, 'rgba(52,66,44,0)')
+  scrim.addColorStop(0.22, 'rgba(58,72,48,.9)')
+  scrim.addColorStop(1, '#2e2316')
+  x.fillStyle = scrim
+  x.fillRect(0, from, w, h - from)
+
+  bough(x, 0, 0, 1, u * 1.1, t, 21)
+  bough(x, w, 0, -1, u * 1.1, t, 33)
+  dust(x, w, h, t, 34)
 }
 
 export function introPeace(x: Ctx, w: number, h: number, t: number) {

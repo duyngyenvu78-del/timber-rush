@@ -72,19 +72,24 @@ export function ArenaTab({ onFight, onDaily, onQuests, fitting, ...actions }: Ac
       <div className="diorama">
         <SceneCanvas draw={scene} className="fill" label={story.title} />
         <div className="area-sign"><small>{t('area', area)}</small> · {story.areas[area - 1]}</div>
-        <div className="side">
-          <button className={`round-btn daily-btn ${canClaimLogin(save, now) ? 'dot' : ''}`} aria-label={t('daily')} onClick={() => { click(); onDaily() }}>
-            <CalendarIcon />
+        <div className="side left">
+          <button className="side-btn daily-btn" aria-label={t('daily')} title={t('daily')} onClick={() => { click(); onDaily() }}>
+            <i className={`round-btn ${canClaimLogin(save, now) ? 'dot' : ''}`}><CalendarIcon /></i>
+            <span>{t('sideDaily')}</span>
           </button>
-          <button className={`round-btn quest-btn ${QUEST_IDS.some((q) => questState(save, q, now).ready) ? 'dot' : ''}`} aria-label={t('quests')} onClick={() => { click(); onQuests() }}>
-            <QuestIcon />
+          <button className="side-btn quest-btn" aria-label={t('quests')} title={t('quests')} onClick={() => { click(); onQuests() }}>
+            <i className={`round-btn ${QUEST_IDS.some((q) => questState(save, q, now).ready) ? 'dot' : ''}`}><QuestIcon /></i>
+            <span>{t('sideQuests')}</span>
           </button>
-          {(save.noAds || adsAvailable()) && (
-            <button className="round-btn trial-btn" aria-label={t('trial')} title={t('trial')} onClick={() => { click(); setTrying(true) }}>
-              <GiantIcon />
-            </button>
-          )}
         </div>
+        {(save.noAds || adsAvailable()) && (
+          <div className="side right">
+            <button className="side-btn trial-btn" aria-label={t('trial')} title={t('trial')} onClick={() => { click(); setTrying(true) }}>
+              <i className="round-btn"><GiantIcon /></i>
+              <span>{t('sideTrial')}</span>
+            </button>
+          </div>
+        )}
       </div>
       <div className="chests">
         {save.chestSlots.map((_, i) => <ChestSlot key={i} slot={i} now={now} {...actions} />)}

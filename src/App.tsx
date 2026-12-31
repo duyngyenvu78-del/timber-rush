@@ -23,12 +23,15 @@ const testLevel = Number(query.get('play')) || 0
 const testLoot = query.get('loot') === '1'
 /** ?splash=1 holds the splash on screen until tapped and leaves the save untouched at start-up. */
 const previewSplash = query.get('splash') === '1'
+/** ?entry=1 always shows the title poster (dev/QA); storage.ts keeps such a visit out of the save. */
+const previewEntry = query.get('entry') === '1'
 
 /** ?shopTab= (or ?shop=) goes straight to the shop; storage.ts keeps such a visit out of the save. */
 const shopLink = query.has('shopTab') || query.has('shop')
 
 type Screen = 'splash' | 'gate' | 'intro' | 'lobby' | 'battle'
-const start: Screen = previewIntro ? 'intro' : 'gate'
+/** The title poster greets a first-time player only; afterwards the game opens on the lobby. */
+const startScreen = (): Screen => (previewIntro ? 'intro' : previewEntry || !loadSave().seenIntro ? 'gate' : 'lobby')
 interface Battle { level: number; loot: boolean; test: boolean; run: number; trial?: Trial }
 const testBattle: Battle | null = testLevel || testLoot
   ? { level: getLevel(testLevel || 1).id, loot: testLoot, test: true, run: 0 }
@@ -56,11 +59,12 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
   const [lang, setLang] = useState<Lang>(startLang)
   const [sound, setSoundState] = useState(initial.sound)
   const [screen, setScreen] = useState<Screen>(
-    testBattle ? 'battle' : shopLink ? 'lobby' : query.get('skipSplash') === '1' && !previewSplash ? start : 'splash',
+    testBattle ? 'battle' : shopLink ? 'lobby' : query.get('skipSplash') === '1' && !previewSplash ? startScreen() : 'splash',
   )
   const [battle, setBattle] = useState<Battle>(testBattle ?? { level: 1, loot: false, test: false, run: 0 })
   const [tab, setTab] = useState<TabId>(shopLink ? 'shop' : 'arena')
-  const [afterIntro, setAfterIntro] = useState<'gate' | 'lobby'>('lobby')
+  /** The intro replayed from Settings, laid over the screen that asked for it. */
+  const [replay, setReplay] = useState(false)
 
   const [languageMode, setMode] = useState<LangMode>(initial.languageMode)
   const [country, setCountry] = useState(initial.lastDetectedCountry)
@@ -136,17 +140,14 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
     },
   }), [lang, sound, languageMode, country, byZone, apply, refreshLocation])
 
-  const playIntro = useCallback((then: 'gate' | 'lobby') => {
-    setAfterIntro(then)
-    setScreen('intro')
-  }, [])
-  const splashDone = useCallback(() => setScreen(start), [])
+  const playReplay = useCallback(() => setReplay(true), [])
+  const endReplay = useCallback(() => setReplay(false), [])
+  const splashDone = useCallback(() => setScreen(startScreen()), [])
   const introDone = useCallback(() => {
     if (!previewIntro) patchSave({ seenIntro: true })
-    setScreen(afterIntro)
-  }, [afterIntro])
+    setScreen('lobby')
+  }, [])
 
-  const toGate = useCallback(() => { click(); setScreen('gate') }, [])
   const fight = useCallback((level: number, trial?: Trial) => {
     setTab('arena')
     setBattle((b) => ({ level, loot: false, test: b.test, run: b.run + 1, trial }))
@@ -162,15 +163,15 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
         <EntryGate
           onEnter={() => {
             click()
-            if (loadSave().seenIntro) setScreen('lobby')
-            else playIntro('lobby')
+            setScreen(loadSave().seenIntro ? 'lobby' : 'intro')
           }}
-          onIntro={() => { click(); playIntro('gate') }}
+          onReplayIntro={playReplay}
         />
       )}
       {screen === 'intro' && <IntroCutscene onDone={introDone} />}
-      {screen === 'lobby' && <LobbyScreen tab={tab} onTab={setTab} onExit={toGate} onReplayIntro={() => playIntro('lobby')} onFight={fight} />}
+      {screen === 'lobby' && <LobbyScreen tab={tab} onTab={setTab} onReplayIntro={playReplay} onFight={fight} />}
       {screen === 'battle' && <BattleScreen key={battle.run} {...battle} onPlay={fight} onLeave={leaveBattle} />}
+      {replay && <IntroCutscene onDone={endReplay} />}
     </AppContext.Provider>
   )
 }

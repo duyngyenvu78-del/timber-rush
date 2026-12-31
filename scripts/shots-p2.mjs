@@ -35,13 +35,11 @@ try {
   await open('?skipSplash=1&lang=vi', 300)
   await chrome.evaluate('localStorage.clear()')
   await open('?skipSplash=1&lang=vi', 3500)
-  await shot('00-gate-demo')
+  await shot('00-gate')
 
   // Real flow with real touches: lobby → battle, drag the cannon, pause.
   await chrome.evaluate(`localStorage.setItem('timber-rush:v1', JSON.stringify({ seenIntro: true, lang: 'vi', sound: true }))`)
   await open('?skipSplash=1', 600)
-  await chrome.evaluate(`document.querySelector('.gate .cta').click()`)
-  await sleep(500)
   await chrome.evaluate(`document.querySelector('.arena > .cta').click()`)
   await sleep(600)
   await shot('01-level1-hint')

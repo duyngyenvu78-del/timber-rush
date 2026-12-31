@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '../app-context.ts'
-import { AmberIcon, ArenaIcon, BackIcon, BookIcon, BoxIcon, CardsIcon, GearIcon, ShopIcon, WorkshopIcon } from '../ui/Icons.tsx'
+import { AmberIcon, ArenaIcon, BookIcon, BoxIcon, CardsIcon, GearIcon, ShopIcon, WorkshopIcon } from '../ui/Icons.tsx'
 import { SPRING_PIECES } from '../data/story.ts'
 import { ArenaTab } from './ArenaTab.tsx'
 import { BookTab, CardsTab, WorkshopTab } from './tabs.tsx'
@@ -33,11 +33,9 @@ const linked = () => {
   return SHOP_TABS.find((id) => id === (q.get('shopTab') ?? q.get('shop'))) ?? 'deals'
 }
 
-export function LobbyScreen({ tab, onTab, onExit, onReplayIntro, onFight }: {
+export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
   tab: TabId
   onTab: (tab: TabId) => void
-  /** Back to the title screen. */
-  onExit: () => void
   onReplayIntro: () => void
   onFight: (level: number, trial?: Trial) => void
 }) {
@@ -81,7 +79,6 @@ export function LobbyScreen({ tab, onTab, onExit, onReplayIntro, onFight }: {
   return (
     <div className="screen lobby">
       <header className="topbar">
-        <button className="round-btn back-btn" onClick={onExit} aria-label={t('backToTitle')} title={t('backToTitle')}><BackIcon /></button>
         {([['gears', gears, GearIcon], ['amber', amber, AmberIcon]] as const).map(([id, value, Icon]) => (
           <button key={id} className={`chip ${id}`} title={t('getMore', t(id))} aria-label={`${t(id)}: ${value}. ${t('getMore', t(id))}`}
             onClick={() => { click(); setSection('currency'); onTab('shop') }}>
@@ -120,7 +117,7 @@ export function LobbyScreen({ tab, onTab, onExit, onReplayIntro, onFight }: {
         ? <ChestOpenModal tier={got.chest} loot={got.loot} title={got.title} onClose={closeLoot} />
         : <LootModal loot={got.loot} title={got.title} onClose={closeLoot} />)}
       {modal === 'settings' && (
-        <SettingsModal onClose={close} onReplayIntro={onReplayIntro} onExit={onExit}>
+        <SettingsModal onClose={close} onReplayIntro={() => { close(); onReplayIntro() }}>
           {billingAvailable() && <button className="row restore" onClick={restore.run}><span>{t('restore')}</span><b>↻</b></button>}
           {restore.note && <p className="note" role="status">{restore.note}</p>}
         </SettingsModal>

@@ -40,7 +40,6 @@ const seed = async (save, lang = 'vi') => {
   await open('?skipSplash=1', 300)
   await run(`localStorage.setItem('timber-rush:v1', JSON.stringify(${JSON.stringify({ seenIntro: true, lang, languageMode: 'manual', sound: false, ...save })}))`)
   await open('?skipSplash=1')
-  await tap('.gate .cta', 700)
 }
 const nav = (n) => tap(`nav button:nth-child(${n})`)
 
@@ -70,7 +69,6 @@ try {
     // Make the next day Day 2, which gives the Twin Cannon.
     await run(`(() => { const s = ${saved('valueOf()')}; s.loginClaimedOn = ''; localStorage.setItem('timber-rush:v1', JSON.stringify(s)) })()`)
     await open('?skipSplash=1')
-    await tap('.gate .cta', 700)
     await tap('.daily-btn')
     await tap('.claim-day')
     await shot(`06-day2-twin${at}`)

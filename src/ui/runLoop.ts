@@ -3,11 +3,11 @@ import type { Renderer } from '../render/canvas.ts'
 
 /**
  * Fixed-timestep loop: the simulation always advances in 1/60s steps, drawing follows the display.
- * Returns a disposer. `frameGap` throttles drawing for the background demo.
+ * Returns a disposer.
  */
 export function runLoop(
   canvas: HTMLCanvasElement, renderer: Renderer, tick: (dt: number) => void, state: () => State,
-  { frameGap = 0, paused = () => false, speed = () => 1 }: { frameGap?: number; paused?: () => boolean; speed?: () => number } = {},
+  { paused = () => false, speed = () => 1 }: { paused?: () => boolean; speed?: () => number } = {},
 ) {
   let raf = 0, last = performance.now(), acc = 0, drawn = last
   const frame = (now: number) => {
@@ -22,7 +22,6 @@ export function runLoop(
       tick(STEP)
       acc -= STEP
     }
-    if (now - drawn < frameGap) return
     renderer.draw(state(), paused() ? 0 : Math.min((now - drawn) / 1000, 0.05))
     drawn = now
   }

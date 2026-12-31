@@ -1,4 +1,4 @@
-/** A plain autopilot: drives the background demo, ?auto=1 and the balance tests. */
+/** A plain autopilot: drives ?auto=1 and the balance tests. */
 import { CANNON_MAX, CANNON_MIN, CANNON_Y, RED_Y, W, type Gate, type Input, type State } from './types.ts'
 import { chargeBonus, gateLocked } from './sim.ts'
 

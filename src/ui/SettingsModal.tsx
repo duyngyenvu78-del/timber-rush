@@ -89,18 +89,13 @@ function Language() {
 }
 
 /** Shared by the entry gate and the lobby. `children` are the rows only the lobby has. */
-export function SettingsModal({ onClose, onReplayIntro, onExit, onDemo, children }: {
+export function SettingsModal({ onClose, onReplayIntro, children }: {
   onClose: () => void
   onReplayIntro: () => void
-  /** Only the lobby can go back to the title screen. */
-  onExit?: () => void
-  /** The gate redraws its backdrop when this changes. */
-  onDemo?: (on: boolean) => void
   children?: ReactNode
 }) {
   const { t, lang, sound, toggleSound } = useApp()
   const [shake, setShake] = useState(() => loadSave().shake)
-  const [demo, setDemo] = useState(() => loadSave().demo)
   const onOff = (on: boolean) => <b className={`switch ${on ? 'on' : ''}`}>{t(on ? 'soundOn' : 'soundOff')}</b>
 
   return (
@@ -110,15 +105,12 @@ export function SettingsModal({ onClose, onReplayIntro, onExit, onDemo, children
       <button className="row" onClick={() => { patchSave({ shake: !shake }); setShake(!shake) }} aria-pressed={shake}>
         <span>{t('shake')}</span>{onOff(shake)}
       </button>
-      <button className="row demo-toggle" onClick={() => { patchSave({ demo: !demo }); setDemo(!demo); onDemo?.(!demo) }} aria-pressed={demo}>
-        <span>{t('demo')}</span>{onOff(demo)}
-      </button>
-      <button className="row" onClick={onReplayIntro}><span>{t('replayIntro')}</span><b>▶</b></button>
-      {onExit && <button className="row to-title" onClick={onExit}><span>{t('backToTitle')}</span><b>⌂</b></button>}
+      <button className="row replay-intro" onClick={onReplayIntro}><span>{t('replayIntro')}</span><b>▶</b></button>
       {children}
       <a className="row" href={`./privacy.html?lang=${lang === 'vi' ? 'vi' : 'en'}`} target="_blank" rel="noreferrer">
         <span>{t('privacy')}</span><b>›</b>
       </a>
+      <small className="version">{t('version', __APP_VERSION__)}</small>
     </Modal>
   )
 }
