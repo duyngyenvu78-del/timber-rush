@@ -12,6 +12,7 @@
     "shots:p2": "node scripts/shots-p2.mjs",
     "shots:p3": "node scripts/shots-p3.mjs",
     "shots:p4": "node scripts/shots-p4.mjs",
+    "shots:shop": "node scripts/shots-shop.mjs",
     "test": "node scripts/test-core.mjs",
     "balance": "node scripts/balance.mjs",
     "qa:release": "node scripts/qa-release.mjs"

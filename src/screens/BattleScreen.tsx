@@ -89,7 +89,7 @@ export function BattleScreen({ level, loot, test, trial, onPlay, onLeave }: {
       },
       shake: loadSave().shake && !calm(),
       onCoin: coinSound,
-      gold: perks.goldOn,
+      skins: { cannon: perks.equippedCannonSkin, unit: perks.equippedUnitSkin },
     }
     options.current = opts
     const renderer = createRenderer(el, opts)

@@ -1,19 +1,25 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../app-context.ts'
-import { SceneCanvas } from '../ui/SceneCanvas.tsx'
-import { Modal } from '../ui/Modal.tsx'
-import { AmberArt, AmberIcon, BundleArt, ChestArt, GearIcon, GiftArt, LockIcon, PassArt, ShardArt, VipArt } from '../ui/Icons.tsx'
+import { AmberArt, AmberIcon, BundleArt, ChestArt, GearBagArt, GiftArt, GearIcon, PassArt, VipArt } from '../ui/Icons.tsx'
 import { TabHead } from '../ui/TabHead.tsx'
-import { useNow } from '../ui/useNow.ts'
-import { cardArt, chestArt } from '../art/workshop.ts'
+import { clock, useNow } from '../ui/useNow.ts'
+import { STARTER_AMBER, dayKey, restorePurchases } from '../game/meta.ts'
 import {
-  AMBER_PACK, OFFERS, PASS_TIERS, STARTER_AMBER, buyOffer, canClaimFree, claimFree, claimPass, grantPurchase, hasGoldSkin, offerRefusal, ownsProduct,
-  passReward, passState, restorePurchases, shardTarget, type OfferId, type PassTrack, type ProductId, type Reward, type Slot,
-} from '../game/meta.ts'
-import { billingAvailable, priceLabel, purchase, restore } from '../monetization/hooks.ts'
-import { country } from '../platform/geo.ts'
+  GEAR_BAGS, GEM_TIERS, VIP_AMBER, buyGears, canClaimVip, claimDailyGift, claimVip, dailyGift, gemAmount, openZoneOffer,
+  rollShopDay, zoneOffer,
+} from '../game/shop.ts'
+import { billingAvailable, restore } from '../monetization/hooks.ts'
 import { click } from '../audio.ts'
+import { ConfirmModal, OddsModal, PassModal } from './shop/modals.tsx'
+import { ChestsSection } from './shop/ChestsSection.tsx'
+import { MarketSection } from './shop/MarketSection.tsx'
+import { SkinsSection } from './shop/SkinsSection.tsx'
+import { Buy, useProductName, type Ask } from './shop/parts.tsx'
 import type { Actions } from './actions.ts'
+
+export const SHOP_TABS = ['deals', 'chests', 'market', 'currency', 'skins'] as const
+export type ShopSection = (typeof SHOP_TABS)[number]
+const LABEL = { deals: 'subDeals', chests: 'subChests', market: 'subMarket', currency: 'subCurrency', skins: 'subSkins' } as const
 
 /** Restore Purchases, shared by the shop and Settings. */
 export function useRestore({ act }: Pick<Actions, 'act'>) {
@@ -34,153 +40,54 @@ export function useRestore({ act }: Pick<Actions, 'act'>) {
   return { note, run }
 }
 
-function usePrice() {
-  const { lang } = useApp()
-  const [land, setLand] = useState<string | null>(null)
-  useEffect(() => { void country().then(setLand) }, [])
-  return (id: ProductId) => priceLabel(id, land, lang)
-}
-
-/* ---------- paid packs ---------- */
-
-/** The price button of a paid product, or the owned mark in its place. */
-function Buy({ id, save, take, big }: Pick<Actions, 'save' | 'take'> & { id: ProductId; big?: boolean }) {
+function Deals({ save, take, now, onAsk, onPass }: Actions & { now: number; onAsk: (a: Ask) => void; onPass: () => void }) {
   const { t } = useApp()
-  const price = usePrice()
-  const [busy, setBusy] = useState(false)
-  const buy = async () => {
-    click()
-    setBusy(true)
-    if (await purchase(id)) take((s, at) => grantPurchase(s, id, at), t(`p_${id}`))
-    setBusy(false)
-  }
-  if (ownsProduct(save, id)) return <b className="owned">{t('owned')}</b>
-  if (!billingAvailable()) return null
-  return <button className={`mini gold buy ${big ? 'big' : ''}`} disabled={busy} onClick={() => void buy()}>{price(id)}</button>
-}
-
-function StarterCard(actions: Pick<Actions, 'save' | 'take'>) {
-  const { t } = useApp()
-  return (
-    <article className="item hero" data-sku="first_purchase">
-      <span className="ribbon-tag">{t('bestValue', 4)}</span>
-      <BundleArt />
-      <div>
-        <h3>{t('p_first_purchase')}</h3>
-        <ul>
-          <li>{t('card_ember')}</li>
-          <li><AmberIcon size="1.1em" />+{STARTER_AMBER}</li>
-          <li>{t('chest_royal')}</li>
-        </ul>
-      </div>
-      <Buy id="first_purchase" big {...actions} />
-    </article>
-  )
-}
-
-/* ---------- the Music Box pass ---------- */
-
-function RewardChip({ reward, save }: { reward: Reward; save: Actions['save'] }) {
-  const { t } = useApp()
-  if ('gears' in reward) return <><GearIcon size="1.3em" />{reward.gears}</>
-  if ('amber' in reward) return <><AmberIcon size="1.3em" />{reward.amber}</>
-  const art = 'skin' in reward ? cardArt('chestnut') : 'chest' in reward ? chestArt(reward.chest, false) : cardArt(shardTarget(save, reward.shards))
-  const label = 'skin' in reward ? t('skinGold') : 'chest' in reward ? t(`chest_${reward.chest}`) : t(`card_${shardTarget(save, reward.shards)}`)
-  return <><span className="pic"><SceneCanvas draw={art} label={label} /></span>{'shards' in reward && `+${reward.n}`}</>
-}
-
-function PassModal({ save, act, take, onClose }: Actions & { onClose: () => void }) {
-  const { t } = useApp()
-  const cell = (tier: number, track: PassTrack) => {
-    const state = passState(save, tier, track)
-    return (
-      <button className={`cell ${track} ${state}`} disabled={state !== 'ready'} data-tier={`${track}-${tier}`}
-        onClick={() => { click(); take((s, at) => claimPass(s, tier, track, at)) }}>
-        <RewardChip reward={passReward(tier, track)} save={save} />
-        {state === 'claimed' ? <b>✓</b> : state === 'ready' ? null : <LockIcon size=".9em" />}
-      </button>
-    )
-  }
-  return (
-    <Modal title={t('p_timber_pass')} closeLabel={t('close')} onClose={onClose}>
-      <p>{t('passLead', save.passWins)}</p>
-      {hasGoldSkin(save) && (
-        <button className="row skin" onClick={() => { click(); act((s) => ({ ...s, goldOn: !s.goldOn })) }}>
-          <span>{t('skinGold')}</span><b>{t(save.goldOn ? 'soundOn' : 'soundOff')}</b>
-        </button>
-      )}
-      <ol className="pass">
-        <li className="head"><span /><b>{t('passFree')}</b><b>{t('passRoyal')}</b></li>
-        {Array.from({ length: PASS_TIERS }, (_, i) => i + 1).map((tier) => (
-          <li key={tier} className={tier <= save.passWins ? 'reached' : ''}>
-            <span>{tier}</span>
-            {cell(tier, 'free')}
-            {cell(tier, 'royal')}
-          </li>
-        ))}
-      </ol>
-    </Modal>
-  )
-}
-
-/* ---------- the free market (gears and amber only) ---------- */
-
-/** Time left until local midnight, when the market's gift comes back. */
-function untilTomorrow(now: number) {
-  const next = new Date(now)
-  next.setHours(24, 0, 0, 0)
-  const minutes = Math.ceil((next.getTime() - now) / 60_000)
-  return [Math.floor(minutes / 60), minutes % 60].map((v) => String(v).padStart(2, '0')).join(':')
-}
-
-function OfferTile({ id, save, take, children }: Pick<Actions, 'save' | 'take'> & { id: OfferId; children?: ReactNode }) {
-  const { t } = useApp()
-  const o = OFFERS.find((o) => o.id === id)!
-  const slot = id.endsWith('Shards') ? (id.replace('Shards', '') as Slot) : undefined
-  const no = offerRefusal(save, id)
-  return (
-    <article className="item stack" data-offer={id}>
-      {slot ? <ShardArt slot={slot} /> : id === 'amber' ? <AmberArt /> : <ChestArt tier={id.replace('Chest', '') as 'wood' | 'bronze' | 'royal'} />}
-      {children ?? <h3>{t(`offer_${id}`)}</h3>}
-      {slot && <p>{t('forCard', t(`card_${shardTarget(save, slot)}`))}</p>}
-      {no && <p className="warn">{t(`need_${no}`)}</p>}
-      <button className="mini price" disabled={!!no} onClick={() => { click(); take((s) => buyOffer(s, id)) }}>
-        {o.gears ? <><GearIcon size="1.1em" />{o.gears}</> : <><AmberIcon size="1.1em" />{o.amber}</>}
-      </button>
-    </article>
-  )
-}
-
-export function ShopTab(actions: Actions) {
-  const { save, act, take } = actions
-  const { t } = useApp()
-  const now = useNow()
-  const [pass, setPass] = useState(false)
-  const closePass = useCallback(() => setPass(false), [])
-  const restored = useRestore(actions)
-  const market = useRef<HTMLDivElement>(null)
-  const free = canClaimFree(save, now)
+  const name = useProductName()
   const paid = billingAvailable()
+  const claimed = save.dailyFreeGiftClaimed
+  const gift = dailyGift(now)
   const vip = paid || save.noAds
-  const first = !save.amberPackBought
-  const reset = untilTomorrow(now)
+  const zone = paid ? zoneOffer(save, now) : null
   return (
-    <section className="page shop">
-      <TabHead title={t('tabShop')}>
-        {free && (
-          <button className="badge" onClick={() => { click(); market.current?.scrollIntoView({ behavior: 'smooth' }) }}>
-            <GiftArt />{t('giftReady')}
-          </button>
-        )}
-      </TabHead>
-      {!save.starterBought && paid && <StarterCard save={save} take={take} />}
+    <>
+      <article className="item gift" data-gift>
+        <GiftArt />
+        <div>
+          <h3>{t('freeGift')}</h3>
+          <p className="gift-what">
+            {gift.gears ? <><GearIcon size="1.1em" />+{gift.gears}</> : <><AmberIcon size="1.1em" />+{gift.amber}</>}
+          </p>
+          {claimed && <p>{t('freeGiftDone')}</p>}
+        </div>
+        <button className="mini go free" disabled={claimed} onClick={() => { click(); take(claimDailyGift, t('freeGift')) }}>{t(claimed ? 'done' : 'take')}</button>
+      </article>
+      {!save.starterBought && paid && (
+        <article className="item hero" data-sku="first_purchase">
+          <span className="ribbon-tag">{t('bestValue', 4)}</span>
+          <BundleArt />
+          <div>
+            <h3>{t('p_first_purchase')}</h3>
+            <ul>
+              <li>{t('card_ember')}</li>
+              <li><AmberIcon size="1.1em" />+{STARTER_AMBER}</li>
+              <li>{t('chest_royal')}</li>
+            </ul>
+          </div>
+          <Buy id="first_purchase" save={save} onAsk={onAsk} big />
+        </article>
+      )}
       <div className={`duo ${vip ? '' : 'single'}`}>
         {vip && (
           <article className="item stack product" data-sku="no_ads_vip">
             <VipArt />
             <h3>{t('vipTitle')}</h3>
             <p>{t('vipShort')}</p>
-            <Buy id="no_ads_vip" save={save} take={take} />
+            <p className="perk">{t('vipDaily', VIP_AMBER)}</p>
+            {save.noAds ? (
+              <button className="mini go vip-claim" disabled={!canClaimVip(save, now)} onClick={() => { click(); take(claimVip, t('vipTitle')) }}>
+                {t(canClaimVip(save, now) ? 'claimToday' : 'done')}
+              </button>
+            ) : <Buy id="no_ads_vip" save={save} onAsk={onAsk} />}
           </article>
         )}
         {/* The free track of the pass is open to everyone, store or not. */}
@@ -188,41 +95,112 @@ export function ShopTab(actions: Actions) {
           <PassArt />
           <h3>{t('p_timber_pass')}</h3>
           <p>{t('passShort')}</p>
-          <button className="mini pass-open" onClick={() => { click(); setPass(true) }}>{t('passOpen')}</button>
-          <Buy id="timber_pass" save={save} take={take} />
+          <button className="mini pass-open" onClick={() => { click(); onPass() }}>{t('passOpen')}</button>
+          {(paid || save.passPremium) && <Buy id="timber_pass" save={save} onAsk={onAsk} />}
         </article>
       </div>
-      <h4>{t('amber')}</h4>
+      {zone && (
+        <article className="item hero zone" data-sku={zone.sku}>
+          <span className="ribbon-tag timer">{t('endsIn', clock(zone.left))}</span>
+          <ChestArt tier="royal" />
+          <div>
+            <h3>{name(zone.sku)}</h3>
+            <ul>
+              <li>{t('chest_royal')}</li>
+              <li><AmberIcon size="1.1em" />+{zone.amber}</li>
+              <li><GearIcon size="1.1em" />+{zone.gears}</li>
+            </ul>
+          </div>
+          <Buy id={zone.sku} save={save} onAsk={onAsk} big />
+        </article>
+      )}
+    </>
+  )
+}
+
+function Currency({ save, take, onAsk }: Pick<Actions, 'save' | 'take'> & { onAsk: (a: Ask) => void }) {
+  const { t } = useApp()
+  return (
+    <>
+      {billingAvailable() && (
+        <>
+          <h4>{t('amber')}</h4>
+          <div className="duo gems-grid">
+            {GEM_TIERS.map((g, i) => (
+              <article key={g.sku} className="item stack gems" data-sku={g.sku}>
+                {!save.purchasedGemTiers.includes(g.sku) && <em>{t('firstDouble')}</em>}
+                <AmberArt pile={i > 0} />
+                <strong>+{gemAmount(save, g.sku)}</strong>
+                <span className={`tag ${g.tag ?? 'none'}`}>{g.tag ? t(g.tag) : ''}</span>
+                <Buy id={g.sku} save={save} onAsk={onAsk} />
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+      <h4>{t('gearBags')}</h4>
       <div className="duo">
-        {paid && (
-          <article className="item stack gems" data-sku="amber_pack">
-            {first && <em>{t('firstDouble')}</em>}
-            <AmberArt pile />
-            <strong>+{AMBER_PACK * (first ? 2 : 1)}</strong>
-            <h3>{t('p_amber_pack')}</h3>
-            <Buy id="amber_pack" save={save} take={take} />
+        {GEAR_BAGS.map((bag, i) => (
+          <article key={bag.gears} className="item stack gems" data-bag={bag.gears}>
+            <GearBagArt big={i > 0} />
+            <strong>+{bag.gears}</strong>
+            <h3>{t('gears')}</h3>
+            <button className="mini price" disabled={save.amber < bag.amber} onClick={() => { click(); take((s) => buyGears(s, i)) }}>
+              <AmberIcon size="1.1em" />{bag.amber}
+            </button>
           </article>
+        ))}
+      </div>
+    </>
+  )
+}
+
+export function ShopTab(actions: Actions & { section: ShopSection; onSection: (s: ShopSection) => void }) {
+  const { save, act, take, section, onSection } = actions
+  const { t } = useApp()
+  const now = useNow()
+  const [ask, setAsk] = useState<Ask | null>(null)
+  const [sheet, setSheet] = useState<'pass' | 'odds' | null>(null)
+  const closeAsk = useCallback(() => setAsk(null), [])
+  const closeSheet = useCallback(() => setSheet(null), [])
+  const restored = useRestore(actions)
+  const page = useRef<HTMLElement>(null)
+  const chips = useRef<HTMLDivElement>(null)
+
+  // A new day restocks the shop even while it is open; an area already won gets its offer on the first visit.
+  const stale = dayKey(now) > save.shopDailyDate
+  useEffect(() => { if (stale) act(rollShopDay) }, [stale, act])
+  useEffect(() => act(openZoneOffer), [act])
+  useEffect(() => {
+    page.current!.scrollTop = 0
+    chips.current!.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [section])
+
+  return (
+    <section className="page shop" ref={page} data-section={section}>
+      <TabHead title={t('tabShop')}>
+        {!save.dailyFreeGiftClaimed && (
+          <button className="badge" onClick={() => { click(); onSection('deals') }}><GiftArt />{t('giftReady')}</button>
         )}
-        <OfferTile id="amber" save={save} take={take}>
-          <strong>+5</strong>
-          <h3>{t('amber')}</h3>
-        </OfferTile>
+      </TabHead>
+      <div className="subtabs" role="tablist" ref={chips}>
+        {SHOP_TABS.map((id) => (
+          <button key={id} role="tab" data-sub={id} aria-selected={section === id} onClick={() => { click(); onSection(id) }}>{t(LABEL[id])}</button>
+        ))}
       </div>
-      <div className="market-head" ref={market}>
-        <h4>{t('secMarket')}</h4>
-        <span aria-label={t('resetIn', reset)} title={t('resetIn', reset)}>↻ {reset}</span>
-      </div>
-      <article className="item gift">
-        <GiftArt />
-        <div><h3>{t('freeGift')}</h3>{!free && <p>{t('freeGiftDone')}</p>}</div>
-        <button className="mini go price free" disabled={!free} onClick={() => { click(); take(claimFree, t('freeGift')) }}>{t(free ? 'take' : 'done')}</button>
-      </article>
-      <div className="trio">
-        {OFFERS.filter((o) => o.id !== 'amber').map((o) => <OfferTile key={o.id} id={o.id} save={save} take={take} />)}
-      </div>
-      {paid && <button className="row restore" onClick={restored.run}><span>{t('restore')}</span><b>↻</b></button>}
+      {section === 'deals' && <Deals save={save} act={act} take={take} now={now} onAsk={setAsk} onPass={() => setSheet('pass')} />}
+      {section === 'chests' && <ChestsSection save={save} now={now} onAsk={setAsk} />}
+      {section === 'market' && <MarketSection save={save} act={act} take={take} now={now} />}
+      {section === 'currency' && <Currency save={save} take={take} onAsk={setAsk} />}
+      {section === 'skins' && <SkinsSection save={save} act={act} onPass={() => setSheet('pass')} />}
+      <footer className="shop-foot">
+        {billingAvailable() && <button className="restore" onClick={restored.run}>↻ {t('restore')}</button>}
+        <button className="odds-open" onClick={() => { click(); setSheet('odds') }}>{t('odds')}</button>
+      </footer>
       {restored.note && <p className="note" role="status">{restored.note}</p>}
-      {pass && <PassModal save={save} act={act} take={take} onClose={closePass} />}
+      {sheet === 'pass' && <PassModal save={save} take={take} onAsk={setAsk} onClose={closeSheet} />}
+      {sheet === 'odds' && <OddsModal onClose={closeSheet} />}
+      {ask && <ConfirmModal ask={ask} save={save} take={take} onClose={closeAsk} />}
     </section>
   )
 }

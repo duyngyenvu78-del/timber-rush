@@ -6,6 +6,7 @@ import { C } from '../art/palette.ts'
 import { TAU, ball, darken, ellipsePath, gear, gloss, glow, lighten, paint, poly, rng, shadow, type Ctx } from '../art/prims.ts'
 import { beetleKing, chestnut, flame } from '../art/characters.ts'
 import type { BossKind } from '../game/types.ts'
+import type { CannonSkin, UnitSkin } from '../game/meta.ts'
 import { BIOMES } from './biomes.ts'
 import { FORT_Y, W } from '../game/types.ts'
 
@@ -71,7 +72,7 @@ const slab = (x: Ctx, px: number, py: number, w: number, h: number, r: number, c
 
 /** Orange wooden soldier under a carved leaf hat. Anchor = feet. */
 export type Coat = 'wood' | 'fire' | 'ice' | 'brass' | 'pine'
-function soldier(x: Ctx, coat: Coat) {
+function soldier(x: Ctx, coat: Coat, hat: UnitSkin = 'leaf_default') {
   const fire = coat === 'fire'
   for (const d of [-1, 1]) oval(x, d * 3.6, -1.4, 3.2, 2.2, '#7a4420', 3)
   const body = fire ? '#e8502a' : coat === 'ice' ? '#57b9d9' : coat === 'brass' ? '#b86b32' : coat === 'pine' ? '#5f8f4e' : C.amber
@@ -90,13 +91,24 @@ function soldier(x: Ctx, coat: Coat) {
     x.quadraticCurveTo(8, -19, 0, -19.5)
     x.quadraticCurveTo(-3, -19.5, -7.5, -19.5)
   }
-  wood(x, leaf, fire ? '#ffd23f' : coat === 'ice' ? '#bdefff' : coat === 'brass' ? '#e8a860' : coat === 'pine' ? '#3f7a45' : '#e0521c', 0, -23, 8, 6)
-  x.strokeStyle = 'rgba(255,240,190,.85)'
-  x.lineWidth = 0.9
-  x.beginPath()
-  x.moveTo(-6, -20.5)
-  x.quadraticCurveTo(0, -23, 7.5, -26.5)
-  x.stroke()
+  // Fire and ice keep their own hats: they have to read at a glance in a fight.
+  const skin = fire || coat === 'ice' ? 'leaf_default' : hat
+  if (skin === 'hat_bronze') { // an old bronze cone hat, riveted, with a verdigris band
+    const cone = () => poly(x, [-10, -19, 0, -30, 10, -19])
+    wood(x, cone, '#a86a2c', 0, -23, 9, 6)
+    slab(x, -10.5, -20.5, 21, 3.2, 1.6, '#4f8f7a', 7)
+    for (const d of [-1, 0, 1]) ball(x, d * 6, -19, 0.9, 0.9, '#fff0c8', 0)
+    ball(x, 0, -30, 1.8, 1.8, '#ffd98a', 0.6)
+  } else {
+    const own = fire ? '#ffd23f' : coat === 'ice' ? '#bdefff' : coat === 'brass' ? '#e8a860' : coat === 'pine' ? '#3f7a45' : '#5fae35'
+    wood(x, leaf, skin === 'hat_autumn' ? '#e0521c' : own, 0, -23, 8, 6)
+    x.strokeStyle = 'rgba(255,240,190,.85)'
+    x.lineWidth = 0.9
+    x.beginPath()
+    x.moveTo(-6, -20.5)
+    x.quadraticCurveTo(0, -23, 7.5, -26.5)
+    x.stroke()
+  }
   gloss(x, -2.8, -23, 2.4, 1.1, -0.4, 0.7)
   gloss(x, -4, -10.5, 1.3, 3, 0.3, 0.55)
   if (coat === 'brass') { // riveted brass breastplate
@@ -333,7 +345,26 @@ function carriage(x: Ctx) {
   gloss(x, -12, 5, 7, 2, -0.2, 0.55)
 }
 
-function emberBarrel(x: Ctx) {
+/** What a cannon skin paints: the barrel and its bands. */
+const PAINT: Record<CannonSkin, { body: string; band: string } | null> = {
+  oak_default: null,
+  cannon_red: { body: '#c4261d', band: '#ffd35a' },
+  cannon_snow: { body: '#8fd0ee', band: '#f6fdff' },
+  cannon_gold: { body: '#ffcf2e', band: '#fff3b0' },
+}
+
+/** Extras over the paint: frost and snow, lacquer shine, golden glints. */
+function finish(x: Ctx, skin: CannonSkin) {
+  if (skin === 'cannon_snow') {
+    for (const [px, r] of [[-11, 4.5], [-3, 5.5], [6, 5], [12, 3.5]]) ball(x, px, -47, r, r * 0.7, '#ffffff', 0.8)
+    for (const d of [-1, 1]) { poly(x, [d * 14 - 3, -37, d * 14 + 3, -37, d * 14, -27]); paint(x, '#e6fbff', d * 14, -34, 5, 0.8, '#3f9ac0') }
+  }
+  if (skin === 'cannon_red') gloss(x, 8, -28, 2, 10, -0.09, 0.55)
+  if (skin === 'cannon_gold') for (const [px, py, r] of [[9, -30, 4], [-8, -14, 3], [6, 2, 2.5]]) glow(x, px, py, r * 2, '255,255,255', 0.95)
+}
+
+function emberBarrel(x: Ctx, skin: CannonSkin = 'oak_default') {
+  const p = PAINT[skin], iron = p?.band ?? '#57362a'
   const shape = () => {
     x.beginPath()
     x.moveTo(-23, 8)
@@ -342,31 +373,33 @@ function emberBarrel(x: Ctx) {
     x.lineTo(-19, -42)
     x.closePath()
   }
-  wood(x, shape, '#a9432a', 0, -16, 33, 102)
-  slab(x, -23, -8, 46, 8, 3, '#57362a', 103)
-  slab(x, -23, -48, 46, 11, 4, '#57362a', 104)
+  if (skin === 'cannon_gold') glow(x, 0, -18, 36, '255,226,90', 0.75)
+  wood(x, shape, p?.body ?? '#a9432a', 0, -16, 33, 102)
+  slab(x, -23, -8, 46, 8, 3, iron, 103)
+  slab(x, -23, -48, 46, 11, 4, iron, 104)
   ellipsePath(x, 0, -47, 14, 4)
   x.fillStyle = '#2a0e04'
   x.fill()
   glow(x, 0, -47, 20, '255,160,40', 0.95)
   flame(x, 0, -10, 9, 22)
   gloss(x, -12, -26, 2.8, 13, 0.08, 0.5)
+  finish(x, skin)
 }
 
-function twinBarrel(x: Ctx) {
+function twinBarrel(x: Ctx, skin: CannonSkin = 'oak_default') {
   for (const d of [-1, 1]) {
     x.save()
     x.translate(d * 22, 0)
     x.rotate(d * 0.1)
     x.scale(0.72, 0.94)
-    barrel(x)
+    barrel(x, skin)
     x.restore()
   }
-  slab(x, -20, -2, 40, 9, 4, C.brass, 105)
+  slab(x, -20, -2, 40, 9, 4, PAINT[skin]?.band ?? C.brass, 105)
 }
 
-/** \u201cgold\u201d: the pass's golden Chestnut Cannon. */
-function barrel(x: Ctx, gold = false) {
+function barrel(x: Ctx, skin: CannonSkin = 'oak_default') {
+  const p = PAINT[skin]
   const shape = () => {
     x.beginPath()
     x.moveTo(-19, 8)
@@ -375,9 +408,9 @@ function barrel(x: Ctx, gold = false) {
     x.lineTo(-14, -42)
     x.closePath()
   }
-  if (gold) glow(x, 0, -18, 34, '255,226,90', 0.75)
-  wood(x, shape, gold ? '#ffcf2e' : C.amber, 0, -16, 30, 19)
-  const band = gold ? '#fff3b0' : C.brass
+  if (skin === 'cannon_gold') glow(x, 0, -18, 34, '255,226,90', 0.75)
+  wood(x, shape, p?.body ?? C.amber, 0, -16, 30, 19)
+  const band = p?.band ?? C.brass
   slab(x, -19, -8, 38, 7, 3, band, 20)
   slab(x, -17, -46, 34, 9, 4, band, 21)
   ellipsePath(x, 0, -45.5, 10, 3.2)
@@ -385,7 +418,7 @@ function barrel(x: Ctx, gold = false) {
   x.fill()
   chestnut(x, 0, -22, 7)
   gloss(x, -10, -24, 2.6, 14, 0.09, 0.6)
-  if (gold) for (const [px, py, r] of [[9, -30, 4], [-8, -14, 3], [6, 2, 2.5]]) glow(x, px, py, r * 2, '255,255,255', 0.95)
+  finish(x, skin)
 }
 
 function foeCannon(x: Ctx) {
@@ -483,14 +516,16 @@ function bombSeed(x: Ctx) {
   gloss(x, -2.5, -3, 2, 3, 0.5, 0.7)
 }
 
-export function bakeTroops(S: number, gold = false) {
+export interface Skins { cannon?: CannonSkin; unit?: UnitSkin }
+
+export function bakeTroops(S: number, { cannon = 'oak_default', unit = 'leaf_default' }: Skins = {}) {
   const shade = (rx: number, ry: number) => bake(S, rx * 2 + 4, ry * 2 + 4, rx + 2, ry + 2, (x) => shadow(x, 0, 0, rx, ry, 0.45))
   return {
-    soldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'wood')),
+    soldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'wood', unit)),
     fireSoldier: bake(S, 30, 44, 15, 40, (x) => soldier(x, 'fire')),
     iceSoldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'ice')),
-    brassSoldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'brass')),
-    pineSoldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'pine')),
+    brassSoldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'brass', unit)),
+    pineSoldier: bake(S, 30, 36, 15, 32, (x) => soldier(x, 'pine', unit)),
     pinecone: bake(S, 24, 40, 12, 22, pinecone),
     turtle: bake(S, 124, 96, 62, 56, turtle),
     dragonfly: bake(S, 34, 68, 17, 28, dragonflyBody),
@@ -504,9 +539,10 @@ export function bakeTroops(S: number, gold = false) {
     claw: bake(S, 48, 56, 24, 6, pincerClaw),
     carriage: bake(S, 76, 44, 38, 14, carriage),
     barrel: {
-      chestnut: bake(S, gold ? 72 : 44, gold ? 80 : 68, gold ? 36 : 22, gold ? 56 : 50, (x) => barrel(x, gold)),
-      twin: bake(S, 80, 72, 40, 54, twinBarrel),
-      ember: bake(S, 56, 74, 28, 54, emberBarrel),
+      // Room for the golden glow.
+      chestnut: bake(S, 72, 80, 36, 56, (x) => barrel(x, cannon)),
+      twin: bake(S, 80, 72, 40, 54, (x) => twinBarrel(x, cannon)),
+      ember: bake(S, 72, 80, 36, 56, (x) => emberBarrel(x, cannon)),
     },
     foeCannon: bake(S, 50, 46, 25, 17, foeCannon),
     coin: bake(S, 20, 20, 10, 10, coin),

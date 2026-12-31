@@ -7,7 +7,7 @@ import {
 import { SHIELD_HALF, WARN_TIME, chargeBonus, gateLocked, heat, reward, shieldAngle } from '../game/sim.ts'
 import { COVER_DEPTH, COVER_W } from '../game/arsenal.ts'
 import {
-  bakeBoss, bakeFort, bakeGate, bakeTroops, bakeVault, bakeWall, put, type GateLook, type Sprite, type Troops, type WallLook,
+  bakeBoss, bakeFort, bakeGate, bakeTroops, bakeVault, bakeWall, put, type GateLook, type Skins, type Sprite, type Troops, type WallLook,
 } from './art.ts'
 import { ambient, bakeBoard, sky } from './biomes.ts'
 
@@ -19,7 +19,7 @@ export interface RendererOptions {
   /** Camera shake; off when the player or the system asks for calm. */
   shake?: boolean
   /** Golden Chestnut Cannon skin. */
-  gold?: boolean
+  skins?: Skins
   onCoin?: (streak: number) => void
 }
 
@@ -54,7 +54,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
 
   function rebake() {
     S = Math.max(1, scale * dpr)
-    troops = bakeTroops(S, opts.gold)
+    troops = bakeTroops(S, opts.skins)
     bakeArea()
     bossKind = ''
     vault = bakeVault(S)

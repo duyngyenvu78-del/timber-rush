@@ -8,10 +8,15 @@ import {
 import { CANNONS, CHAMPS, DRAGONFLY_BOMBS, isCannon, isChampId } from '../src/game/arsenal.ts'
 import { loadSave, recordWin, writeSave } from '../src/storage.ts'
 import {
-  AFK_CAP, CARD_IDS, CHEST_TIME, LOGIN_GIFTS, chestReady, MAX_LEVEL, QUEST_IDS, addChest, afkPending, afkRate, buyOffer, cardCost, chestFor, claimAfk,
+  AFK_CAP, CARD_IDS, CHEST_TIME, LOGIN_GIFTS, chestReady, MAX_LEVEL, QUEST_IDS, addChest, afkPending, afkRate, cardCost, chestFor, claimAfk,
   claimLogin, claimQuest, equipCard,
-  AMBER_PACK, claimFree, claimPass, claimQuickAfk, grantPurchase, hasGoldSkin, passState, quickAfkLeft, restorePurchases, speedUpChest, tripleGears, loadoutOf, normalizeMeta, openChest, questState, rushCost, startUnlock, upgradeCard, upgradeWork, winBattle, workCost,
+  claimAllPass, claimPass, claimQuickAfk, dayKey, grantPurchase, passState, passTier, quickAfkLeft, restorePurchases, speedUpChest, tripleGears, loadoutOf, normalizeMeta, openChest, questState, rushCost, startUnlock, upgradeCard, upgradeWork, winBattle, workCost,
 } from '../src/game/meta.ts'
+import {
+  BULK, GEAR_BAGS, PITY, RARE_CARDS, SHOP_CHESTS, VIP_AMBER, ZONE_TIME, buyGears, buyMarket, buyShopChest, buySkin, chestPrice,
+  claimDailyGift, claimVip, equipSkin, gemAmount, grantProduct, normalizeShop, openShopChest, openZoneOffer, rerollMarket,
+  rollShopDay, seeded, shopAlert, zoneOffer,
+} from '../src/game/shop.ts'
 import { botInput } from '../src/game/bot.ts'
 import {
   CANNON_MAX, CANNON_MIN, FIRE_MULT, FORT_Y, LOOT_TIME, MAX_ENEMIES, MAX_UNITS, RED_Y, STEP, W,
@@ -586,7 +591,7 @@ test('7-day gift: once a day, in order, then wraps', () => {
   }
   assert.equal(LOGIN_GIFTS.length, 7)
   assert.equal(got[1].unlocked, 'twin')
-  assert.equal(got[4].chest, 'royal')
+  assert.deepEqual(got[4].chests, ['royal'])
   assert.equal(got[6].unlocked, 'turtle')
   assert.equal(m.loginDay, 1)
   assert.equal(claimLogin(m, day(3)), null, 'a clock set back gives nothing')
@@ -609,16 +614,6 @@ test('daily quests pay once and reset at the next day', () => {
   assert.deepEqual(normalizeMeta(m, tomorrow).dailyQuests, { date: '2027-01-11', progress: {}, claimed: [] })
 })
 
-test('market trades only gears and amber, and never overfills', () => {
-  const m = fresh({ gears: 400, amber: 8 })
-  const chest = buyOffer(m, 'bronzeChest')
-  assert.deepEqual([chest.meta.amber, chest.meta.chestSlots[1].tier], [0, 'bronze'])
-  const pack = buyOffer(m, 'cannonShards')
-  assert.deepEqual([pack.meta.cards.twin.shards, pack.meta.gears], [10, 200])
-  assert.equal(buyOffer(m, 'royalChest'), null)
-  assert.equal(buyOffer({ ...m, chestSlots: chest.meta.chestSlots.map((c) => c ?? { tier: 'wood', readyAt: null }) }, 'woodChest'), null)
-})
-
 /* ---------- Prompt 5: store, rewarded placements, pass, revive, languages ---------- */
 
 const T0 = new Date(2027, 0, 5, 12).getTime()
@@ -626,8 +621,9 @@ const meta = (extra = {}) => normalizeMeta(extra, T0)
 
 test('old saves get an empty store: nothing bought, pass at zero', () => {
   const m = meta({ gears: 50 })
-  assert.equal(m.noAds || m.starterBought || m.passPremium || m.goldOn, false)
-  assert.equal(m.passWins, 0)
+  assert.equal(m.noAds || m.starterBought || m.passPremium, false)
+  assert.equal(m.passPoints, 0)
+  assert.deepEqual([m.ownedSkins, m.equippedCannonSkin, m.equippedUnitSkin], [['oak_default', 'leaf_default'], 'oak_default', 'leaf_default'])
   assert.deepEqual(m.passClaimed, { free: [], royal: [] })
 })
 
@@ -646,14 +642,8 @@ test('starter pack with all chest slots full opens the chest on the spot', () =>
   assert.equal(got.meta.amber - full.amber, got.loot.amber)
 })
 
-test('amber pack doubles the first time only', () => {
-  const a = grantPurchase(meta(), 'amber_pack', T0).meta
-  assert.equal(a.amber, 3 + AMBER_PACK * 2)
-  assert.equal(grantPurchase(a, 'amber_pack', T0).meta.amber, a.amber + AMBER_PACK)
-})
-
 test('restore brings back what lasts, never amber or chests', () => {
-  const { meta: m, restored } = restorePurchases(meta(), ['first_purchase', 'no_ads_vip', 'timber_pass', 'amber_pack'])
+  const { meta: m, restored } = restorePurchases(meta(), ['first_purchase', 'no_ads_vip', 'timber_pass', 'amber_200', 'zone_1'])
   assert.equal(restored, 3)
   assert.ok(m.noAds && m.passPremium && m.starterBought && m.cards.ember.level === 1)
   assert.equal(m.amber, 3)
@@ -674,25 +664,187 @@ test('rewarded: triple gears, chest −2h, quick idle gears twice a day', () => 
   assert.equal(quickAfkLeft(twice, T0 + 86_400_000), 2)
 })
 
-test('free market gift once a day', () => {
-  const got = claimFree(meta(), T0)
-  assert.equal(claimFree(got.meta, T0), null)
-  assert.ok(claimFree(got.meta, T0 + 86_400_000))
-})
-
-test('pass: wins open tiers, royal needs the pass, tier 20 gives the golden cannon', () => {
+test('pass: points from wins and quests open tiers, royal needs the pass, tier 20 gives the golden cannon', () => {
   let m = winBattle(meta(), 1, 10, T0).meta
+  assert.deepEqual([m.passPoints, passTier(m)], [10, 1])
+  assert.equal(claimQuest(m, 'win1', T0).passPoints, 15)
   assert.equal(passState(m, 1, 'free'), 'ready')
   assert.equal(passState(m, 1, 'royal'), 'premium')
   assert.equal(passState(m, 2, 'free'), 'locked')
   m = claimPass(m, 1, 'free', T0).meta
   assert.equal(claimPass(m, 1, 'free', T0), null)
   for (let i = 0; i < 30; i++) m = winBattle(m, 1, 0, T0).meta
-  assert.equal(m.passWins, 20)
+  assert.equal(passTier(m), 20)
   m = grantPurchase(m, 'timber_pass', T0).meta
-  assert.ok(!hasGoldSkin(m))
+  assert.ok(!m.ownedSkins.includes('cannon_gold'))
+  assert.equal(buySkin({ ...m, amber: 9999 }, 'cannon_gold'), null, 'the golden cannon cannot be bought')
   const skin = claimPass(m, 20, 'royal', T0)
-  assert.ok(skin.loot.skin && skin.meta.goldOn && hasGoldSkin(skin.meta))
+  assert.ok(skin.loot.skin && skin.meta.equippedCannonSkin === 'cannon_gold')
+
+  // With free slots the pass chests wait in the Arena; with none they open on the spot.
+  const all = claimAllPass({ ...m, chestSlots: [null, null, null] }, T0)
+  assert.ok(all.loot.skin && all.loot.gears > 0 && all.loot.amber > 0 && all.loot.chests.length === 3)
+  assert.equal(claimAllPass(m, T0).loot.chests, undefined)
+  assert.equal(claimAllPass(all.meta, T0), null)
+  assert.equal(all.meta.passClaimed.royal.length, 20)
+  // An old save: one tier per win, and the golden cannon was a switch.
+  const old = meta({ passWins: 7, goldOn: true, passClaimed: { royal: [20] } })
+  assert.deepEqual([old.passPoints, old.equippedCannonSkin], [70, 'cannon_gold'])
+  assert.equal(meta({ goldOn: true }).equippedCannonSkin, 'oak_default', 'not earned, not worn')
+})
+
+/* ---------- the shop ---------- */
+
+const shopper = (extra = {}) => {
+  const m = normalizeMeta(extra, T0)
+  return { ...m, ...normalizeShop(extra, m, T0), springs: extra.springs ?? [] }
+}
+const DAY = 86_400_000
+
+test('shop: a save from before the shop keeps its progress and today’s market gift stays claimed', () => {
+  const m = shopper({ gears: 77, freeClaimedOn: dayKey(T0) })
+  assert.deepEqual([m.gears, m.dailyFreeGiftClaimed, m.dailyMarketOffers.length, m.chestPityRoyal], [77, true, 6, 0])
+  const damaged = shopper({ dailyMarketOffers: [{ card: 'x' }], chestPityRoyal: 99, purchasedGemTiers: ['amber_80', 'nope'], equippedUnitSkin: 'hat_bronze' })
+  assert.deepEqual([damaged.dailyMarketOffers.length, damaged.chestPityRoyal, damaged.purchasedGemTiers, damaged.equippedUnitSkin],
+    [6, PITY - 1, ['amber_80'], 'leaf_default'])
+})
+
+test('shop: the free gift comes back each day, never for a clock set back', () => {
+  const first = claimDailyGift(shopper(), T0)
+  assert.ok(first.loot.gears === 80 || first.loot.amber === 15)
+  assert.equal(claimDailyGift(first.meta, T0 + 3600_000), null)
+  const next = claimDailyGift(first.meta, T0 + DAY)
+  assert.notDeepEqual(next.loot, first.loot, 'gears and amber take turns')
+  assert.equal(claimDailyGift(next.meta, T0), null)
+})
+
+test('shop chests: price, the free wooden one, the ×10 discount and honest odds', () => {
+  const free = buyShopChest(shopper({ amber: 0 }), 'wood', T0, 1, true)
+  assert.ok(free.loot.gears >= 60 && free.loot.gears <= 100 && free.loot.shards.length === 1)
+  assert.equal(buyShopChest(free.meta, 'wood', T0, 1, true), null, 'once a day')
+  assert.ok(buyShopChest(free.meta, 'wood', T0 + DAY, 1, true))
+  assert.equal(buyShopChest(shopper({ amber: 9999 }), 'royal', T0, 1, true), null, 'only wood is free')
+  assert.equal(buyShopChest(shopper({ amber: 119 }), 'bronze', T0), null)
+  assert.equal(chestPrice('royal', BULK), 2700)
+  const ten = buyShopChest(shopper({ amber: 2700 }), 'royal', T0, BULK)
+  assert.equal(ten.meta.amber, 0)
+  assert.equal(ten.meta.shopChestsOpened, 10)
+  assert.equal(ten.loot.shards.reduce((n, [, v]) => n + v, 0), 10 * 3 * 15)
+  for (const [id, n] of ten.loot.shards) assert.equal(ten.meta.cards[id].shards, n, 'shards land on the cards')
+  assert.equal(ten.meta.gears, ten.loot.gears)
+  assert.equal(questState(ten.meta, 'chest', T0).ready, true)
+
+  const rng = seeded(7)
+  for (const tier of ['wood', 'bronze', 'royal']) {
+    let rare = 0, stacks = 0, m = shopper()
+    for (let i = 0; i < 6000; i++) {
+      // Pity would raise the royal rate above the per-stack figure.
+      const got = openShopChest({ ...m, chestPityRoyal: 0 }, tier, rng)
+      stacks += got.loot.shards.length
+      rare += got.loot.shards.filter(([id]) => RARE_CARDS.includes(id)).length
+    }
+    assert.ok(Math.abs(rare / stacks - SHOP_CHESTS[tier].rare) < 0.008, `${tier}: ${rare / stacks}`)
+  }
+})
+
+test('royal pity: ten chests in a row always hold a rare stack', () => {
+  const never = () => 0.999999 // the worst luck there is
+  let m = shopper()
+  const rareAt = []
+  for (let i = 1; i <= 30; i++) {
+    const got = openShopChest(m, 'royal', never)
+    m = got.meta
+    if (got.loot.shards.some(([id]) => RARE_CARDS.includes(id))) rareAt.push(i)
+  }
+  assert.deepEqual(rareAt, [10, 20, 30])
+  assert.equal(openShopChest(shopper({ chestPityRoyal: 4 }), 'royal', () => 0).meta.chestPityRoyal, 0, 'a lucky rare resets the count')
+  assert.equal(openShopChest(shopper({ chestPityRoyal: 4 }), 'wood', never).meta.chestPityRoyal, 4, 'other chests leave it alone')
+})
+
+test('daily market: six offers, the first free, one free reroll then amber or an ad', () => {
+  let m = shopper({ gears: 1e5, amber: 1000 })
+  assert.equal(m.dailyMarketOffers.length, 6)
+  assert.deepEqual(m.dailyMarketOffers[0].cost, {})
+  assert.deepEqual(shopper({ gears: 1e5 }).dailyMarketOffers, shopper().dailyMarketOffers, 'fixed for the day')
+  assert.equal(m.dailyMarketOffers[5].off, 20)
+  assert.equal(new Set(m.dailyMarketOffers.slice(1).map((o) => o.card)).size, 5)
+  const free = buyMarket(m, 0, T0)
+  assert.equal(free.meta.amber, m.amber)
+  assert.equal(buyMarket(free.meta, 0, T0), null)
+  const card = buyMarket(free.meta, 1, T0)
+  const offer = m.dailyMarketOffers[1]
+  assert.equal(card.meta.cards[offer.card].shards, offer.amount)
+  assert.deepEqual([card.meta.gears, card.meta.amber], [1e5 - (offer.cost.gears ?? 0), 1000 - (offer.cost.amber ?? 0)])
+
+  const once = rerollMarket(card.meta, T0)
+  assert.equal(once.amber, card.meta.amber, 'first reroll free')
+  assert.ok(once.dailyMarketOffers[0].sold, 'the free slot cannot be claimed twice')
+  assert.ok(!once.dailyMarketOffers[1].sold)
+  assert.equal(rerollMarket(once, T0).amber, once.amber - 20)
+  assert.equal(rerollMarket(once, T0, true).amber, once.amber, 'or a watched ad')
+  assert.equal(rerollMarket(rerollMarket(once, T0), T0), null, 'two a day')
+  assert.equal(rerollMarket({ ...once, amber: 19 }, T0), null)
+  const tomorrow = rollShopDay(rerollMarket(once, T0), T0 + DAY)
+  assert.deepEqual([tomorrow.dailyShopRerollsUsed, tomorrow.dailyMarketOffers[0].sold], [0, false])
+})
+
+test('gem packs double once each; gear bags spend amber', () => {
+  const a = grantProduct(shopper(), 'amber_80', T0)
+  assert.equal(a.loot.amber, 160)
+  assert.equal(grantProduct(a.meta, 'amber_80', T0).loot.amber, 80)
+  assert.equal(gemAmount(a.meta, 'amber_1300'), 2600, 'every tier has its own first time')
+  assert.equal(grantProduct(a.meta, 'amber_550', T0).loot.amber, 1100)
+  const bag = buyGears(shopper({ amber: 40 }), 0)
+  assert.deepEqual([bag.meta.gears, bag.meta.amber, GEAR_BAGS[1].gears], [500, 0, 1600])
+  assert.equal(buyGears(shopper({ amber: 109 }), 1), null)
+})
+
+test('zone offer: opens when an area boss falls, lasts 24h, sells once', () => {
+  const store = new Map()
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+  recordWin(4, 1, T0)
+  assert.equal(zoneOffer(loadSave(T0), T0), null)
+  recordWin(5, 1, T0)
+  const won = loadSave(T0)
+  delete globalThis.localStorage
+  const offer = zoneOffer(won, T0)
+  assert.deepEqual([offer.zone, offer.sku, offer.amber, offer.gears, offer.left], [1, 'zone_1', 200, 500, ZONE_TIME])
+  assert.equal(openZoneOffer(won, T0 + 1000), null, 'the clock starts once')
+  assert.equal(zoneOffer(won, T0 + ZONE_TIME), null)
+  const got = grantProduct({ ...won, chestSlots: [null, null, null] }, 'zone_1', T0)
+  assert.deepEqual([got.loot.amber, got.loot.gears, got.loot.chests], [200, 500, ['royal']])
+  assert.equal(zoneOffer(got.meta, T0), null)
+  assert.equal(grantProduct(got.meta, 'zone_1', T0), null)
+})
+
+test('skins: bought once with amber, worn at will, looks only', () => {
+  assert.equal(buySkin(shopper({ amber: 249 }), 'cannon_red'), null)
+  const red = buySkin(shopper({ amber: 400 }), 'cannon_red')
+  assert.deepEqual([red.amber, red.equippedCannonSkin], [150, 'cannon_red'])
+  assert.equal(buySkin(red, 'cannon_red'), null)
+  const hat = buySkin(red, 'hat_autumn')
+  assert.deepEqual([hat.amber, hat.equippedUnitSkin, hat.equippedCannonSkin], [0, 'hat_autumn', 'cannon_red'])
+  assert.equal(equipSkin(hat, 'oak_default').equippedCannonSkin, 'oak_default')
+  assert.equal(equipSkin(hat, 'cannon_snow'), null)
+  assert.deepEqual(loadoutOf(hat), loadoutOf(shopper()), 'no pay-to-win')
+})
+
+test('VIP amber once a day, and the red dot follows what is free', () => {
+  assert.equal(claimVip(shopper(), T0), null)
+  const vip = shopper({ noAds: true })
+  const got = claimVip(vip, T0)
+  assert.equal(got.meta.amber - vip.amber, VIP_AMBER)
+  assert.equal(claimVip(got.meta, T0), null)
+  assert.ok(claimVip(got.meta, T0 + DAY))
+
+  const idle = claimDailyGift(shopper(), T0).meta
+  assert.ok(shopAlert(idle, T0, true), 'free chest left')
+  assert.ok(!shopAlert(idle, T0, false))
+  const spent = buyShopChest(idle, 'wood', T0, 1, true).meta
+  assert.ok(!shopAlert(spent, T0, true))
+  assert.ok(shopAlert(winBattle(spent, 1, 0, T0).meta, T0, true), 'a pass tier to claim')
+  assert.ok(shopAlert({ ...spent, noAds: true }, T0, true), 'VIP amber')
+  assert.ok(shopAlert(spent, T0 + DAY, false), 'a new day')
 })
 
 test('near-miss revive throws every beetle back and the battle goes on', () => {

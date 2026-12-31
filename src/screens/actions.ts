@@ -1,4 +1,4 @@
-import type { Loot } from '../game/meta.ts'
+import type { ChestTier, Loot } from '../game/meta.ts'
 import type { ChampKind } from '../game/types.ts'
 import type { Save } from '../storage.ts'
 
@@ -10,6 +10,6 @@ export interface Actions {
   save: Save
   /** A rule that returns the new save, or null when refused. */
   act: (rule: (s: Save, now: number) => Save | null) => void
-  /** A rule that also hands something over: its loot is shown in a popup. */
-  take: (rule: (s: Save, now: number) => { meta: Save; loot: Loot } | null, title?: string) => void
+  /** A rule that also hands something over: its loot is shown in a popup, or as `chest` being opened. */
+  take: (rule: (s: Save, now: number) => { meta: Save; loot: Loot } | null, title?: string, chest?: ChestTier) => void
 }

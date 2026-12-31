@@ -68,15 +68,15 @@ export interface Meta {
   starterBought: boolean
   amberPackBought: boolean
   passPremium: boolean
-  /** Battles won on the Music Box pass, 0..20: each one opens a tier. */
-  passWins: number
+  /** Music Box pass points: wins and daily quests; every PASS_STEP opens a tier. */
+  passPoints: number
   passClaimed: Record<PassTrack, number[]>
-  /** Show the golden Chestnut Cannon (only once it has been earned). */
-  goldOn: boolean
+  /* cosmetics only: no skin changes a battle */
+  ownedSkins: SkinId[]
+  equippedCannonSkin: CannonSkin
+  equippedUnitSkin: UnitSkin
   /** Rewarded "2 hours of idle gears" used today. */
   afkQuick: { date: string; used: number }
-  /** Local date of the last free market gift. */
-  freeClaimedOn: string
 }
 
 /** What a chest, a gift or a purchase handed over, for the popup. */
@@ -85,7 +85,7 @@ export interface Loot {
   amber?: number
   shards?: [CardId, number][]
   unlocked?: CardId
-  chest?: ChestTier
+  chests?: ChestTier[]
   /** The golden cannon skin. */
   skin?: boolean
 }
@@ -96,6 +96,15 @@ export function dayKey(now: number) {
   const two = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 }
+
+/* ---------- skins ---------- */
+
+export const CANNON_SKINS = ['oak_default', 'cannon_red', 'cannon_snow', 'cannon_gold'] as const
+export const UNIT_SKINS = ['leaf_default', 'hat_autumn', 'hat_bronze'] as const
+export type CannonSkin = (typeof CANNON_SKINS)[number]
+export type UnitSkin = (typeof UNIT_SKINS)[number]
+export type SkinId = CannonSkin | UnitSkin
+const DEFAULT_SKINS: SkinId[] = ['oak_default', 'leaf_default']
 
 /* ---------- defaults and migration ---------- */
 
@@ -141,6 +150,14 @@ export function normalizeMeta(value: unknown, now: number): Meta {
 
   const claimedRaw = obj(raw.passClaimed)
   const tiers = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= PASS_TIERS))] : [])
+  // The golden cannon used to be an on/off switch.
+  const royal = tiers(claimedRaw.royal)
+  const hadSkins = Array.isArray(raw.ownedSkins) ? (raw.ownedSkins as unknown[]) : []
+  const ownedSkins = [...CANNON_SKINS, ...UNIT_SKINS].filter((id) =>
+    DEFAULT_SKINS.includes(id) || hadSkins.includes(id) || (id === 'cannon_gold' && royal.includes(PASS_TIERS)))
+  const wear = <T extends SkinId>(list: readonly T[], v: unknown, fallback: T) => list.find((id) => id === v && ownedSkins.includes(id)) ?? fallback
+  const oldGold = raw.equippedCannonSkin === undefined && raw.goldOn === true ? 'cannon_gold' : raw.equippedCannonSkin
+
   const quick = obj(raw.afkQuick).date === date ? int(obj(raw.afkQuick).used, 0, QUICK_PER_DAY) : 0
 
   return {
@@ -148,11 +165,13 @@ export function normalizeMeta(value: unknown, now: number): Meta {
     starterBought: raw.starterBought === true,
     amberPackBought: raw.amberPackBought === true,
     passPremium: raw.passPremium === true,
-    passWins: int(raw.passWins, 0, PASS_TIERS),
-    passClaimed: { free: tiers(claimedRaw.free), royal: tiers(claimedRaw.royal) },
-    goldOn: raw.goldOn === true,
+    // Saves from before points counted one tier per win.
+    passPoints: int(raw.passPoints, int(raw.passWins, 0, PASS_TIERS) * PASS_STEP, PASS_TIERS * PASS_STEP),
+    passClaimed: { free: tiers(claimedRaw.free), royal },
+    ownedSkins,
+    equippedCannonSkin: wear(CANNON_SKINS, oldGold, 'oak_default'),
+    equippedUnitSkin: wear(UNIT_SKINS, raw.equippedUnitSkin, 'leaf_default'),
     afkQuick: { date, used: quick },
-    freeClaimedOn: typeof raw.freeClaimedOn === 'string' ? raw.freeClaimedOn : '',
     gears: int(raw.gears, 0),
     amber: int(raw.amber, 3),
     musicShards: int(raw.musicShards, 0, AREAS),
@@ -195,7 +214,8 @@ export function questState(m: Meta, id: QuestId, now: number) {
 export function claimQuest<T extends Meta>(m: T, id: QuestId, now: number): T | null {
   if (!questState(m, id, now).ready) return null
   const q = questsToday(m, now)
-  return { ...m, gears: m.gears + QUESTS[id].gears, amber: m.amber + QUESTS[id].amber, dailyQuests: { ...q, claimed: [...q.claimed, id] } }
+  const paid = { ...m, gears: m.gears + QUESTS[id].gears, amber: m.amber + QUESTS[id].amber, dailyQuests: { ...q, claimed: [...q.claimed, id] } }
+  return addPassPoints(paid, QUEST_POINTS)
 }
 
 /* ---------- cards ---------- */
@@ -235,7 +255,7 @@ function grantCard<T extends Meta>(m: T, id: CardId): { meta: T; loot: Loot } {
     : apply(m, { shards: [[id, 20]] })
 }
 
-function apply<T extends Meta>(m: T, loot: Loot): { meta: T; loot: Loot } {
+export function apply<T extends Meta>(m: T, loot: Loot): { meta: T; loot: Loot } {
   const cards = { ...m.cards }
   for (const [id, n] of loot.shards ?? []) cards[id] = { ...cards[id], shards: cards[id].shards + n }
   return { meta: { ...m, gears: m.gears + (loot.gears ?? 0), amber: m.amber + (loot.amber ?? 0), cards }, loot }
@@ -299,7 +319,7 @@ export function openChest<T extends Meta>(m: T, slot: number, now: number, rush 
 /** Everything a victory hands out beyond its gears and Spring Piece. */
 export function winBattle<T extends Meta>(m: T, level: number, gears: number, now: number): { meta: T; chest: ChestTier | null } {
   const tier = chestFor(level)
-  const paid = bumpQuest({ ...m, gears: m.gears + gears, passWins: Math.min(PASS_TIERS, m.passWins + 1) }, ['win1', 'win3'], now)
+  const paid = bumpQuest(addPassPoints({ ...m, gears: m.gears + gears }, WIN_POINTS), ['win1', 'win3'], now)
   const stored = addChest(paid, tier)
   return { meta: stored ?? paid, chest: stored ? tier : null }
 }
@@ -345,48 +365,10 @@ export function claimLogin<T extends Meta>(m: T, now: number): { meta: T; loot: 
 }
 
 /** A gifted chest needs no waiting; with every slot taken it is opened on the spot. */
-function giftChest<T extends Meta>(m: T, tier: ChestTier, now: number): { meta: T; loot: Loot } {
+export function giftChest<T extends Meta>(m: T, tier: ChestTier, now: number): { meta: T; loot: Loot } {
   const stored = addChest(m, tier, now)
-  if (stored) return { meta: stored, loot: { chest: tier } }
+  if (stored) return { meta: stored, loot: { chests: [tier] } }
   return apply({ ...m, chestsOpened: m.chestsOpened + 1 }, rollLoot(m, tier))
-}
-
-/* ---------- the market: gears and amber only ---------- */
-
-export const OFFERS = [
-  { id: 'woodChest', gears: 150, amber: 0 },
-  { id: 'bronzeChest', gears: 0, amber: 8 },
-  { id: 'royalChest', gears: 0, amber: 22 },
-  { id: 'cannonShards', gears: 200, amber: 0 },
-  { id: 'soldierShards', gears: 200, amber: 0 },
-  { id: 'champShards', gears: 200, amber: 0 },
-  { id: 'amber', gears: 400, amber: 0 },
-] as const
-export type OfferId = (typeof OFFERS)[number]['id']
-
-/** A shard pack goes to the first locked card of its kind, then to the one in use. */
-export const shardTarget = (m: Meta, slot: Slot): CardId =>
-  CARD_GROUPS[slot].find((id) => m.cards[id].level === 0) ?? m.equipped[slot]
-
-export function offerRefusal(m: Meta, id: OfferId): 'gears' | 'amber' | 'slots' | 'max' | null {
-  const o = OFFERS.find((o) => o.id === id)!
-  if (m.gears < o.gears) return 'gears'
-  if (m.amber < o.amber) return 'amber'
-  if (id.endsWith('Chest') && !m.chestSlots.includes(null)) return 'slots'
-  if (id.endsWith('Shards') && m.cards[shardTarget(m, id.replace('Shards', '') as Slot)].level >= MAX_LEVEL) return 'max'
-  return null
-}
-
-export function buyOffer<T extends Meta>(m: T, id: OfferId): { meta: T; loot: Loot } | null {
-  if (offerRefusal(m, id)) return null
-  const o = OFFERS.find((o) => o.id === id)!
-  const paid = { ...m, gears: m.gears - o.gears, amber: m.amber - o.amber }
-  if (id === 'amber') return apply(paid, { amber: 5 })
-  if (id.endsWith('Chest')) {
-    const tier = id.replace('Chest', '') as ChestTier
-    return { meta: addChest(paid, tier)!, loot: { chest: tier } }
-  }
-  return apply(paid, { shards: [[shardTarget(m, id.replace('Shards', '') as Slot), 10]] })
 }
 
 /* ---------- rewarded ads: what each placement hands over ---------- */
@@ -415,34 +397,44 @@ export function claimQuickAfk<T extends Meta>(m: T, now: number): { meta: T; loo
   return apply({ ...m, afkQuick: { date: dayKey(now), used: QUICK_PER_DAY - left + 1 } }, { gears: afkRate(m) * QUICK_HOURS })
 }
 
-/* ---------- the free daily market gift ---------- */
+/* ---------- rewards ---------- */
 
 export type Reward = { gears: number } | { amber: number } | { shards: Slot; n: number } | { chest: ChestTier } | { skin: true }
 
-const FREE_GIFTS: Reward[] = [
-  { gears: 120 }, { shards: 'soldier', n: 6 }, { amber: 2 }, { shards: 'cannon', n: 6 }, { shards: 'champ', n: 6 },
-]
-/** Changes at the player's midnight. */
-export function freeGift(now: number): Reward {
-  const [y, mo, d] = dayKey(now).split('-').map(Number)
-  return FREE_GIFTS[(Date.UTC(y, mo - 1, d) / 86_400_000) % FREE_GIFTS.length]
-}
-export const canClaimFree = (m: Meta, now: number) => dayKey(now) > m.freeClaimedOn
+/** A shard reward goes to the first locked card of its kind, then to the one in use. */
+export const shardTarget = (m: Meta, slot: Slot): CardId =>
+  CARD_GROUPS[slot].find((id) => m.cards[id].level === 0) ?? m.equipped[slot]
 
 function give<T extends Meta>(m: T, r: Reward, now: number): { meta: T; loot: Loot } {
   if ('chest' in r) return giftChest(m, r.chest, now)
   if ('shards' in r) return apply(m, { shards: [[shardTarget(m, r.shards), r.n]] })
-  if ('skin' in r) return { meta: { ...m, goldOn: true }, loot: { skin: true } }
+  if ('skin' in r) {
+    const ownedSkins: SkinId[] = m.ownedSkins.includes('cannon_gold') ? m.ownedSkins : [...m.ownedSkins, 'cannon_gold']
+    return { meta: { ...m, ownedSkins, equippedCannonSkin: 'cannon_gold' }, loot: { skin: true } }
+  }
   return apply(m, r)
 }
 
-export function claimFree<T extends Meta>(m: T, now: number): { meta: T; loot: Loot } | null {
-  return canClaimFree(m, now) ? give({ ...m, freeClaimedOn: dayKey(now) }, freeGift(now), now) : null
+/** Several hand-overs shown as one. */
+export function mergeLoot(list: Loot[]): Loot {
+  const shards = new Map<CardId, number>()
+  for (const l of list) for (const [id, n] of l.shards ?? []) shards.set(id, (shards.get(id) ?? 0) + n)
+  const sum = (key: 'gears' | 'amber') => list.reduce((n, l) => n + (l[key] ?? 0), 0) || undefined
+  const chests = list.flatMap((l) => l.chests ?? [])
+  return {
+    gears: sum('gears'), amber: sum('amber'), shards: shards.size ? [...shards] : undefined,
+    chests: chests.length ? chests : undefined, unlocked: list.find((l) => l.unlocked)?.unlocked, skin: list.some((l) => l.skin) || undefined,
+  }
 }
 
 /* ---------- the Music Box pass ---------- */
 
 export const PASS_TIERS = 20
+export const PASS_STEP = 10
+export const WIN_POINTS = 10
+export const QUEST_POINTS = 5
+export const passTier = (m: Meta) => Math.min(PASS_TIERS, Math.floor(m.passPoints / PASS_STEP))
+const addPassPoints = <T extends Meta>(m: T, n: number): T => ({ ...m, passPoints: Math.min(PASS_TIERS * PASS_STEP, m.passPoints + n) })
 export type PassTrack = 'free' | 'royal'
 
 export function passReward(tier: number, track: PassTrack): Reward {
@@ -459,7 +451,7 @@ export function passReward(tier: number, track: PassTrack): Reward {
 
 export function passState(m: Meta, tier: number, track: PassTrack): 'locked' | 'premium' | 'ready' | 'claimed' {
   if (m.passClaimed[track].includes(tier)) return 'claimed'
-  if (tier > m.passWins) return 'locked'
+  if (tier > passTier(m)) return 'locked'
   return track === 'royal' && !m.passPremium ? 'premium' : 'ready'
 }
 
@@ -469,44 +461,48 @@ export function claimPass<T extends Meta>(m: T, tier: number, track: PassTrack, 
   return give({ ...m, passClaimed }, passReward(tier, track), now)
 }
 
-export const hasGoldSkin = (m: Meta) => m.passClaimed.royal.includes(PASS_TIERS)
+/** Every open tier at once; null when nothing is waiting. */
+export function claimAllPass<T extends Meta>(m: T, now: number): { meta: T; loot: Loot } | null {
+  let meta = m
+  const got: Loot[] = []
+  for (let tier = 1; tier <= passTier(m); tier++) {
+    for (const track of ['free', 'royal'] as const) {
+      const one = claimPass(meta, tier, track, now)
+      if (one) { meta = one.meta; got.push(one.loot) }
+    }
+  }
+  return got.length ? { meta, loot: mergeLoot(got) } : null
+}
 
 /* ---------- the store: what a paid product unlocks ---------- */
 
-export type ProductId = 'first_purchase' | 'no_ads_vip' | 'timber_pass' | 'amber_pack'
+export type GemSku = 'amber_80' | 'amber_200' | 'amber_550' | 'amber_1300'
+export type ZoneSku = 'zone_1' | 'zone_2' | 'zone_3' | 'zone_4' | 'zone_5'
+export type ProductId = 'first_purchase' | 'no_ads_vip' | 'timber_pass' | GemSku | ZoneSku
 export const STARTER_AMBER = 300
-export const AMBER_PACK = 100
 
-/** A consumable is never "owned". */
+/** A consumable is never "owned". Gem packs and zone offers are handled in game/shop.ts. */
 export const ownsProduct = (m: Meta, id: ProductId) =>
   id === 'first_purchase' ? m.starterBought : id === 'no_ads_vip' ? m.noAds : id === 'timber_pass' ? m.passPremium : false
 
+/** The three lasting products; consumables are granted in game/shop.ts. */
 export function grantPurchase<T extends Meta>(m: T, id: ProductId, now: number): { meta: T; loot: Loot } | null {
   if (ownsProduct(m, id)) return null
   if (id === 'no_ads_vip') return { meta: { ...m, noAds: true }, loot: {} }
   if (id === 'timber_pass') return { meta: { ...m, passPremium: true }, loot: {} }
-  if (id === 'amber_pack') {
-    const got = apply(m, { amber: AMBER_PACK * (m.amberPackBought ? 1 : 2) })
-    return { meta: { ...got.meta, amberPackBought: true }, loot: got.loot }
-  }
+  if (id !== 'first_purchase') return null
   const card = grantCard({ ...m, starterBought: true }, 'ember')
   const paid = apply(card.meta, { amber: STARTER_AMBER })
   const chest = giftChest(paid.meta, 'royal', now)
-  const shards = [...(card.loot.shards ?? []), ...(chest.loot.shards ?? [])]
-  return {
-    meta: chest.meta,
-    loot: {
-      ...chest.loot, unlocked: card.loot.unlocked, amber: STARTER_AMBER + (chest.loot.amber ?? 0),
-      shards: shards.length ? shards : undefined,
-    },
-  }
+  const loot = mergeLoot([card.loot, { amber: STARTER_AMBER }, chest.loot])
+  return { meta: chest.meta, loot }
 }
 
 /** Restore Purchases: only what lasts comes back, never the consumable part (amber, chest). */
 export function restorePurchases<T extends Meta>(m: T, ids: ProductId[]): { meta: T; restored: number } {
   let meta = m, restored = 0
   for (const id of new Set(ids)) {
-    if (id === 'amber_pack' || ownsProduct(meta, id)) continue
+    if ((id !== 'first_purchase' && id !== 'no_ads_vip' && id !== 'timber_pass') || ownsProduct(meta, id)) continue
     if (id === 'no_ads_vip') meta = { ...meta, noAds: true }
     else if (id === 'timber_pass') meta = { ...meta, passPremium: true }
     else {

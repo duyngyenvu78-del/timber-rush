@@ -1,6 +1,7 @@
 /**
  * The only door to money. Two modes:
- *  - sandbox (web): a 1.5s mock rewarded ad and a "no real money" purchase sheet, so the whole flow can be tried;
+ *  - sandbox (web): a 1.5s mock rewarded ad and a purchase that charges nothing, so the whole flow can be tried
+ *    (the shop's confirm sheet says so before anyone calls purchase);
  *  - SDK: the publisher plugs AdMob + Google Play Billing into AdProvider / BillingProvider with `plugStore`.
  * A native build with no SDK plugged in offers nothing, so a store release can never hand out paid goods for free.
  * What a reward or product actually gives lives in game/meta.ts.
@@ -20,7 +21,15 @@ export const PRODUCTS: Record<ProductId, Product> = {
   first_purchase: { sku: 'first_purchase', type: 'non_consumable', vnd: 25_000, usd: 0.99 },
   no_ads_vip: { sku: 'no_ads_vip', type: 'non_consumable', vnd: 119_000, usd: 4.99 },
   timber_pass: { sku: 'timber_pass', type: 'non_consumable', vnd: 199_000, usd: 9.99 },
-  amber_pack: { sku: 'amber_pack', type: 'consumable', vnd: 49_000, usd: 1.99 },
+  amber_80: { sku: 'amber_80', type: 'consumable', vnd: 25_000, usd: 0.99 },
+  amber_200: { sku: 'amber_200', type: 'consumable', vnd: 49_000, usd: 1.99 },
+  amber_550: { sku: 'amber_550', type: 'consumable', vnd: 119_000, usd: 4.99 },
+  amber_1300: { sku: 'amber_1300', type: 'consumable', vnd: 249_000, usd: 11.99 },
+  zone_1: { sku: 'zone_1', type: 'consumable', vnd: 49_000, usd: 1.99 },
+  zone_2: { sku: 'zone_2', type: 'consumable', vnd: 69_000, usd: 2.99 },
+  zone_3: { sku: 'zone_3', type: 'consumable', vnd: 99_000, usd: 3.99 },
+  zone_4: { sku: 'zone_4', type: 'consumable', vnd: 129_000, usd: 4.99 },
+  zone_5: { sku: 'zone_5', type: 'consumable', vnd: 199_000, usd: 7.99 },
 }
 
 /** Google's public TEST rewarded units. Replace every one with the publisher's own before release. */
@@ -31,6 +40,8 @@ export const PLACEMENTS = {
   trial_champion: TEST_UNIT,
   revive_knockback: TEST_UNIT,
   afk_quick_2h: TEST_UNIT,
+  shop_free_chest: TEST_UNIT,
+  market_reroll: TEST_UNIT,
 }
 export type PlacementId = keyof typeof PLACEMENTS
 
@@ -48,16 +59,17 @@ export interface BillingProvider {
 /* ---------- sandbox ---------- */
 
 export const SANDBOX_AD_MS = 1500
-export type SandboxRequest =
-  | { kind: 'ad'; placement: PlacementId; done: (ok: boolean) => void }
-  | { kind: 'iap'; sku: ProductId; done: (ok: boolean) => void }
+export interface SandboxRequest { placement: PlacementId; done: (ok: boolean) => void }
 
 let listener: ((r: SandboxRequest) => void) | null = null
 /** The overlay (ui/SandboxStore.tsx) registers here. */
 export function onSandbox(fn: ((r: SandboxRequest) => void) | null) { listener = fn }
 
-const ask = (r: { kind: 'ad'; placement: PlacementId } | { kind: 'iap'; sku: ProductId }) =>
-  new Promise<boolean>((done) => (listener ? listener({ ...r, done }) : done(false)))
+const ask = (placement: PlacementId) =>
+  new Promise<boolean>((done) => (listener ? listener({ placement, done }) : done(false)))
+
+/** Test links leave the stored account alone, like the save. */
+const testLink = typeof location !== 'undefined' && /[?&](play|loot|intro|auto|shop|shopTab)=/.test(location.search)
 
 /** Stands in for the store account, so Restore Purchases has something to find. */
 const ACCOUNT = 'timber-rush:sandbox-store'
@@ -70,18 +82,17 @@ function account(): ProductId[] {
   }
 }
 
-const sandboxAds: AdProvider = { showRewarded: (placement) => ask({ kind: 'ad', placement }) }
+const sandboxAds: AdProvider = { showRewarded: ask }
 const sandboxBilling: BillingProvider = {
   async purchase(sku) {
-    const ok = await ask({ kind: 'iap', sku })
-    if (ok && PRODUCTS[sku].type === 'non_consumable') {
+    if (PRODUCTS[sku].type === 'non_consumable' && !testLink) {
       try {
         localStorage.setItem(ACCOUNT, JSON.stringify([...new Set([...account(), sku])]))
       } catch {
         /* private mode */
       }
     }
-    return ok
+    return true
   },
   restore: async () => account(),
 }

@@ -4,12 +4,16 @@ import { AmberIcon, ArenaIcon, BackIcon, BookIcon, BoxIcon, CardsIcon, GearIcon,
 import { SPRING_PIECES } from '../data/story.ts'
 import { ArenaTab } from './ArenaTab.tsx'
 import { BookTab, CardsTab, WorkshopTab } from './tabs.tsx'
-import { ShopTab, useRestore } from './ShopTab.tsx'
+import { SHOP_TABS, ShopTab, useRestore, type ShopSection } from './ShopTab.tsx'
+import { ChestOpenModal } from './shop/ChestOpenModal.tsx'
+import { celebrate } from '../ui/juice.ts'
+import { shopAlert } from '../game/shop.ts'
+import { useNow } from '../ui/useNow.ts'
 import { SettingsModal } from '../ui/SettingsModal.tsx'
-import { billingAvailable } from '../monetization/hooks.ts'
+import { adsAvailable, billingAvailable } from '../monetization/hooks.ts'
 import { DailyModal, LootModal, QuestModal } from './rewards.tsx'
 import type { Actions, Trial } from './actions.ts'
-import type { Loot } from '../game/meta.ts'
+import type { ChestTier, Loot } from '../game/meta.ts'
 import { click } from '../audio.ts'
 import type { Key } from '../i18n/index.ts'
 import { loadSave, patchSave, writeSave } from '../storage.ts'
@@ -23,6 +27,12 @@ const TABS = [
 ] as const satisfies readonly { id: string; label: Key; icon: unknown }[]
 export type TabId = (typeof TABS)[number]['id']
 
+/** ?shopTab= (or ?shop=) opens the shop on that section. */
+const linked = () => {
+  const q = new URLSearchParams(location.search)
+  return SHOP_TABS.find((id) => id === (q.get('shopTab') ?? q.get('shop'))) ?? 'deals'
+}
+
 export function LobbyScreen({ tab, onTab, onExit, onReplayIntro, onFight }: {
   tab: TabId
   onTab: (tab: TabId) => void
@@ -33,9 +43,14 @@ export function LobbyScreen({ tab, onTab, onExit, onReplayIntro, onFight }: {
 }) {
   const { t } = useApp()
   const [modal, setModal] = useState<'settings' | 'daily' | 'quests' | null>(null)
-  const [got, setGot] = useState<{ loot: Loot; title?: string } | null>(null)
+  const [got, setGot] = useState<{ loot: Loot; title?: string; chest?: ChestTier } | null>(null)
+  const [section, setSection] = useState<ShopSection>(linked)
   const close = useCallback(() => setModal(null), [])
-  const closeLoot = useCallback(() => setGot(null), [])
+  // The rewards fly to the top bar as their popup goes.
+  const closeLoot = useCallback(() => {
+    if (got) celebrate(got.loot)
+    setGot(null)
+  }, [got])
   const [save, setSave] = useState(loadSave)
   const act = useCallback<Actions['act']>((rule) => {
     const next = rule(loadSave(), Date.now())
@@ -43,15 +58,18 @@ export function LobbyScreen({ tab, onTab, onExit, onReplayIntro, onFight }: {
     writeSave(next)
     setSave(next)
   }, [])
-  const take = useCallback<Actions['take']>((rule, title) => {
+  const take = useCallback<Actions['take']>((rule, title, chest) => {
     const result = rule(loadSave(), Date.now())
     if (!result) return
     writeSave(result.meta)
     setSave(result.meta)
-    setGot({ loot: result.loot, title })
+    setGot({ loot: result.loot, title, chest })
   }, [])
   const actions = { save, act, take }
   const restore = useRestore(actions)
+  // Also moves the dot on at midnight while the lobby stays open.
+  const now = useNow()
+  const alert = shopAlert(save, now, adsAvailable())
   const { gears, amber, springs } = save
   const count = springs.length
   // Fixed for this visit, so re-reading the save does not replay the flash.
@@ -66,7 +84,7 @@ export function LobbyScreen({ tab, onTab, onExit, onReplayIntro, onFight }: {
         <button className="round-btn back-btn" onClick={onExit} aria-label={t('backToTitle')} title={t('backToTitle')}><BackIcon /></button>
         {([['gears', gears, GearIcon], ['amber', amber, AmberIcon]] as const).map(([id, value, Icon]) => (
           <button key={id} className={`chip ${id}`} title={t('getMore', t(id))} aria-label={`${t(id)}: ${value}. ${t('getMore', t(id))}`}
-            onClick={() => { click(); onTab('shop') }}>
+            onClick={() => { click(); setSection('currency'); onTab('shop') }}>
             <Icon size="1.2em" />{value}<i aria-hidden="true">+</i>
           </button>
         ))}
@@ -80,7 +98,7 @@ export function LobbyScreen({ tab, onTab, onExit, onReplayIntro, onFight }: {
         {tab === 'arena' && (
           <ArenaTab {...actions} fitting={fresh} onFight={onFight} onDaily={() => setModal('daily')} onQuests={() => setModal('quests')} />
         )}
-        {tab === 'shop' && <ShopTab {...actions} />}
+        {tab === 'shop' && <ShopTab {...actions} section={section} onSection={setSection} />}
         {tab === 'cards' && <CardsTab {...actions} />}
         {tab === 'workshop' && <WorkshopTab {...actions} />}
         {tab === 'book' && <BookTab {...actions} />}
@@ -88,7 +106,7 @@ export function LobbyScreen({ tab, onTab, onExit, onReplayIntro, onFight }: {
 
       <nav>
         {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined}
+          <button key={id} className={`${tab === id ? 'on' : ''} ${id === 'shop' && alert ? 'alert' : ''}`} aria-current={tab === id ? 'page' : undefined}
             onClick={() => { click(); onTab(id) }}>
             <Icon size="1.7em" />
             <span>{t(label)}</span>
@@ -98,7 +116,9 @@ export function LobbyScreen({ tab, onTab, onExit, onReplayIntro, onFight }: {
 
       {modal === 'daily' && <DailyModal {...actions} onClose={close} />}
       {modal === 'quests' && <QuestModal {...actions} onClose={close} />}
-      {got && <LootModal loot={got.loot} title={got.title} onClose={closeLoot} />}
+      {got && (got.chest
+        ? <ChestOpenModal tier={got.chest} loot={got.loot} title={got.title} onClose={closeLoot} />
+        : <LootModal loot={got.loot} title={got.title} onClose={closeLoot} />)}
       {modal === 'settings' && (
         <SettingsModal onClose={close} onReplayIntro={onReplayIntro} onExit={onExit}>
           {billingAvailable() && <button className="row restore" onClick={restore.run}><span>{t('restore')}</span><b>↻</b></button>}

@@ -136,6 +136,17 @@ export const PassArt = () => <Art body={(p) => <>
   {shine('M13 39v11M11 30h10')}
 </>} />
 
+/** A drawstring sack with a gear stamped on it. */
+export const GearBagArt = ({ big = false }: { big?: boolean }) => <Art body={(p) => <>
+  {big && <circle fill={p(BRASS)} cx="50" cy="45" r="10" />}
+  <path fill={p(WOOD)} d="M22 22c-12 9-15 19-13 26 2 8 11 9 23 9s21-1 23-9c2-7-1-17-13-26z" />
+  <path fill={p(WOOD)} d="M24 21l-5-12 8 4 5-5 5 5 8-4-5 12z" />
+  <path fill={p(RED)} d="M21 19h22v6H21z" />
+  <path fill={p(BRASS)} d="M29 30h6l1 4 4-2 4 4-2 4 4 1v6l-4 1 2 4-4 4-4-2-1 4h-6l-1-4-4 2-4-4 2-4-4-1v-6l4-1-2-4 4-4 4 2z" transform="translate(32 42) scale(.82) translate(-32 -42)" />
+  <circle fill={p(WOOD)} cx="32" cy="42" r="4" />
+  {shine('M15 40c1-6 4-10 8-13')}
+</>} />
+
 /* ---------- the giant on the battle button ---------- */
 
 export function ChampIcon({ champ }: { champ: 'scarab' | 'turtle' | 'dragonfly' }) {

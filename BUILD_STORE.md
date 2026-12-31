@@ -46,7 +46,7 @@ plugStore({ ads: adMobProvider, billing: playBillingProvider })
 ```
 
 - `AdProvider.showRewarded(placement)` → `true` **chỉ khi** SDK báo người chơi đã nhận thưởng.
-- `BillingProvider.purchase(sku)` → `true` **chỉ khi** store xác nhận; phải `acknowledge` (gói vĩnh viễn) hoặc `consume` (`amber_pack`), nếu không Google tự hoàn tiền sau 3 ngày. Nên kiểm chứng hóa đơn ở máy chủ.
+- `BillingProvider.purchase(sku)` → `true` **chỉ khi** store xác nhận; phải `acknowledge` (gói vĩnh viễn) hoặc `consume` (`amber_*`, `zone_*`), nếu không Google tự hoàn tiền sau 3 ngày. Nên kiểm chứng hóa đơn ở máy chủ.
 - `BillingProvider.restore()` → danh sách SKU vĩnh viễn tài khoản đang sở hữu.
 - Khi có SDK thật, lấy giá bản địa hóa từ store thay cho giá gợi ý trong `priceLabel`.
 
@@ -58,7 +58,17 @@ plugStore({ ads: adMobProvider, billing: playBillingProvider })
 | `first_purchase` | một lần (non-consumable) | 25.000đ / $0.99 | Pháo Lửa Nung + 300 Hổ Phách + 1 Rương Hoàng Gia |
 | `no_ads_vip` | một lần | 119.000đ / $4.99 | Nhận thưởng không cần xem QC + nút ×2 tốc độ |
 | `timber_pass` | một lần (một mùa duy nhất) | 199.000đ / $9.99 | 20 mốc Hoàng Gia, mốc 20: Pháo Vàng |
-| `amber_pack` | tiêu hao (consumable) | 49.000đ / $1.99 | 100 Hổ Phách (lần đầu ×2) |
+| `amber_80` | tiêu hao (consumable) | 25.000đ / $0.99 | 80 Hổ Phách (lần đầu ×2, tính riêng từng mức) |
+| `amber_200` | tiêu hao | 49.000đ / $1.99 | 200 Hổ Phách (lần đầu ×2) |
+| `amber_550` | tiêu hao | 119.000đ / $4.99 | 550 Hổ Phách (lần đầu ×2) |
+| `amber_1300` | tiêu hao | 249.000đ / $11.99 | 1.300 Hổ Phách (lần đầu ×2) |
+| `zone_1` | tiêu hao (game chỉ bán một lần) | 49.000đ / $1.99 | Gói Vượt Khu 1: 1 Rương Hoàng Gia + 200 Hổ Phách + 500 Bánh Răng |
+| `zone_2` | tiêu hao | 69.000đ / $2.99 | 1 Rương Hoàng Gia + 300 Hổ Phách + 1.000 Bánh Răng |
+| `zone_3` | tiêu hao | 99.000đ / $3.99 | 1 Rương Hoàng Gia + 450 Hổ Phách + 1.800 Bánh Răng |
+| `zone_4` | tiêu hao | 129.000đ / $4.99 | 1 Rương Hoàng Gia + 600 Hổ Phách + 2.500 Bánh Răng |
+| `zone_5` | tiêu hao | 199.000đ / $7.99 | 1 Rương Hoàng Gia + 900 Hổ Phách + 4.000 Bánh Răng |
+
+Gói Vượt Khu hiện 24 giờ kể từ lúc thắng boss khu. Rương mua bằng Hổ Phách là vật phẩm ngẫu nhiên mua được bằng tiền: Google Play và App Store bắt buộc công bố tỷ lệ (đã có ở `Cửa Hàng → Tỷ lệ rương` và trên từng phiếu xác nhận), và một số nước (Bỉ, Hà Lan) hạn chế loại này.
 
 ### Ad Placement (AdMob → Rewarded)
 Trong `PLACEMENTS` đang là **ID thử nghiệm công khai của Google** (Android `ca-app-pub-3940256099942544/5224354917`, iOS `ca-app-pub-3940256099942544/1712485313`). Tạo ad unit riêng và thay hết trước khi phát hành.
@@ -70,6 +80,8 @@ Trong `PLACEMENTS` đang là **ID thử nghiệm công khai của Google** (Andr
 | `trial_champion` | Đấu Trường | Chuồn Chuồn / Rùa cấp ≥10, 1 trận | mỗi lần xem 1 trận |
 | `revive_knockback` | thua sát nút (địch còn ≤40%) | đẩy lùi toàn bộ địch | 1 lần/trận |
 | `afk_quick_2h` | Xưởng Gỗ | 2 giờ Bánh Răng treo máy | 2 lần/ngày |
+| `shop_free_chest` | Cửa Hàng → Rương | 1 Rương Gỗ | 1 lần/ngày |
+| `market_reroll` | Cửa Hàng → Chợ | làm mới Chợ Ngày lần 2 | 1 lần/ngày |
 
 ## 4. Ký và xuất `app-release.aab`
 Tạo keystore **ngoài thư mục repo**, sao lưu cẩn thận (mất là không cập nhật được app nếu không dùng Play App Signing):

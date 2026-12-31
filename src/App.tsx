@@ -24,6 +24,9 @@ const testLoot = query.get('loot') === '1'
 /** ?splash=1 holds the splash on screen until tapped and leaves the save untouched at start-up. */
 const previewSplash = query.get('splash') === '1'
 
+/** ?shopTab= (or ?shop=) goes straight to the shop; storage.ts keeps such a visit out of the save. */
+const shopLink = query.has('shopTab') || query.has('shop')
+
 type Screen = 'splash' | 'gate' | 'intro' | 'lobby' | 'battle'
 const start: Screen = previewIntro ? 'intro' : 'gate'
 interface Battle { level: number; loot: boolean; test: boolean; run: number; trial?: Trial }
@@ -53,10 +56,10 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
   const [lang, setLang] = useState<Lang>(startLang)
   const [sound, setSoundState] = useState(initial.sound)
   const [screen, setScreen] = useState<Screen>(
-    testBattle ? 'battle' : query.get('skipSplash') === '1' && !previewSplash ? start : 'splash',
+    testBattle ? 'battle' : shopLink ? 'lobby' : query.get('skipSplash') === '1' && !previewSplash ? start : 'splash',
   )
   const [battle, setBattle] = useState<Battle>(testBattle ?? { level: 1, loot: false, test: false, run: 0 })
-  const [tab, setTab] = useState<TabId>('arena')
+  const [tab, setTab] = useState<TabId>(shopLink ? 'shop' : 'arena')
   const [afterIntro, setAfterIntro] = useState<'gate' | 'lobby'>('lobby')
 
   const [languageMode, setMode] = useState<LangMode>(initial.languageMode)

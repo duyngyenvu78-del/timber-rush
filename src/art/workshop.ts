@@ -7,7 +7,7 @@ import { ball, block, darken, ellipsePath, gear, gloss, glow, lighten, paint, pl
 import { musicBox, springPiece } from './characters.ts'
 import { dust } from './scenes.ts'
 import { bakeBoss, bakeTroops, put, type Sprite, type Troops } from '../render/art.ts'
-import type { CardId, ChestTier } from '../game/meta.ts'
+import { UNIT_SKINS, type CannonSkin, type CardId, type ChestTier, type SkinId, type UnitSkin } from '../game/meta.ts'
 import type { BossKind } from '../game/types.ts'
 
 /** 0 broken · 1 repaired oak · 2 painted · 3 gilded. */
@@ -207,6 +207,22 @@ export const chestArt = (tier: ChestTier | null, ready: boolean) => (x: Ctx, w: 
 
 let baked: Troops | null = null
 const troops = () => (baked ??= bakeTroops(3))
+
+/** The shop's preview of a skin: the cannon that wears it, or a soldier in that hat. */
+const dressed = new Map<string, Troops>()
+export const skinArt = (id: SkinId) => (x: Ctx, w: number, h: number) => {
+  const unit = (UNIT_SKINS as readonly string[]).includes(id)
+  let t = dressed.get(id)
+  if (!t) dressed.set(id, (t = bakeTroops(3, unit ? { unit: id as UnitSkin } : { cannon: id as CannonSkin })))
+  if (unit) {
+    framed(x, w, h, 36, 15)
+    put(x, t.soldier, 0, 0)
+    return
+  }
+  framed(x, w, h, 82, 8)
+  put(x, t.carriage, 0, 0)
+  put(x, t.barrel.chestnut, 0, 6)
+}
 
 /** Fits `height` sprite units into the canvas with the anchor `drop` units below the middle. */
 function framed(x: Ctx, w: number, h: number, height: number, drop: number) {

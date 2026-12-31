@@ -482,13 +482,14 @@ nav button span, .features span, .area-sign { max-width: 100%; }
 .mini.gold.big { min-height: max(46px, 3rem); font-size: 1.3rem; border-radius: 1rem; }
 .mini.pass-open { margin-top: auto; }
 .item.stack > .pass-open + .mini, .item.stack > .pass-open + .owned { margin-top: .4rem; }
+.shop .warn { font-size: .72rem; }
 .product .art, .gems .art { width: 4rem; height: 4rem; }
 .gems strong, .item.stack strong { font: 800 1.35rem/1.1 var(--head); color: #b4500d; }
 .gems em { position: absolute; left: -2px; top: -2px; padding: .05rem .5rem; font: 800 .66rem var(--body); font-style: normal; color: #fff; background: var(--lacquer); border: 2px solid var(--brass); border-radius: 1rem 0 .8rem 0; white-space: nowrap; }
 .market-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .market-head span { font-size: .78rem; font-weight: 800; padding: .05rem .55rem; border-radius: 1rem; background: #fff8ea; border: 1px solid var(--brass); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .item.gift .art { width: 2.8rem; height: 2.8rem; }
-.item.stack > .price { font-size: .82rem; }
+.item.stack > .price { font-size: .82rem; gap: .25rem; }
 
 /* Cards: three upright tiles a group */
 .trio .card { min-width: 0; flex-direction: column; align-items: stretch; gap: .25rem; padding: .35rem .3rem .45rem; text-align: center; }
@@ -557,3 +558,109 @@ nav button span, .features span, .area-sign { max-width: 100%; }
 .bevel.brick { background: linear-gradient(#b8674a, #94452f 55%, #723021); }
 .pause-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 @media (prefers-reduced-motion: reduce) { .scarab-btn.ready { animation: none; } }
+
+/* ---------- shop: section chips, chest counter, market, skins ---------- */
+.subtabs {
+  position: sticky; top: -.6rem; z-index: 3; display: flex; gap: .25rem; margin: 0 -.3rem; padding: .3rem; overflow-x: auto;
+  border-radius: 2rem; background: linear-gradient(#b57c48, var(--table)); border: 2px solid var(--brass); box-shadow: 0 3px 0 var(--line);
+}
+.subtabs button {
+  flex: 1 0 auto; min-height: 40px; padding: 0 .55rem; border-radius: 2rem; font: 800 .82rem var(--head); white-space: nowrap;
+  color: #fff4df; text-shadow: 0 1px 1px var(--ink); border: 2px solid transparent;
+}
+.subtabs button[aria-selected='true'] { color: #a94a0a; text-shadow: none; background: linear-gradient(#fffaf0, #ffdf9c); border-color: var(--brass); box-shadow: 0 2px 0 var(--line), inset 0 2px 0 #fff; }
+nav button { position: relative; }
+nav button.alert::after { content: ''; position: absolute; right: 18%; top: 4px; width: .8rem; height: .8rem; border-radius: 50%; background: #e8352a; border: 2px solid var(--parchment); box-shadow: 0 1px 2px var(--ink); }
+.gift-what { display: flex; align-items: center; gap: .2rem; font-weight: 800; }
+.gift-what svg, .gift .mini svg { color: #b7801c; }
+.item.stack .perk { font-weight: 800; color: #9a4a0c; }
+.item.stack > .vip-claim { margin-top: auto; }
+.item.hero.zone { background: linear-gradient(135deg, #2f5a48, #4f7a52 50%, #b98a2c); }
+.zone h3 { padding-right: 0; margin-top: .9rem; }
+.ribbon-tag.timer { font-variant-numeric: tabular-nums; }
+.item.royal { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: .5rem .6rem; background: linear-gradient(#fff6d0, #f5dc9c); border-width: 3px; }
+.royal > .art { width: 4.4rem; height: 4.4rem; grid-row: 1; }
+.royal > div { grid-column: 2 / -1; display: flex; flex-direction: column; gap: .25rem; }
+.royal > .mini { min-height: max(46px, 3rem); gap: .35rem; font-size: .95rem; }
+.royal > .open-1 { grid-column: 1 / 3; }
+.royal > .open-10 { grid-column: 3; }
+.open-10 em { position: absolute; right: .1rem; top: -.55rem; padding: 0 .35rem; font: 800 .66rem var(--body); color: #fff; background: var(--lacquer); border: 1px solid var(--brass); border-radius: 1rem; }
+.pity-note { font-weight: 800; font-size: .76rem; color: #7a3a86; }
+.pity-bar i { background: linear-gradient(#c9a0ef, #8b55c4); }
+.market .pic, .skin-tile .pic { display: grid; place-items: center; align-self: center; width: 100%; height: 3.4rem; }
+.market .pic svg { color: #b7801c; }
+.item.stack.offer { padding-top: .55rem; }
+.item.stack.offer h3 { font-size: .72rem; }
+.item.stack.offer strong { font-size: 1.05rem; }
+.item.stack.offer.sold { opacity: .62; }
+.offer .off { position: absolute; right: -2px; top: -2px; margin: 0; padding: .05rem .4rem; font: 800 .66rem var(--body); font-style: normal; color: #fff; background: var(--lacquer); border: 2px solid var(--brass); border-radius: 0 1rem 0 .8rem; }
+.reroll { display: flex; justify-content: center; gap: .5rem; }
+.reroll .mini { min-width: 8rem; gap: .35rem; padding: 0 .9rem; }
+.tag { min-height: 1.2rem; padding: 0 .55rem; border-radius: 1rem; font: 800 .7rem/1.2rem var(--body); color: #fff; white-space: nowrap; }
+.tag.popular { background: var(--sage); }
+.tag.saver { background: #8b55c4; }
+.gems-grid .gems { padding-top: 1rem; }
+.skin-tile .pic { height: 4.6rem; border-radius: .8rem; background: radial-gradient(#fff6dc, #e9d2a6); border: 2px solid var(--line); }
+.item.stack.skin-tile.in-use { border-color: var(--sage); background: linear-gradient(#f6fae9, #dfe9cb); box-shadow: 0 0 0 2px var(--sage), 0 3px 0 rgba(90,52,25,.45); }
+.skin-tile .mini { white-space: normal; line-height: 1.15; }
+.trio .skin-tile .mini { font-size: .68rem; padding: .1rem .15rem; }
+.mini.price svg { flex: none; }
+.shop-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: auto; padding-top: .3rem; }
+.shop-foot button { min-height: 40px; padding: .2rem .9rem; border-radius: 2rem; font-size: .76rem; font-weight: 800; background: #fff8ea; border: 2px solid var(--brass); box-shadow: 0 2px 0 var(--line); }
+
+/* confirm sheet and odds */
+.fine { font-size: .78rem; }
+.confirm .loot li span:not(.pic) { font-size: .9rem; line-height: 1.3; }
+.confirm .loot svg { flex: none; color: var(--amber); }
+.sandbox-note { padding: .3rem .6rem; border-radius: .7rem; background: #fbe0d8; font-size: .82rem; }
+.cta:disabled { cursor: default; filter: grayscale(.8); opacity: .65; }
+.confirm .link { min-height: 40px; margin-top: -.3rem; }
+.modal .pity { font-weight: 800; color: #7a3a86; }
+.odds { width: 100%; border-collapse: collapse; font-size: .76rem; background: #fffaf0; }
+.odds th, .odds td { padding: .12rem .5rem; border: 1px solid rgba(217,164,65,.6); text-align: left; font-weight: 800; }
+.odds td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.odds .sub th { padding-left: 1.2rem; font-weight: 600; }
+.odds-sheet section { display: flex; flex-direction: column; gap: .25rem; }
+
+/* pass */
+.pass-bar i { background: linear-gradient(#a9c9a2, #5f8a5c); }
+.pass-actions { display: flex; justify-content: center; gap: .6rem; }
+.pass-actions .mini { min-width: 8rem; min-height: max(42px, 2.7rem); }
+.pass li.last .cell { border-width: 3px; }
+.pass li.last .cell.royal { background: linear-gradient(#fff6b0, #ffc93c); border-color: #b9791f; box-shadow: 0 0 12px 2px rgba(255,200,50,.85); opacity: 1; }
+
+/* chest opening */
+.chest-open { align-items: stretch; }
+.chest-open h2 { font-size: 1.2rem; }
+.skip-open { flex: none; }
+.chest-stage { position: relative; height: 9rem; display: grid; place-items: center; }
+.chest-stage canvas { position: relative; width: 11rem; height: 100%; }
+.chest-stage.shake canvas { animation: rattle .3s linear infinite; }
+.chest-stage .rays { position: absolute; left: 50%; top: 50%; width: 15rem; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; opacity: 0;
+  background: repeating-conic-gradient(rgba(255,205,60,.75) 0 10deg, transparent 10deg 30deg); mask-image: radial-gradient(closest-side, #000 30%, transparent); }
+.chest-stage.burst .rays { animation: burst .45s ease-out both; }
+.chest-stage.cards .rays { opacity: .55; animation: turn 9s linear infinite; }
+.chest-stage.burst::after { content: ''; position: absolute; inset: -1rem; border-radius: 50%; background: radial-gradient(closest-side, #fffbe0, rgba(255,224,110,.7) 45%, transparent); animation: flash .45s ease-out both; }
+@keyframes rattle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg) translateX(-5px); } 75% { transform: rotate(9deg) translateX(5px); } }
+@keyframes burst { from { opacity: 1; scale: .2; } to { opacity: .8; scale: 1.1; } }
+@keyframes flash { from { opacity: 0; scale: .2; } 40% { opacity: 1; } to { opacity: 0; scale: 1.5; } }
+.flips { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.flips li { width: calc((100% - .8rem) / 3); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: .1rem; padding: .3rem .2rem; text-align: center; background: #fffaf0; border: 2px solid var(--brass); border-radius: .8rem; box-shadow: 0 3px 0 rgba(90,52,25,.45); animation: flip .4s ease-out backwards; }
+.flips.instant li { animation: none; }
+.flips .pic { display: grid; place-items: center; width: 100%; height: 3rem; }
+.flips .gears svg { color: #b7801c; } .flips .amber svg { color: var(--amber); }
+.flips small { font-size: .68rem; font-weight: 800; line-height: 1.15; }
+.flips b { color: var(--lacquer); }
+@keyframes flip { from { opacity: 0; transform: rotateY(90deg) scale(.8); } }
+
+/* rewards flying to the top bar */
+.fly, .gain { position: absolute; left: 0; top: 0; z-index: 12; pointer-events: none; }
+.fly { display: block; font-size: 0; filter: drop-shadow(0 2px 2px rgba(60,28,8,.5)); }
+.fly svg { width: 1.6rem; height: 1.6rem; fill: #ffe27a; }
+.fly.gears, .gain.gears { color: #a86c0c; } .fly.amber, .gain.amber { color: #d9610f; }
+.gain { font: 800 1.1rem var(--head); -webkit-text-stroke: 4px var(--parchment); paint-order: stroke fill; white-space: nowrap; animation: gain 1.1s ease-out both; }
+@keyframes gain { from { transform: translate(-50%, 0) scale(.6); opacity: 0; } 20% { transform: translate(-50%, 1rem) scale(1.2); opacity: 1; } to { transform: translate(-50%, 2.2rem) scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .chest-stage canvas, .chest-stage .rays, .flips li { animation: none !important; } }
+/* Canvases size themselves to their box, never the other way round. */
+.market .pic, .skin-tile .pic { position: relative; flex: none; overflow: hidden; }
+.market .pic .scene, .skin-tile .pic .scene { position: absolute; inset: 0; }

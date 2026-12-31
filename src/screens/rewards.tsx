@@ -23,7 +23,9 @@ export function LootModal({ loot, title, onClose }: { loot: Loot; title?: string
         ))}
         {loot.unlocked && <li><span className="pic"><SceneCanvas draw={cardArt(loot.unlocked)} /></span><span>{t('gotCard', t(`card_${loot.unlocked}`))}</span></li>}
         {loot.skin && <li><span className="pic"><SceneCanvas draw={cardArt('chestnut')} /></span><span>{t('skinGold')}</span></li>}
-        {loot.chest && <li><span className="pic"><SceneCanvas draw={chestArt(loot.chest, false)} /></span><span>{t(`chest_${loot.chest}`)}</span><b>+1</b></li>}
+        {loot.chests?.map((tier, i) => (
+          <li key={i}><span className="pic"><SceneCanvas draw={chestArt(tier, false)} /></span><span>{t(`chest_${tier}`)}</span><b>+1</b></li>
+        ))}
       </ul>
       <button className="cta" onClick={() => { click(); onClose() }}>{t('ok')}</button>
     </Modal>

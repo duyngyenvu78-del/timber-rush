@@ -3,8 +3,9 @@ import { deviceHints, offlineGuess, type LangMode } from './i18n/auto.ts'
 import { asCountry } from './i18n/geo.ts'
 import { LEVELS, springFor } from './game/levels.ts'
 import { normalizeMeta, winBattle, type ChestTier, type Meta } from './game/meta.ts'
+import { normalizeShop, openZoneOffer, type ShopState } from './game/shop.ts'
 
-export interface Save extends Meta {
+export interface Save extends Meta, ShopState {
   seenIntro: boolean
   /** The language last shown; in manual mode, the player's pick. */
   lang: Lang
@@ -27,8 +28,8 @@ export interface Save extends Meta {
 }
 
 const KEY = 'timber-rush:v1'
-/** Test links (?play, ?loot, ?intro, ?auto) read the real save but keep their changes in memory. */
-const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|auto)=/.test(location.search)
+/** Test links (?play, ?loot, ?intro, ?auto, ?shop, ?shopTab) read the real save but keep their changes in memory. */
+export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|auto|shop|shopTab)=/.test(location.search)
 let memory: string | null = null
 const read = () => memory ?? localStorage.getItem(KEY)
 
@@ -43,8 +44,10 @@ export function loadSave(now = Date.now()): Save {
     ? [...new Set<number>(raw.springs.filter((n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 5))]
     : []
   const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback)
+  const meta = normalizeMeta(raw, now)
   return {
-    ...normalizeMeta(raw, now),
+    ...meta,
+    ...normalizeShop(raw, meta, now),
     springs,
     musicShards: springs.length,
     springsSeen: Number.isInteger(raw.springsSeen) ? Math.min(Math.max(raw.springsSeen as number, 0), springs.length) : 0,
@@ -82,6 +85,8 @@ export function recordWin(level: number, gears: number, now = Date.now()): Chest
   const area = springFor(level)
   const springs = area && !save.springs.includes(area) ? [...save.springs, area] : save.springs
   const { meta, chest } = winBattle(save, level, gears, now)
-  writeSave({ ...meta, springs, musicShards: springs.length, level: Math.max(save.level, Math.min(level + 1, LEVELS.length)) })
+  const next = { ...meta, springs, musicShards: springs.length, level: Math.max(save.level, Math.min(level + 1, LEVELS.length)) }
+  // Winning an area for the first time starts its 24h offer.
+  writeSave(openZoneOffer(next, now) ?? next)
   return chest
 }
