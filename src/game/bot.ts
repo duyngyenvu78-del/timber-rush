@@ -1,6 +1,7 @@
 /** A plain autopilot: drives ?auto=1 and the balance tests. */
 import { CANNON_MAX, CANNON_MIN, CANNON_Y, RED_Y, W, type Gate, type Input, type State } from './types.ts'
 import { chargeBonus, gateLocked } from './sim.ts'
+import { find, gateAt, windAt } from './mechanics.ts'
 
 const worth = (g: Gate) =>
   g.op === 'mul' ? g.n : g.op === 'add' ? 1.6 : g.op === 'charge' ? 2.5 + chargeBonus(g.charge) : 1.4
@@ -19,10 +20,16 @@ export function botInput(s: State): Input {
   // Now and then visit a support gate too.
   const support = good.find((g) => g.op === 'fire' || g.op === 'ice' || g.op === 'brass')
   const aim = support && s.time % 6 < 2 ? support : best
+  /** Where a gate will be by the time a soldier fired now reaches it. */
+  const ahead = (g: Gate) => gateAt(s.level, g.id, s.time + (CANNON_Y - 44 - g.y) / 98).x
   if (aim) {
-    // Lead a sliding gate by the time a soldier needs to reach it.
-    const eta = (CANNON_Y - 44 - aim.y) / 98
-    target = aim.amp ? aim.baseX + Math.sin((s.time + eta) * (aim.speed ?? 1) + (aim.phase ?? 0)) * aim.amp : aim.x
+    target = ahead(aim)
+    // Aim into the wind by as much as it will carry a soldier on the way up.
+    const wind = find(s.level.mechanics, 'crossWind')
+    if (wind && aim.y < wind.y + wind.h / 2) {
+      const reach = s.time + (CANNON_Y - 44 - wind.y) / 98
+      target -= windAt(wind, reach).push * (Math.min(wind.h, wind.y + wind.h / 2 - aim.y) / 98)
+    }
   }
   const lane = s.warnings.find((w) => w.type === 'kami')
   if (lane) target = lane.x
@@ -31,8 +38,7 @@ export function botInput(s: State): Input {
   for (const g of s.gates) {
     // One above the beetle being shot at never gets in the way.
     if (g.op !== 'sub' || (threat && threat.y > g.y)) continue
-    const eta = (CANNON_Y - 44 - g.y) / 98
-    const at = g.amp ? g.baseX + Math.sin((s.time + eta) * (g.speed ?? 1) + (g.phase ?? 0)) * g.amp : g.x
+    const at = ahead(g)
     const half = g.w / 2 + 12
     if (Math.abs(target - at) >= half) continue
     const left = at - half, right = at + half

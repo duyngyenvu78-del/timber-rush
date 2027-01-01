@@ -5,6 +5,7 @@
 import { isCannon, isChampId, isSoldier } from './arsenal.ts'
 import type { CannonKind, ChampKind, SoldierKind } from './types.ts'
 import type { Loadout } from './sim.ts'
+import { ACT_SIZE } from './levels.ts'
 
 export type CardId = CannonKind | SoldierKind | ChampKind
 export type Slot = 'cannon' | 'soldier' | 'champ'
@@ -15,7 +16,7 @@ export const CARD_GROUPS = {
 } as const satisfies Record<Slot, readonly CardId[]>
 export const CARD_IDS: CardId[] = Object.values(CARD_GROUPS).flat()
 export const slotOf = (id: CardId): Slot => (isCannon(id) ? 'cannon' : isSoldier(id) ? 'soldier' : 'champ')
-export const MAX_LEVEL = 15
+export const MAX_LEVEL = 20
 
 /** level 0 = still locked. */
 export interface Card { level: number; shards: number }
@@ -324,15 +325,16 @@ export function winBattle<T extends Meta>(m: T, level: number, gears: number, no
   return { meta: stored ?? paid, chest: stored ? tier : null }
 }
 
-/** Shards each equipped card earns the first time a level falls. */
+/** Shards each equipped card earns the first time a level falls; more from Act 2, where levels cost more. */
 export const FIRST_CLEAR_SHARDS = 3
+export const ACT2_CLEAR_SHARDS = 6
 
 /**
  * The free path to the card levels the battle curve expects (Lv.2 by area 2, Lv.5 by area 5): moving forward trains
  * the cards in use, with no chest timer, purchase or replay needed.
  */
-export const trainEquipped = <T extends Meta>(m: T): T =>
-  apply(m, { shards: Object.values(m.equipped).map((id): [CardId, number] => [id, FIRST_CLEAR_SHARDS]) }).meta
+export const trainEquipped = <T extends Meta>(m: T, level = 1): T =>
+  apply(m, { shards: Object.values(m.equipped).map((id): [CardId, number] => [id, level > ACT_SIZE ? ACT2_CLEAR_SHARDS : FIRST_CLEAR_SHARDS]) }).meta
 
 /* ---------- workshop and idle gears ---------- */
 

@@ -116,7 +116,7 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
       </nav>
 
       {modal === 'map' && (
-        <ChapterMapModal level={save.level} springs={save.springs} onClose={close} onPlay={(level) => { close(); onFight(level) }} />
+        <ChapterMapModal level={save.level} springs={save.springs} actSeals={save.actSeals} onClose={close} onPlay={(level) => { close(); onFight(level) }} />
       )}
       {modal === 'daily' && <DailyModal {...actions} onClose={close} />}
       {modal === 'quests' && <QuestModal {...actions} onClose={close} />}

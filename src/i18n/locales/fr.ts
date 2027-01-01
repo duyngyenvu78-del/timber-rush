@@ -11,7 +11,7 @@ const locale: Locale = {
     tagline: "Armée de bois · Reprenez la Boîte à musique",
     featGates: "Portes ×",
     featGiants: "3 Géants",
-    featAreas: "5 Zones",
+    featAreas: '{n} zones',
     enter: "JOUER",
     sound: "Son",
     soundOn: "Oui",
@@ -79,7 +79,7 @@ const locale: Locale = {
     workLead: "Réparez chaque objet : l’atelier produit plus vite.",
     bookLead: "Les pages du vieux fabricant de jouets.",
     bookStory: "L’histoire",
-    bookAreas: "5 zones",
+    bookAreas: '{n} zones',
     bookFoes: "Ennemis",
     bookHere: "Vous êtes ici",
     bookLocked: "Pas atteint",
@@ -149,7 +149,7 @@ const locale: Locale = {
     need_amber: "Pas assez d’ambre",
     need_max: "Déjà au maximum",
     bookPieces: "Collection de ressorts {n}/5",
-    bookBosses: "5 boss",
+    bookBosses: '{n} boss',
     unmet: "Pas encore vu",
     fromLevel: "Apparaît au niveau {n}",
     foe_enemy: "Scarabée éclaireur",
@@ -229,6 +229,12 @@ const locale: Locale = {
     skinHats: 'Chapeaux des soldats', skinNote: 'Les skins ne changent que l’apparence.', buy: 'Acheter', fromPass: 'Palier 20 du pass',
     skin_oak_default: 'Chêne classique', skin_cannon_red: 'Laque rouge', skin_cannon_snow: 'Givre et neige', skin_cannon_gold: 'Or royal',
     skin_leaf_default: 'Chapeau feuille verte', skin_hat_autumn: 'Chapeau d’automne', skin_hat_bronze: 'Chapeau de bronze',
+    windSeal: "Sceau du Vent",
+    boss_mantis: "Mante de verre", boss_mantisd: "Combat en lançant des kamikazes.",
+    boss_termite: "Termite de fer", boss_termited: "Bouclier tournant et toiles sur vos portes.",
+    boss_koi: "Carpe cuirassée", boss_koid: "Bouclier tournant et charges kamikazes.",
+    boss_spore: "Seigneur Champignon", boss_spored: "Toiles et kamikazes à la fois.",
+    boss_miller: "Général du Moulin", boss_millerd: "Bouclier, toiles et kamikazes réunis.",
   },
   story: {
     "title": "L’atelier de jouets d’automne",
@@ -243,15 +249,32 @@ const locale: Locale = {
       "L’étagère aux pots",
       "La gouttière du jardin",
       "La forge de cuivre",
-      "Le grenier royal"
+      "Le grenier royal",
+      "La Serre",
+      "Vieille Librairie",
+      "Étang des Koïs",
+      "Bois aux Champignons",
+      "Tour du Moulin"
     ],
     "areaNotes": [
       "La sciure est encore tiède. Les premiers scarabées grimpent aux pieds de la table.",
       "La terre humide et les racines abritent les fouisseurs.",
       "L’eau emporte tout : visez bien.",
       "Le cuivre rougi où le Roi forge les armures.",
-      "Un trône vermoulu garde le dernier ressort."
+      "Un trône vermoulu garde le dernier ressort.",
+      "Une serre venteuse : les feuilles annoncent le sens du vent.",
+      "De vieux livres empilés ; une étagère s’allume avant de surgir.",
+      "Des lanternes sur l’étang et un pont de nénuphars.",
+      "Des champignons lumineux font rebondir les soldats.",
+      "Les ailes tournent et les portes changent de place en rythme."
     ],
+    "act2": {
+      "title": "Acte 2 : le Jardin des Vents",
+      "frames": [
+        "La boîte à musique chante à nouveau, et la brise ouvre le Jardin des Vents.",
+        "Mais quelqu’un manipulait le Roi Scarabée : le Seigneur des Ressorts ! Reprenez les 5 Sceaux du Vent."
+      ]
+    },
     "giants": [
       {
         "id": "beetle",

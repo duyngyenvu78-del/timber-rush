@@ -15,6 +15,7 @@
     "shots:shop": "node scripts/shots-shop.mjs",
     "test": "node scripts/test-core.mjs",
     "balance": "node scripts/balance.mjs",
+    "validate:levels": "node scripts/validate-levels.mjs",
     "qa:release": "node scripts/qa-release.mjs"
   },
   "dependencies": {

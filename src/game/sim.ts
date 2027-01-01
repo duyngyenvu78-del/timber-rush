@@ -6,6 +6,7 @@ import {
 } from './types.ts'
 import { getLevel } from './levels.ts'
 import { CANNONS, CHAMPS, COVER_DEPTH, COVER_W, SOLDIERS, cardMods } from './arsenal.ts'
+import { bridgeX, find, gateAt, ledgeAt, mechanicWalls, windAt } from './mechanics.ts'
 
 const MUZZLE_Y = CANNON_Y - 44
 const BOSS_Y = 262
@@ -71,7 +72,7 @@ export function createState(def: LevelDef | number, loadout: Loadout = {}): Stat
   return {
     level, phase: 'play', time: 0, units: [],
     gates: level.gates.map((g, id) => ({ ...g, id, baseX: g.x, pulse: 0, charge: g.op === 'add' || g.op === 'sub' || g.op === 'charge' ? g.n : 0, cool: 0 })),
-    walls: level.walls.map((w) => ({ ...w, baseX: w.x, hp: w.hp ?? Infinity, max: w.hp ?? Infinity })),
+    walls: [...level.walls, ...mechanicWalls(level.mechanics)].map((w) => ({ ...w, baseX: w.x, hp: w.hp ?? Infinity, max: w.hp ?? Infinity, dx: 0 })),
     spawners: level.spawners.map((s) => ({ ...s, t: s.delay, recoil: 0, stun: 0 })),
     boss: level.boss ? {
       ...level.boss, x: W / 2, y: BOSS_Y, max: level.boss.hp, t: 0, fireT: 3,
@@ -138,7 +139,7 @@ export function spawn(s: State, kind: UnitKind, x: number, y: number, from?: Uni
   const unit: Unit = {
     id: s.nextId++, kind, team, x: clamp(x, st.r, W - st.r), y, vx: 0, r: st.r, hp,
     fire: from?.fire ?? false, ice: from?.ice ?? false, brass: from?.brass ?? false, dented: from?.dented ?? false,
-    cone: from?.cone ?? false, shot: false, shielded: false, slow: 0, bombs: 0, cool: 0, age: from ? 1 : 0, passedGateIds: from ? from.passedGateIds.slice() : [], dead: false,
+    cone: from?.cone ?? false, shot: false, shielded: false, slow: 0, bombs: 0, cool: 0, age: from ? 1 : 0, air: 0, passedGateIds: from ? from.passedGateIds.slice() : [], dead: false,
   }
   s.units.push(unit)
   return unit
@@ -334,6 +335,10 @@ function moveDragonfly(s: State, u: Unit) {
   u.cool = 0.55
   u.bombs--
   s.bombs.push({ x: u.x + (random(s) - 0.5) * 20, y: ty, t: 0.35 })
+  // A second seed falls on whichever beetle is furthest down, so the line holds while it works up top.
+  let lead: Unit | undefined
+  for (const e of s.units) if (e.team === 1 && !e.dead && (!lead || e.y > lead.y)) lead = e
+  if (lead) s.bombs.push({ x: lead.x, y: lead.y, t: 0.35 })
   if (u.bombs <= 0) {
     u.dead = true
     emit(s, 'kill', u.x, u.y, 0)
@@ -347,7 +352,9 @@ function dropBombs(s: State) {
     if ((m.t -= STEP) > 0) continue
     s.bombs.splice(i, 1)
     emit(s, 'bomb', m.x, m.y)
-    near(m.x, m.y, 46, (e) => { if (Math.hypot(e.x - m.x, e.y - m.y) < 46 + e.r) hurt(s, e, 4 * s.mods.champ) })
+    // Enough to crack a plain beetle however thick this level makes its shell.
+    const blast = Math.max(4, (s.level.tough ?? 1) * 1.2) * s.mods.champ
+    near(m.x, m.y, 46, (e) => { if (Math.hypot(e.x - m.x, e.y - m.y) < 46 + e.r) hurt(s, e, blast) })
     for (const sp of s.spawners) if (m.y < FORT_Y + 40 && Math.abs(sp.x - m.x) < 40) sp.stun = 3
     if (s.boss) { if (Math.hypot(s.boss.x - m.x, s.boss.y - m.y) < BOSS_R + 24) hitBoss(s, s.boss, 14 * s.mods.champ, false) }
     else if (s.phase === 'play' && m.y < FORT_Y + 40) hitFort(s, s.level.fortHp * CHAMPS.dragonfly.fort * s.mods.champ, m.x, false)
@@ -381,7 +388,8 @@ function moveSoldier(s: State, u: Unit, cover: Unit[]) {
     return
   }
   // Steer: lean into nearby beetles, then toward the target once past the gates.
-  if (!u.cone) {
+  u.air = Math.max(0, u.air - STEP)
+  if (!u.cone && !u.air) {
     let pull = 0
     let best = 56 * 56
     if (u.y < RED_Y && (u.id + Math.floor(s.time * 30)) % 3 === 0) {
@@ -399,13 +407,22 @@ function moveSoldier(s: State, u: Unit, cover: Unit[]) {
   u.vx *= 0.94
   u.x = clamp(u.x + u.vx * STEP, u.r, W - u.r)
   u.y -= speed * STEP
-  if (u.kind === 'soldier') passGates(s, u, prevY)
+  if (u.kind === 'soldier') {
+    drift(s, u)
+    passGates(s, u, prevY)
+  }
   if (u.dead) return
 
   for (const w of s.walls) {
     if (w.hp <= 0) continue
     const over = Math.abs(u.x - w.x) <= w.w / 2 + u.r * 0.5
+    if (w.type === 'ledge') {
+      // A risen shelf turns soldiers aside, including any caught standing on it; giants step over.
+      if (u.kind === 'soldier' && over && Math.abs(u.y - w.y) <= 8 + u.r * 0.5 && raised(s, w)) shove(u, w)
+      continue
+    }
     if (w.type === 'bridge') {
+      ride(u, w)
       // Water: wait on the bank and shuffle along to the planks. Giants simply wade.
       if (u.kind === 'soldier' && Math.abs(u.x - w.x) > w.w / 2 && u.y < w.y + 18 && prevY >= w.y - 18) funnel(u, w, w.y + 18)
       continue
@@ -456,10 +473,33 @@ function moveSoldier(s: State, u: Unit, cover: Unit[]) {
 
 const angleGap = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
+export const raised = (s: State, w: Wall) => ledgeAt(find(s.level.mechanics, 'popBarrier')!, w.mech!, s.time).phase === 'active'
+
+/** What the ground does to a marching soldier: the wind pushes, a mushroom flings. */
+function drift(s: State, u: Unit) {
+  const list = s.level.mechanics
+  if (!list) return
+  const wind = find(list, 'crossWind')
+  if (wind && !u.cone && Math.abs(u.y - wind.y) < wind.h / 2) u.x = clamp(u.x + windAt(wind, s.time).push * STEP, u.r, W - u.r)
+  find(list, 'bouncePad')?.pads.forEach((p, i) => {
+    if (u.passedGateIds.includes(-1 - i) || Math.hypot(u.x - p.x, u.y - p.y) > p.r + u.r * 0.5) return
+    u.passedGateIds.push(-1 - i)
+    // Sideways speed dies by 6% a step, so this much carries it to toX.
+    u.vx = clamp((p.toX - u.x) * 3.83, -620, 620)
+    u.air = 0.45
+    emit(s, 'bounce', p.x, p.y, i)
+  })
+}
+
 /** Held under an obstacle and pushed toward its nearer end. */
 function shove(u: Unit, w: Wall) {
   u.y = w.y + 8 + u.r * 0.5
   u.x += (u.x < w.x ? -1 : 1) * 95 * STEP
+}
+
+/** A sliding bridge carries whoever is on it, so nobody is left in the water. */
+function ride(u: Unit, w: Wall) {
+  if (w.dx && Math.abs(u.y - w.y) < 18 && Math.abs(u.x - (w.x - w.dx)) <= w.w / 2) u.x = clamp(u.x + w.dx, u.r, W - u.r)
 }
 
 /** Held on a river bank and pushed toward the bridge. */
@@ -477,7 +517,9 @@ function moveEnemy(s: State, u: Unit) {
   const prevY = u.y
   u.y += STATS[u.kind].speed * (s.level.march ?? 1) * STEP * frozen
   for (const w of s.walls) {
-    if (w.type === 'bridge' && Math.abs(u.x - w.x) > w.w / 2 && u.y > w.y - 18 && prevY <= w.y + 18) funnel(u, w, w.y - 18)
+    if (w.type !== 'bridge') continue
+    ride(u, w)
+    if (Math.abs(u.x - w.x) > w.w / 2 && u.y > w.y - 18 && prevY <= w.y + 18) funnel(u, w, w.y - 18)
   }
   if (prevY < RED_Y - 80 && u.y >= RED_Y - 80) emit(s, 'near', u.x, u.y)
   if (u.y + u.r * 0.5 >= RED_Y && s.phase === 'play') {
@@ -505,15 +547,26 @@ function separate(s: State) {
 }
 
 function moveWorld(s: State) {
-  for (const g of s.gates) {
-    if (g.amp) g.x = g.baseX + Math.sin(s.time * (g.speed ?? 1) + (g.phase ?? 0)) * g.amp
+  s.gates.forEach((g, i) => {
+    const at = gateAt(s.level, i, s.time)
+    g.x = at.x
+    g.y = at.y
+    g.baseX = at.base
     g.pulse = Math.max(0, g.pulse - STEP * 6)
     if (g.op === 'charge') {
       // Left alone, the number sags back to where it started.
       if (g.charge > g.n && (g.cool -= STEP) <= 0) { g.cool = 0.25; g.charge-- }
     } else if (g.cool > 0 && (g.cool -= STEP) <= 0) g.charge = g.n
+  })
+  const bridge = find(s.level.mechanics, 'slidingBridge')
+  for (const w of s.walls) {
+    if (w.amp) w.x = w.baseX + Math.sin(s.time * (w.speed ?? 1) + (w.phase ?? 0)) * w.amp
+    else if (bridge && w.type === 'bridge' && w.mech !== undefined) {
+      const x = bridgeX(bridge, s.time)
+      w.dx = x - w.x
+      w.x = x
+    }
   }
-  for (const w of s.walls) if (w.amp) w.x = w.baseX + Math.sin(s.time * (w.speed ?? 1) + (w.phase ?? 0)) * w.amp
   if (s.web && (s.web.t -= STEP) <= 0) s.web = null
 }
 

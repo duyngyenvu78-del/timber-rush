@@ -393,3 +393,12 @@ export const ScrollCheckArt = () => <Art body={(p) => <>
   <path fill="none" stroke="#fff6d8" strokeWidth="5" d="M25 32l5 5 9-10" />
   {shine('M19 18h8')}
 </>} />
+
+/** Act 2's seal: a scalloped brass rim, a sage wax disc and a pinwheel catching the wind. */
+export const WindSealArt = () => <Art body={(p) => <>
+  <path fill={p(BRASS)} d="M32 3l8 5 9 0 4 8 8 5-2 9 3 9-7 6-2 9-9 2-7 6-8-4-9 1-4-8-8-5 1-9-4-8 6-6 2-10 10-1z" />
+  <circle fill={p(SAGE)} cx="32" cy="32" r="19" />
+  <path fill={p(PAPER)} d="M32 32V15l13 8zM32 32h17l-8 13zM32 32v17l-13-8zM32 32H15l8-13z" />
+  <circle fill={p(RED)} cx="32" cy="32" r="4.500" />
+  {shine('M17 22c2-5 6-9 11-10')}
+</>} />

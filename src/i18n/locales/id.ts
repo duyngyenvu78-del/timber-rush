@@ -11,7 +11,7 @@ const locale: Locale = {
     tagline: "Gandakan pasukan · Rebut Kotak Musik",
     featGates: "Gerbang ×",
     featGiants: "3 Raksasa",
-    featAreas: "5 Area",
+    featAreas: '{n} Area',
     enter: "MAIN SEKARANG",
     sound: "Suara",
     soundOn: "Aktif",
@@ -79,7 +79,7 @@ const locale: Locale = {
     workLead: "Perbaiki tiap benda agar bengkel menghasilkan lebih cepat.",
     bookLead: "Catatan si pembuat mainan tua.",
     bookStory: "Kisahnya",
-    bookAreas: "5 Wilayah",
+    bookAreas: '{n} Area',
     bookFoes: "Musuh",
     bookHere: "Kamu di sini",
     bookLocked: "Belum sampai",
@@ -149,7 +149,7 @@ const locale: Locale = {
     need_amber: "Ambar kurang",
     need_max: "Sudah maksimal",
     bookPieces: "Koleksi Keping Pegas {n}/5",
-    bookBosses: "5 Bos",
+    bookBosses: '{n} Bos',
     unmet: "Belum bertemu",
     fromLevel: "Muncul di level {n}",
     foe_enemy: "Kumbang Prajurit",
@@ -229,6 +229,12 @@ const locale: Locale = {
     skinHats: 'Topi Prajurit', skinNote: 'Skin hanya mengubah tampilan, bukan kekuatan.', buy: 'Beli', fromPass: 'Tingkat 20 Pass',
     skin_oak_default: 'Ek Klasik', skin_cannon_red: 'Pernis Merah', skin_cannon_snow: 'Es Salju', skin_cannon_gold: 'Emas Kerajaan',
     skin_leaf_default: 'Topi Daun Hijau', skin_hat_autumn: 'Topi Daun Gugur', skin_hat_bronze: 'Caping Perunggu',
+    windSeal: "Segel Angin",
+    boss_mantis: "Belalang Kaca", boss_mantisd: "Bertarung sambil mengirim kumbang nekat.",
+    boss_termite: "Rayap Besi Kutu Buku", boss_termited: "Perisai berputar dan jaring pengunci gerbang.",
+    boss_koi: "Koi Berzirah", boss_koid: "Perisai berputar dan serbuan nekat.",
+    boss_spore: "Raja Jamur Spora", boss_spored: "Jaring dan kumbang nekat sekaligus.",
+    boss_miller: "Jenderal Kincir", boss_millerd: "Perisai, jaring, dan serbuan sekaligus.",
   },
   story: {
     "title": "Bengkel Mainan Musim Gugur",
@@ -243,15 +249,32 @@ const locale: Locale = {
       "Rak Pot Bunga",
       "Talang Taman",
       "Tempa Kuningan",
-      "Loteng Kerajaan"
+      "Loteng Kerajaan",
+      "Rumah Kaca",
+      "Pustaka Tua",
+      "Kolam Koi",
+      "Hutan Jamur",
+      "Menara Kincir"
     ],
     "areaNotes": [
       "Serbuk gergaji masih hangat. Kumbang pertama memanjat kaki meja.",
       "Tanah lembap dan akar melindungi kumbang penggali.",
       "Air mengalir menyapu segalanya, bidik dengan cermat.",
       "Kuningan membara, tempat Raja menempa zirah pasukannya.",
-      "Takhta lapuk di puncak bengkel menjaga keping terakhir."
+      "Takhta lapuk di puncak bengkel menjaga keping terakhir.",
+      "Rumah kaca berangin. Daun terbang menunjukkan arah angin.",
+      "Buku tua menumpuk; rak menyala sebelum naik.",
+      "Lampion di kolam, jembatan teratai menyeberangkan pasukan.",
+      "Jamur bercahaya melontarkan prajurit ke jalur lain.",
+      "Kincir berputar, gerbang kayu bertukar tempat berirama."
     ],
+    "act2": {
+      "title": "Babak 2: Taman Musim Angin",
+      "frames": [
+        "Kotak Musik bernyanyi lagi, dan angin membuka pintu ke Taman Musim Angin.",
+        "Ternyata ada dalang di balik Raja Kumbang: Penguasa Pegas! Rebut kembali 5 Segel Angin."
+      ]
+    },
     "giants": [
       {
         "id": "beetle",

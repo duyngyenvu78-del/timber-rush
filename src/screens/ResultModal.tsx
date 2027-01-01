@@ -7,7 +7,7 @@ import { CHEST_SLOTS, chestFor, type ChestTier } from '../game/meta.ts'
 import type { CannonKind } from '../game/types.ts'
 import {
   BoltArt, BrokenShieldArt, CannonArt, CardDeckArt, ChestArt, ClockArt, GearArt, HomeArt, PadlockArt, PlayIcon,
-  RetryIcon, SoldierArt, SpringArt, SprigArt, StarArt, VideoArt, WaveShieldArt,
+  RetryIcon, SoldierArt, SpringArt, SprigArt, StarArt, VideoArt, WaveShieldArt, WindSealArt,
 } from '../ui/Icons.tsx'
 
 /** A defeat with this little health left is called out. */
@@ -77,6 +77,8 @@ export interface ResultProps {
   chest: ChestTier | null
   /** Spring Pieces owned, when this win brought a new one; otherwise 0. */
   springs: number
+  /** Wind Seals owned, when this win brought a new one; otherwise 0. */
+  seals: number
   noAds: boolean; canTriple: boolean; canRevive: boolean
   onTriple: () => void; onRevive: () => void; onNext: () => void; onRetry: () => void; onUpgrade: () => void; onLobby: () => void
 }
@@ -124,6 +126,11 @@ export function ResultModal(p: ResultProps) {
                   {p.springs > 0 && (
                     <Tile className="spring" icon={<SpringArt />} value="+1" label={t('springPiece')}>
                       <small>{p.springs}/5</small>
+                    </Tile>
+                  )}
+                  {p.seals > 0 && (
+                    <Tile className="spring seal" icon={<WindSealArt />} value="+1" label={t('windSeal')}>
+                      <small>{p.seals}/5</small>
                     </Tile>
                   )}
                 </ul>

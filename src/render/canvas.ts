@@ -1,10 +1,11 @@
 /** DPR-aware battle renderer: a fixed 420×780 logic area, letterboxed inside whatever box it gets. */
 import { C } from '../art/palette.ts'
-import { TAU, ellipsePath, gear, glow, rrect } from '../art/prims.ts'
+import { TAU, ellipsePath, gear, glow, poly, rrect } from '../art/prims.ts'
 import {
   CANNON_Y, FORT_Y, H, LOOT_TIME, RED_Y, W, isChamp, type GameEvent, type Gate, type State, type Unit, type Wall,
 } from '../game/types.ts'
 import { SHIELD_HALF, WARN_TIME, chargeBonus, gateLocked, heat, reward, shieldAngle } from '../game/sim.ts'
+import { SWAP_ARC, find, ledgeAt, swapAt, windAt } from '../game/mechanics.ts'
 import { COVER_DEPTH, COVER_W } from '../game/arsenal.ts'
 import {
   bakeBoss, bakeFort, bakeGate, bakeTroops, bakeVault, bakeWall, put, type GateLook, type Skins, type Sprite, type Troops, type WallLook,
@@ -51,6 +52,8 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
   const parts: Particle[] = []
   const coins: Coin[] = []
   let shake = 0, warn = 0, streak = 0, clock = 0
+  /** When each mushroom last flung someone, for its squash. */
+  const bounced: number[] = []
 
   function rebake() {
     S = Math.max(1, scale * dpr)
@@ -112,6 +115,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
       else if (e.type === 'kill' && kills++ < 8) burst(e.x, e.y, 3, 90, e.n === 1 ? ['#46557a', '#2e3c56', '#8b97ae'] : ['#f07c29', '#f0c48a', '#6f9a4c'])
       else if (e.type === 'boom') { ring(e.x, e.y, 32, '255,150,40'); burst(e.x, e.y, 3, 90, ['#ffd15a', '#ff7a26']) }
       else if (e.type === 'wall') burst(e.x, e.y, 2, 70)
+      else if (e.type === 'bounce') { bounced[e.n ?? 0] = clock; if (Math.random() < 0.3) ring(e.x, e.y, 34, '190,255,220') }
       else if (e.type === 'fort') { tally.fort += e.n ?? 0; tally.fortX = e.x; if (Math.random() < 0.25) burst(e.x, e.y - 4, 3, 110) }
       else if (e.type === 'bossHit') { tally.boss += e.n ?? 0; tally.bossX = e.x; tally.bossY = e.y }
       else if (e.type === 'crack') { burst(e.x, e.y, 24, 200, CHIP_COLORS, 'plank', 5); shake = Math.max(shake, 6) }
@@ -310,10 +314,175 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     }
   }
 
+  /** The same water, crossed on lily pads. */
+  function drawLilies(w: Wall) {
+    const top = w.y - 20
+    const g = x.createLinearGradient(0, top, 0, top + 40)
+    g.addColorStop(0, '#2b6f9c')
+    g.addColorStop(0.5, '#4ba6c8')
+    g.addColorStop(1, '#2f7fa8')
+    x.fillStyle = g
+    x.fillRect(-20, top, W + 40, 40)
+    x.strokeStyle = 'rgba(235,255,255,.8)'
+    x.lineWidth = 2
+    for (const edge of [top + 1, top + 39]) { x.beginPath(); x.moveTo(-20, edge); x.lineTo(W + 20, edge); x.stroke() }
+    const n = Math.max(3, Math.round(w.w / 40)), each = w.w / n
+    for (let i = 0; i < n; i++) {
+      const px = w.x - w.w / 2 + each * (i + 0.5)
+      ellipsePath(x, px, w.y, each * 0.62, 25)
+      x.fillStyle = i % 2 ? '#6fb35a' : '#5a9e4c'
+      x.fill()
+      x.strokeStyle = '#2c5a2a'
+      x.lineWidth = 2
+      x.stroke()
+      x.strokeStyle = 'rgba(220,255,190,.6)'
+      x.lineWidth = 1.2
+      for (const d of [-1, 0, 1]) { x.beginPath(); x.moveTo(px, w.y); x.lineTo(px + d * each * 0.35, w.y - 17 + Math.abs(d) * 6); x.stroke() }
+    }
+    for (const d of [-1, 1]) {
+      const px = w.x + d * (w.w / 2)
+      ellipsePath(x, px, w.y - 16, 7, 9)
+      x.fillStyle = '#e8502a'
+      x.fill()
+      x.stroke()
+      glow(x, px, w.y - 16, 16, '255,200,90', 0.7)
+    }
+  }
+
+  /** A shelf: flat and open while down, a lit strip just before it moves, a row of books once up. */
+  function drawLedge(s: State, w: Wall) {
+    const b = ledgeAt(find(s.level.mechanics, 'popBarrier')!, w.mech!, s.time)
+    const left = w.x - w.w / 2
+    rrect(x, left - 4, w.y - 9, w.w + 8, 18, 5)
+    x.fillStyle = 'rgba(70,34,10,.45)'
+    x.fill()
+    x.lineWidth = 2
+    x.strokeStyle = '#5a3419'
+    x.stroke()
+    if (b.phase === 'warn') {
+      const beat = 0.5 + 0.5 * Math.sin(clock * 18)
+      glow(x, w.x, w.y, w.w * 0.55, '255,226,80', 0.5 + beat * 0.4)
+      rrect(x, left, w.y - 4, w.w * b.k, 8, 4)
+      x.fillStyle = '#ffe14a'
+      x.fill()
+      return
+    }
+    if (b.phase !== 'active') return
+    const rise = Math.min(1, b.k * 10, (1 - b.k) * 10)
+    const n = Math.max(3, Math.round(w.w / 15)), each = w.w / n
+    for (let i = 0; i < n; i++) {
+      const tall = (26 + ((i * 7) % 9)) * rise
+      rrect(x, left + i * each + 0.5, w.y + 9 - tall, each - 1, tall, 2.5)
+      x.fillStyle = ['#b23a34', '#2f6f6a', '#d9a441', '#5b4a8a', '#c96a2c'][i % 5]
+      x.fill()
+      x.lineWidth = 1.4
+      x.stroke()
+      x.fillStyle = 'rgba(255,240,200,.8)'
+      x.fillRect(left + i * each + 3, w.y + 13 - tall, each - 6, 2)
+    }
+  }
+
+  /** Mushroom caps, each with a chevron showing which way it flings. */
+  function drawPads(s: State) {
+    find(s.level.mechanics, 'bouncePad')?.pads.forEach((p, i) => {
+      const squash = Math.max(0, 1 - (clock - (bounced[i] ?? -9)) * 5)
+      glow(x, p.x, p.y, p.r * 2, '170,255,210', 0.6 + 0.2 * Math.sin(clock * 4 + i))
+      ellipsePath(x, p.x, p.y, p.r * (1 + squash * 0.18), p.r * 0.68 * (1 - squash * 0.3))
+      x.fillStyle = '#e0663c'
+      x.fill()
+      x.lineWidth = 3
+      x.strokeStyle = '#fff0c2'
+      x.stroke()
+      x.lineWidth = 1.4
+      x.strokeStyle = '#6b2a10'
+      ellipsePath(x, p.x, p.y, p.r * (1 + squash * 0.18) + 2, p.r * 0.68 * (1 - squash * 0.3) + 2)
+      x.stroke()
+      const d = Math.sign(p.toX - p.x)
+      for (let k = 0; k < 2; k++) {
+        const px = p.x + d * (k * 10 - 7)
+        x.beginPath()
+        x.moveTo(px - d * 3, p.y + 1)
+        x.lineTo(px + d * 5, p.y - 5)
+        x.lineTo(px - d * 1, p.y - 11)
+        x.lineWidth = 3.4
+        x.strokeStyle = '#fff8e0'
+        x.stroke()
+      }
+    })
+  }
+
+  /** Flying leaves: faint while calm, lined up with arrows before a gust, racing while it blows. */
+  function drawWind(s: State) {
+    const m = find(s.level.mechanics, 'crossWind')
+    if (!m || s.phase !== 'play') return
+    const w = windAt(m, s.time)
+    if (w.phase === 'calm') return
+    const blowing = w.phase === 'active'
+    x.fillStyle = blowing ? 'rgba(255,255,255,.14)' : `rgba(255,236,140,${0.12 + 0.1 * Math.sin(clock * 14)})`
+    x.fillRect(-10, m.y - m.h / 2, W + 20, m.h)
+    for (let i = 0; i < 14; i++) {
+      const run = (i * 67 + clock * (blowing ? 230 : 45)) % (W + 60) - 30
+      const px = w.dir > 0 ? run : W - run, py = m.y - m.h / 2 + 12 + ((i * 41) % (m.h - 24)) + Math.sin(clock * 5 + i) * 5
+      ellipsePath(x, px, py, 7, 3.2, Math.sin(clock * 6 + i) * 0.7)
+      x.fillStyle = i % 2 ? '#e8892c' : '#7fa83e'
+      x.fill()
+      x.strokeStyle = '#4a3a10'
+      x.lineWidth = 1
+      x.stroke()
+    }
+    // Big chevrons say which way, before anything moves.
+    for (const px of [70, 210, 350]) {
+      const at = px + (w.dir * ((clock * 60) % 24)) - w.dir * 12
+      x.beginPath()
+      x.moveTo(at - w.dir * 8, m.y - 13)
+      x.lineTo(at + w.dir * 8, m.y)
+      x.lineTo(at - w.dir * 8, m.y + 13)
+      x.lineCap = 'round'
+      x.lineJoin = 'round'
+      x.lineWidth = 9
+      x.strokeStyle = '#2f6f6a'
+      x.stroke()
+      x.lineWidth = 4.5
+      x.strokeStyle = '#fffbe8'
+      x.stroke()
+    }
+  }
+
+  /** Before two gates trade places, two curved arrows show the way each will go. */
+  function drawSwap(s: State) {
+    const m = find(s.level.mechanics, 'swapGate')
+    if (!m || s.phase !== 'play') return
+    const b = swapAt(m, s.time)
+    if (b.phase !== 'warn') return
+    const [a, c] = m.pair.map((i) => s.gates[i])
+    const beat = 0.55 + 0.45 * Math.sin(clock * 14)
+    for (const [from, to, side] of [[a, c, -1], [c, a, 1]] as const) {
+      const d = Math.sign(to.x - from.x)
+      const start = from.x + d * 24, end = to.x - d * 24, y = from.y + side * 30, bend = y + side * SWAP_ARC
+      x.beginPath()
+      x.moveTo(start, y)
+      x.quadraticCurveTo((start + end) / 2, bend, end, y)
+      x.lineCap = 'round'
+      x.lineWidth = 8
+      x.strokeStyle = '#6b3208'
+      x.stroke()
+      x.lineWidth = 4
+      x.strokeStyle = `rgba(255,226,90,${beat})`
+      x.stroke()
+      poly(x, [end + d * 10, y - side * 3, end - d * 7, y + side * 10, end - d * 9, y - side * 8])
+      x.fillStyle = '#ffe25a'
+      x.fill()
+      x.lineWidth = 2
+      x.strokeStyle = '#6b3208'
+      x.stroke()
+    }
+  }
+
   function drawWalls(s: State) {
     for (const w of s.walls) {
       if (w.hp <= 0) continue
-      if (w.type === 'bridge') { drawBridge(w); continue }
+      if (w.type === 'bridge') { (s.level.mechanics && find(s.level.mechanics, 'slidingBridge') ? drawLilies : drawBridge)(w); continue }
+      if (w.type === 'ledge') { drawLedge(s, w); continue }
       const h = w.type === 'heat' ? heat(w, s.time) : null
       const look: WallLook = w.type === 'heat' ? (h!.on ? 'heatOn' : 'heatOff') : (w.type as WallLook)
       const key = `${look}:${w.w}`
@@ -568,12 +737,15 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
       drawDanger(s)
       drawLine()
     }
+    drawPads(s)
     drawWarnings(s)
     drawShadows(s)
     const order = s.units.slice().sort((a, b) => a.y - b.y)
     // Gate glass sits over the troops walking under it.
     for (const u of order) if (!isChamp(u.kind)) drawUnit(u, s.soldier === 'pine')
+    drawWind(s)
     drawGates(s)
+    drawSwap(s)
     drawBoss(s)
     // The giant is the star of its moment: nothing covers it.
     for (const u of order) if (isChamp(u.kind)) drawUnit(u, false)
@@ -611,6 +783,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     pops.length = 0
     tally.fort = tally.boss = tally.gold = tally.shown = 0
     shake = warn = streak = 0
+    bounced.length = 0
   }
 
   resize()

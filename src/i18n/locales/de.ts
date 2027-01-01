@@ -11,7 +11,7 @@ const locale: Locale = {
     tagline: "Holzarmee vermehren · Spieluhr retten",
     featGates: "×-Tore",
     featGiants: "3 Riesen",
-    featAreas: "5 Gebiete",
+    featAreas: '{n} Gebiete',
     enter: "JETZT SPIELEN",
     sound: "Ton",
     soundOn: "An",
@@ -79,7 +79,7 @@ const locale: Locale = {
     workLead: "Repariere jedes Stück, dann verdient die Werkstatt schneller.",
     bookLead: "Notizen des alten Spielzeugmachers.",
     bookStory: "Die Geschichte",
-    bookAreas: "5 Gebiete",
+    bookAreas: '{n} Gebiete',
     bookFoes: "Gegner",
     bookHere: "Du bist hier",
     bookLocked: "Noch fern",
@@ -149,7 +149,7 @@ const locale: Locale = {
     need_amber: "Zu wenig Bernstein",
     need_max: "Schon maximal",
     bookPieces: "Federstück-Sammlung {n}/5",
-    bookBosses: "5 Bosse",
+    bookBosses: '{n} Bosse',
     unmet: "Noch unbekannt",
     fromLevel: "Erscheint in Level {n}",
     foe_enemy: "Käferspäher",
@@ -229,6 +229,12 @@ const locale: Locale = {
     skinHats: 'Soldatenhüte', skinNote: 'Skins ändern nur das Aussehen.', buy: 'Kaufen', fromPass: 'Pass-Stufe 20',
     skin_oak_default: 'Klassische Eiche', skin_cannon_red: 'Roter Lack', skin_cannon_snow: 'Eis und Schnee', skin_cannon_gold: 'Königsgold',
     skin_leaf_default: 'Grüner Blatthut', skin_hat_autumn: 'Herbstblatthut', skin_hat_bronze: 'Alter Bronzehut',
+    windSeal: "Windsiegel",
+    boss_mantis: "Glas-Mantis", boss_mantisd: "Kämpft und schickt Kamikazekäfer.",
+    boss_termite: "Eisen-Bücherwurm", boss_termited: "Drehschild und Netze auf deinen Toren.",
+    boss_koi: "Panzer-Koi", boss_koid: "Drehschild und Kamikaze-Angriffe.",
+    boss_spore: "Sporenpilz-Fürst", boss_spored: "Netze und Kamikazes zugleich.",
+    boss_miller: "Windmühlen-General", boss_millerd: "Schild, Netze und Kamikazes auf einmal.",
   },
   story: {
     "title": "Die Herbst-Spielzeugwerkstatt",
@@ -243,15 +249,32 @@ const locale: Locale = {
       "Das Blumentopfregal",
       "Die Gartenrinne",
       "Die Messingschmiede",
-      "Der Königsdachboden"
+      "Der Königsdachboden",
+      "Glashaus",
+      "Alte Bücherei",
+      "Koiteich",
+      "Pilzwald",
+      "Mühlenturm"
     ],
     "areaNotes": [
       "Das Sägemehl ist noch warm. Die ersten Käfer klettern die Tischbeine hoch.",
       "Feuchte Erde und Wurzeln schützen die Wühlkäfer.",
       "Fließendes Wasser reißt alles mit, ziele gut.",
       "Glühendes Messing, hier schmiedet der König Rüstungen.",
-      "Ein morscher Thron hütet das letzte Stück."
+      "Ein morscher Thron hütet das letzte Stück.",
+      "Ein zugiges Glashaus. Fliegende Blätter zeigen den Wind an.",
+      "Alte Bücher türmen sich; ein Brett leuchtet, bevor es hochschnellt.",
+      "Laternen am Teich und eine Seerosenbrücke.",
+      "Leuchtpilze schleudern Soldaten auf einen anderen Weg.",
+      "Die Flügel drehen sich, die Tore tauschen im Takt die Plätze."
     ],
+    "act2": {
+      "title": "Akt 2: Der Windgarten",
+      "frames": [
+        "Die Spieluhr singt wieder, und eine Brise öffnet den Weg in den Windgarten.",
+        "Doch jemand zog beim Käferkönig die Fäden: der Aufzieh-Herrscher! Hol die 5 Windsiegel zurück."
+      ]
+    },
     "giants": [
       {
         "id": "beetle",

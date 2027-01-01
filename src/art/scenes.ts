@@ -373,3 +373,80 @@ export function introIgnite(x: Ctx, w: number, h: number, t: number) {
 
 export type Portrait = 'box' | 'squirrel' | 'cannon' | 'king' | 'beetle' | 'turtle' | 'dragonfly'
 export { darken, rrect }
+
+/* ---------- Act 2: the Windy Garden ---------- */
+
+/** A four-sailed pinwheel, turning. */
+function sails(x: Ctx, cx: number, cy: number, s: number, t: number) {
+  x.save()
+  x.translate(cx, cy)
+  x.rotate(t * 0.6)
+  for (let i = 0; i < 4; i++) {
+    x.rotate(Math.PI / 2)
+    block(x, -s * 0.04, 0, s * 0.08, s, s * 0.03, '#6b4018', 2)
+    block(x, s * 0.04, s * 0.3, s * 0.3, s * 0.68, s * 0.05, '#fff0cf', 2)
+  }
+  ball(x, 0, 0, s * 0.13, s * 0.13, '#d9a441', 2)
+  x.restore()
+}
+
+/** The workshop's back door swings open on the garden. */
+export function actGarden(x: Ctx, w: number, h: number, t: number) {
+  const u = Math.min(w / 390, h / 640)
+  const sky = x.createLinearGradient(0, 0, 0, h * 0.62)
+  sky.addColorStop(0, '#8fd0e0')
+  sky.addColorStop(1, '#fdeec2')
+  x.fillStyle = sky
+  x.fillRect(0, 0, w, h)
+  glow(x, w * 0.76, h * 0.16, w * 0.5, '255,244,190', 0.9)
+  block(x, w * 0.5 - 26 * u, h * 0.28, 52 * u, h * 0.34, 8 * u, '#b9834f', 3)
+  sails(x, w * 0.5, h * 0.28, 112 * u, t)
+  for (let i = 0; i < 7; i++) ball(x, w * (i / 6), h * 0.64, 62 * u, 46 * u, i % 2 ? '#7fae5a' : '#679a4c', 2)
+  planks(x, 0, h * 0.64, w, h * 0.36, '#b98050', 32 * u + 4, 41)
+  musicBox(x, w * 0.5, h * 0.72, 0.62 * u, t)
+  for (let i = 0; i < 26; i++) {
+    const r = rng(i * 7 + 3)
+    const px = (r() * w + t * (40 + r() * 50)) % (w + 40) - 20
+    leaf(x, px, r() * h * 0.6 + Math.sin(t * 2 + i) * 10, (7 + r() * 6) * u, t * 2 + i, i % 2 ? '#e8892c' : '#7fa83e')
+  }
+}
+
+/** The Wind-Up Overlord: a tall tin tyrant with a great key in his back, pulling the beetle king's strings. */
+export function actOverlord(x: Ctx, w: number, h: number, t: number) {
+  const u = Math.min(w / 390, h / 640)
+  planks(x, 0, 0, w, h, '#6f6390', 40 * u + 4, 43, true)
+  glow(x, w * 0.5, h * 0.3, w * 0.75, '255,200,90', 0.55)
+  const cx = w * 0.5, cy = h * 0.3 + Math.sin(t * 1.4) * 4
+  // the winding key behind him
+  x.save()
+  x.translate(cx, cy - 34 * u)
+  x.rotate(Math.sin(t) * 0.25)
+  block(x, -6 * u, -78 * u, 12 * u, 70 * u, 4 * u, '#d9a441', 3)
+  for (const d of [-1, 1]) ball(x, d * 27 * u, -88 * u, 27 * u, 19 * u, '#d9a441', 3)
+  for (const d of [-1, 1]) ball(x, d * 29 * u, -88 * u, 11 * u, 7 * u, '#3b2624', 2)
+  x.restore()
+  // cloak, body, head
+  poly(x, [cx - 40 * u, cy - 20 * u, cx + 40 * u, cy - 20 * u, cx + 104 * u, cy + 150 * u, cx - 104 * u, cy + 150 * u])
+  paint(x, '#5a2a54', cx, cy + 60 * u, 120 * u, 3)
+  block(x, cx - 46 * u, cy - 8 * u, 92 * u, 104 * u, 22 * u, '#56657e', 3)
+  ball(x, cx, cy + 38 * u, 22 * u, 22 * u, '#d9a441', 3)
+  sails(x, cx, cy + 38 * u, 19 * u, -t * 2)
+  ball(x, cx, cy - 40 * u, 38 * u, 34 * u, '#8b97ae', 3)
+  poly(x, [cx - 34 * u, cy - 60 * u, cx - 40 * u, cy - 100 * u, cx - 14 * u, cy - 74 * u, cx, cy - 108 * u, cx + 14 * u, cy - 74 * u, cx + 40 * u, cy - 100 * u, cx + 34 * u, cy - 60 * u])
+  paint(x, '#ffcb45', cx, cy - 80 * u, 40 * u, 3)
+  for (const d of [-1, 1]) {
+    glow(x, cx + d * 14 * u, cy - 40 * u, 16 * u, '255,90,40', 0.95)
+    ball(x, cx + d * 14 * u, cy - 40 * u, 7 * u, 5 * u, '#ffb03a', 1.5)
+  }
+  // strings down to the beetle king
+  x.strokeStyle = 'rgba(255,240,200,.75)'
+  x.lineWidth = 1.5
+  for (const d of [-1, -0.4, 0.4, 1]) {
+    x.beginPath()
+    x.moveTo(cx + d * 90 * u, cy + 40 * u)
+    x.lineTo(cx + d * 44 * u, h * 0.62)
+    x.stroke()
+  }
+  beetleKing(x, cx, h * 0.67 + Math.sin(t * 3) * 3, 0.42 * u, t)
+  dust(x, w, h, t, 30, 17)
+}

@@ -205,6 +205,11 @@ nav button.on { background: linear-gradient(#fffaf0, #ffdf9c); color: #a94a0a; b
 .battle[data-area='3'] { background: #5d8d86; }
 .battle[data-area='4'] { background: #4a2416; }
 .battle[data-area='5'] { background: #3b2624; }
+.battle[data-area='6'] { background: #b5d8c8; }
+.battle[data-area='7'] { background: #8a5530; }
+.battle[data-area='8'] { background: #5fb8cf; }
+.battle[data-area='9'] { background: #8ea266; }
+.battle[data-area='10'] { background: #a89376; }
 .battle > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .pause-btn { position: absolute; top: calc(.4rem + var(--safe-t)); left: calc(.4rem + var(--safe-l)); }
 .scarab-btn {
@@ -963,7 +968,8 @@ nav button.hub.on {
 .map-stat > .art { flex: none; width: 2.2rem; height: 2.2rem; }
 .map-stat > span { min-width: 0; display: flex; flex-direction: column; }
 .map-stat b { font: 800 1.15rem/1.15 var(--head); color: #ffe59a; text-shadow: 0 2px 0 #14261b; font-variant-numeric: tabular-nums; }
-.map-acts { display: flex; gap: .3rem; }
+.map-total { flex-wrap: wrap; }
+.map-acts { flex-basis: 100%; display: flex; gap: .3rem; }
 .map-acts button { flex: 1; min-width: 0; min-height: 2.2rem; white-space: nowrap; font: 800 .8rem var(--head); color: #ffe9b8; border-radius: .6rem; border: 1.5px solid #b98a3c; background: linear-gradient(#5d3d27, #3b2517); }
 .map-acts button.on { color: #4a2a08; background: linear-gradient(#ffe9a0, #d9a441); }
 .map-paper { flex: 1; min-height: 0; display: flex; border-radius: 1rem; overflow: hidden; background: radial-gradient(130% 100% at 50% 0, #fff6e2, #ecd5a8); box-shadow: inset 0 3px 9px rgba(110,66,24,.45), 0 0 0 2px #b98a3c; }
@@ -976,6 +982,11 @@ nav button.hub.on {
 .map-card.zone-3 { --biome: linear-gradient(135deg, #2f7f97, #1f5b7a 60%, #173f60); }
 .map-card.zone-4 { --biome: linear-gradient(135deg, #9b4a3c, #74281f 55%, #4a1a16); }
 .map-card.zone-5 { --biome: linear-gradient(135deg, #454a8c, #2b2c66 55%, #171638); }
+.map-card.zone-6 { --biome: linear-gradient(135deg, #2f8a76, #1f6a60 60%, #16494a); }
+.map-card.zone-7 { --biome: linear-gradient(135deg, #8a5a30, #6d3b22 55%, #47221c); }
+.map-card.zone-8 { --biome: linear-gradient(135deg, #2474a8, #1d5c8c 55%, #7a2e28); }
+.map-card.zone-9 { --biome: linear-gradient(135deg, #4f7a3a, #335c38 55%, #4a2f66); }
+.map-card.zone-10 { --biome: linear-gradient(135deg, #8a6a4a, #6a4a36 55%, #3f4a66); }
 .map-card.current { border-color: #ffb03a; box-shadow: inset 0 0 0 2px #fff0b0, inset 0 -8px 14px rgba(0,0,0,.28), 0 0 0 2px #e8710f, 0 3px 0 2px #5a3419; }
 .map-card.locked { background: linear-gradient(rgba(58,40,28,.62), rgba(44,30,20,.7)), var(--biome); }
 .map-card.deny-a { animation: map-deny-a .38s; } .map-card.deny-b { animation: map-deny-b .38s; }
@@ -1026,3 +1037,7 @@ nav button.hub.on {
 .map-play:active { translate: 0 2px; box-shadow: 0 0 0 1px #8a3c0c, 0 1px 0 1px var(--line); }
 .map-toast { position: absolute; left: 50%; bottom: 1.2rem; translate: -50% 0; z-index: 3; width: max-content; max-width: calc(100% - 2rem); padding: .4rem .8rem; border-radius: .8rem; text-align: center; font-size: .8rem; font-weight: 800; color: #fff4df; background: linear-gradient(#5d3d27, #3b2517); border: 2px solid var(--brass); box-shadow: 0 4px 10px rgba(0,0,0,.5); pointer-events: none; animation: fade .15s; }
 @media (prefers-reduced-motion: reduce) { .map-panel, .map-sign-dots i, .map-path button, .map-card { animation: none !important; } }
+
+/* ---------- Act cutscene ---------- */
+.act-title { position: relative; z-index: 2; align-self: center; margin: calc(var(--safe-t) + 3.4rem) 1rem auto; font: 800 1.4rem/1.25 var(--head); text-align: center; text-wrap: balance; }
+.act-title span { display: inline-block; padding: .25rem 1rem .35rem; color: #fff0c2; background: linear-gradient(#f06a55, #d64538 45%, #9c2620); border: 3px solid #f0c25a; border-radius: .9rem; text-shadow: 0 2px 0 #7a1c14; box-shadow: 0 4px 0 #4a140e; }

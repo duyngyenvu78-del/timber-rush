@@ -1,3 +1,5 @@
+import type { Mechanic } from './mechanics.ts'
+
 export const W = 420
 export const H = 780
 export const STEP = 1 / 60
@@ -50,6 +52,9 @@ export interface Unit {
   bombs: number
   cool: number
   age: number
+  /** Seconds left of a mushroom bounce: no steering meanwhile. */
+  air: number
+  /** Gates already used; a mushroom `i` is remembered as -1 - i. */
   passedGateIds: number[]
   dead: boolean
 }
@@ -82,8 +87,9 @@ export interface WallDef {
   /**
    * spike: destroys units. bar: pushes them aside. pot: a bar that can be broken.
    * heat: burns soldiers on a rhythm. bridge: water across the field, x/w is the plank bridge.
+   * ledge: a book shelf that pops up and down (popBarrier).
    */
-  type: 'spike' | 'bar' | 'pot' | 'heat' | 'bridge'
+  type: 'spike' | 'bar' | 'pot' | 'heat' | 'bridge' | 'ledge'
   x: number
   y: number
   w: number
@@ -92,7 +98,15 @@ export interface WallDef {
   speed?: number
   phase?: number
 }
-export interface Wall extends WallDef { baseX: number; max: number; hp: number }
+export interface Wall extends WallDef {
+  baseX: number
+  max: number
+  hp: number
+  /** Which part of the level's mechanic drives this wall. */
+  mech?: number
+  /** How far a sliding bridge moved in the last step. */
+  dx: number
+}
 
 export interface SpawnerDef {
   x: number
@@ -104,7 +118,7 @@ export interface SpawnerDef {
 /** `stun`: seconds a dragonfly bomb keeps the cannon quiet. */
 export interface Spawner extends SpawnerDef { t: number; recoil: number; stun: number }
 
-export type BossKind = 'pincer' | 'cactus' | 'crab' | 'furnace' | 'king'
+export type BossKind = 'pincer' | 'cactus' | 'crab' | 'furnace' | 'king' | 'mantis' | 'termite' | 'koi' | 'spore' | 'miller'
 export interface BossDef {
   kind: BossKind
   hp: number
@@ -143,8 +157,10 @@ export interface SurgeDef {
 
 export interface LevelDef {
   id: number
-  /** 1..5: which of the five toy biomes. */
+  /** 1..10: which of the toy biomes. Five areas make an act. */
   area: number
+  /** Act 2's moving parts (game/mechanics.ts). */
+  mechanics?: Mechanic[]
   fortHp: number
   gates: GateDef[]
   walls: WallDef[]
@@ -162,7 +178,7 @@ export interface LevelDef {
 export type EventType =
   | 'shot' | 'gate' | 'eat' | 'clash' | 'kill' | 'boom' | 'wall' | 'fort' | 'crack' | 'scarab'
   | 'bossShot' | 'bossDown' | 'enemyShot' | 'near' | 'break' | 'coin' | 'win' | 'lose' | 'rage'
-  | 'charge' | 'blocked' | 'warn' | 'web' | 'bomb' | 'bossHit' | 'burn' | 'surge' | 'wave'
+  | 'charge' | 'blocked' | 'warn' | 'web' | 'bomb' | 'bossHit' | 'burn' | 'surge' | 'wave' | 'bounce'
 export interface GameEvent { type: EventType; x: number; y: number; n?: number }
 
 export type Phase = 'play' | 'loot' | 'win' | 'lose'

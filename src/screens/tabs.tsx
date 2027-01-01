@@ -87,7 +87,8 @@ export function WorkshopTab({ save, act, take }: Actions) {
   const now = useNow()
   const reward = useReward(save.noAds)
   const quickLeft = quickAfkLeft(save, now)
-  const openArea = getLevel(save.level).area
+  // The workshop covers Act 1's five rooms.
+  const openArea = Math.min(AREAS, getLevel(save.level).area)
   const [area, setArea] = useState(openArea)
   const levels = save.workshopLevels[area - 1]
   const count = save.springs.length
@@ -130,7 +131,7 @@ export function WorkshopTab({ save, act, take }: Actions) {
           const full = level >= WORK_MAX
           return (
             <button key={item} className="part" data-part={item} disabled={full || save.gears < workCost(area, level)}
-              onClick={() => { click(); act((s, at) => upgradeWork(s, area, i, getLevel(s.level).area, at)) }}>
+              onClick={() => { click(); act((s, at) => upgradeWork(s, area, i, Math.min(AREAS, getLevel(s.level).area), at)) }}>
               <strong>{t(`part_${item}`)}</strong>
               <span className="pips" aria-label={t('lv', level)}>{[0, 1, 2].map((k) => <i key={k} className={k < level ? 'on' : ''} />)}</span>
               <span className="cost">{full ? t('maxed') : <><GearIcon size="1em" />{workCost(area, level)}</>}</span>
@@ -179,13 +180,13 @@ export function BookTab({ save }: Actions) {
       <div className="trio">
         {FOES.map((f) => <FoeRow key={f.id} {...f} seen={save.level >= f.level} name={t(`foe_${f.id}`)} note={t(`foe_${f.id}d`)} />)}
       </div>
-      <h4>{t('bookBosses')}</h4>
+      <h4>{t('bookBosses', BOSSES.length)}</h4>
       <div className="trio">
         {BOSSES.map((b) => <FoeRow key={b.id} {...b} seen={save.level >= b.level} name={t(`boss_${b.id}`)} note={t(`boss_${b.id}d`)} />)}
       </div>
       <h4>{t('bookStory')}</h4>
       <div className="paper"><h3>{story.title}</h3><p>{story.synopsis}</p></div>
-      <h4>{t('bookAreas')}</h4>
+      <h4>{t('bookAreas', story.areas.length)}</h4>
       {story.areas.map((name, i) => (
         <article className={`item ${i > here ? 'locked' : ''}`} key={name}>
           <span className="token wood">{i > here ? <LockIcon size="55%" /> : <b>{i + 1}</b>}</span>

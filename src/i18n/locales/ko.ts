@@ -11,7 +11,7 @@ const locale: Locale = {
     tagline: "나무 군대를 늘려 오르골을 되찾자",
     featGates: "배수 관문",
     featGiants: "거인 3종",
-    featAreas: "5개 지역",
+    featAreas: '{n}개 구역',
     enter: "지금 플레이",
     sound: "소리",
     soundOn: "켬",
@@ -79,7 +79,7 @@ const locale: Locale = {
     workLead: "물건을 하나씩 고치면 톱니가 더 빨리 쌓여요.",
     bookLead: "늙은 장난감 장인의 기록.",
     bookStory: "이야기",
-    bookAreas: "5개 지역",
+    bookAreas: '{n}개 구역',
     bookFoes: "적",
     bookHere: "현재 위치",
     bookLocked: "미도달",
@@ -149,7 +149,7 @@ const locale: Locale = {
     need_amber: "호박석이 부족해요",
     need_max: "이미 최대예요",
     bookPieces: "태엽 조각 수집 {n}/5",
-    bookBosses: "보스 5종",
+    bookBosses: '보스 {n}종',
     unmet: "아직 못 만남",
     fromLevel: "{n}단계에서 등장",
     foe_enemy: "병정벌레",
@@ -229,6 +229,12 @@ const locale: Locale = {
     skinHats: '병사 모자', skinNote: '스킨은 외형만 바꾸며 능력치는 같습니다.', buy: '구매', fromPass: '패스 20단계',
     skin_oak_default: '클래식 참나무', skin_cannon_red: '붉은 옻칠', skin_cannon_snow: '빙설', skin_cannon_gold: '황금',
     skin_leaf_default: '초록 잎 모자', skin_hat_autumn: '단풍 모자', skin_hat_bronze: '청동 삿갓',
+    windSeal: "바람의 인장",
+    boss_mantis: "유리 사마귀", boss_mantisd: "싸우면서 자폭 벌레를 보냅니다.",
+    boss_termite: "책벌레 강철 흰개미", boss_termited: "회전 방패와 문을 막는 거미줄.",
+    boss_koi: "갑옷 잉어", boss_koid: "회전 방패와 자폭 돌격.",
+    boss_spore: "포자 버섯 군주", boss_spored: "문 봉쇄와 자폭을 동시에.",
+    boss_miller: "풍차 대장", boss_millerd: "방패, 거미줄, 자폭을 모두 씁니다.",
   },
   story: {
     "title": "가을 장난감 공방",
@@ -243,15 +249,32 @@ const locale: Locale = {
       "화분 선반",
       "정원 물받이",
       "청동 대장간",
-      "왕궁 다락방"
+      "왕궁 다락방",
+      "유리 온실",
+      "옛 서고",
+      "잉어 연못",
+      "버섯 숲",
+      "풍차 탑"
     ],
     "areaNotes": [
       "톱밥이 아직 따뜻해요. 첫 병정벌레가 탁자 다리를 타고 올라옵니다.",
       "축축한 흙과 뿌리가 땅굴 벌레를 숨겨 줍니다.",
       "흐르는 물이 모든 걸 쓸어가니 잘 겨누세요.",
       "달궈진 놋쇠로 왕이 군대의 갑옷을 만듭니다.",
-      "공방 꼭대기의 썩은 왕좌에 마지막 조각이 있어요."
+      "공방 꼭대기의 썩은 왕좌에 마지막 조각이 있어요.",
+      "바람 부는 온실. 날리는 잎이 방향을 먼저 알려 줍니다.",
+      "높이 쌓인 헌책. 선반은 빛난 뒤 솟아오릅니다.",
+      "등불 켜진 연못, 연잎 다리가 물을 건넙니다.",
+      "빛나는 버섯이 병사를 다른 길로 튕깁니다.",
+      "풍차가 돌고 나무 문이 박자에 맞춰 자리를 바꿉니다."
     ],
+    "act2": {
+      "title": "제2막: 바람의 정원",
+      "frames": [
+        "오르골이 다시 울리고, 바람이 바람의 정원으로 가는 문을 열었어요.",
+        "하지만 딱정벌레 왕의 뒤에는 태엽 군주가 있었어요! 바람의 인장 5개를 되찾아요."
+      ]
+    },
     "giants": [
       {
         "id": "beetle",

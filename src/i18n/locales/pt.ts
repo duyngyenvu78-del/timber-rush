@@ -11,7 +11,7 @@ const locale: Locale = {
     tagline: "Crie seu exército · Recupere a Caixa de música",
     featGates: "Portões ×",
     featGiants: "3 Gigantes",
-    featAreas: "5 Áreas",
+    featAreas: '{n} áreas',
     enter: "JOGAR AGORA",
     sound: "Som",
     soundOn: "Sim",
@@ -79,7 +79,7 @@ const locale: Locale = {
     workLead: "Conserte cada peça e a oficina produzirá mais rápido.",
     bookLead: "As anotações do velho fabricante de brinquedos.",
     bookStory: "A história",
-    bookAreas: "5 áreas",
+    bookAreas: '{n} áreas',
     bookFoes: "Inimigos",
     bookHere: "Você está aqui",
     bookLocked: "Não alcançada",
@@ -149,7 +149,7 @@ const locale: Locale = {
     need_amber: "Falta âmbar",
     need_max: "Já no máximo",
     bookPieces: "Coleção de molas {n}/5",
-    bookBosses: "5 chefes",
+    bookBosses: '{n} chefes',
     unmet: "Ainda não visto",
     fromLevel: "Surge na fase {n}",
     foe_enemy: "Besouro batedor",
@@ -229,6 +229,12 @@ const locale: Locale = {
     skinHats: 'Chapéus dos soldados', skinNote: 'Visuais mudam só a aparência.', buy: 'Comprar', fromPass: 'Nível 20 do passe',
     skin_oak_default: 'Carvalho clássico', skin_cannon_red: 'Laca vermelha', skin_cannon_snow: 'Gelo e neve', skin_cannon_gold: 'Ouro real',
     skin_leaf_default: 'Chapéu de folha verde', skin_hat_autumn: 'Chapéu de outono', skin_hat_bronze: 'Chapéu de bronze',
+    windSeal: "Selo do Vento",
+    boss_mantis: "Louva-a-deus de Vidro", boss_mantisd: "Luta enquanto envia kamikazes.",
+    boss_termite: "Cupim de Ferro", boss_termited: "Escudo giratório e teias nos seus portões.",
+    boss_koi: "Carpa Blindada", boss_koid: "Escudo giratório e investidas kamikaze.",
+    boss_spore: "Senhor dos Esporos", boss_spored: "Teias e kamikazes ao mesmo tempo.",
+    boss_miller: "General do Moinho", boss_millerd: "Escudo, teias e kamikazes juntos.",
   },
   story: {
     "title": "A oficina de brinquedos de outono",
@@ -243,15 +249,32 @@ const locale: Locale = {
       "A prateleira de vasos",
       "A calha do jardim",
       "A forja de latão",
-      "O sótão real"
+      "O sótão real",
+      "Estufa",
+      "Velha Biblioteca",
+      "Lago das Carpas",
+      "Mata dos Cogumelos",
+      "Torre do Moinho"
     ],
     "areaNotes": [
       "A serragem ainda está morna. Os primeiros besouros sobem pelas pernas da mesa.",
       "Terra úmida e raízes escondem os escavadores.",
       "A água leva tudo: mire com cuidado.",
       "Latão em brasa onde o Rei forja armaduras.",
-      "Um trono carcomido guarda a última mola."
+      "Um trono carcomido guarda a última mola.",
+      "Uma estufa ventosa: as folhas avisam para onde vai soprar.",
+      "Livros velhos empilhados; a prateleira brilha antes de subir.",
+      "Lanternas no lago e uma ponte de vitórias-régias.",
+      "Cogumelos brilhantes lançam soldados para outro caminho.",
+      "As pás giram e os portões trocam de lugar no compasso."
     ],
+    "act2": {
+      "title": "Ato 2: O Jardim dos Ventos",
+      "frames": [
+        "A caixa de música volta a tocar, e a brisa abre o Jardim dos Ventos.",
+        "Mas alguém puxava as cordas do Rei Besouro: o Senhor da Corda! Recupere os 5 Selos do Vento."
+      ]
+    },
     "giants": [
       {
         "id": "beetle",

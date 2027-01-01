@@ -1,4 +1,7 @@
-/** The five toy biomes: what lies under the battle, the fortress colours and a little live motion. */
+/**
+ * The ten toy biomes: what lies under the battle, the fortress colours and a little live motion. Our army is orange
+ * and red and the beetles navy, so every floor stays light enough for both to stand out.
+ */
 import { C } from '../art/palette.ts'
 import { TAU, ball, block, ellipsePath, gear, gloss, glow, paint, planks, poly, rng, shadow, type Ctx } from '../art/prims.ts'
 import { chestnut } from '../art/characters.ts'
@@ -14,6 +17,11 @@ export const BIOMES: Biome[] = [
   { wall: ['#5f7a6a', '#6d8a76', '#7a9a83'], roof: '#2f5a63', frame: '#5d8d86' },
   { wall: ['#8a4a2c', '#9d5530', '#b06236'], roof: '#3b2c2a', frame: '#a85a30' },
   { wall: ['#5a3a34', '#68443a', '#765041'], roof: '#8e2f33', frame: '#4a2f2c' },
+  { wall: ['#79a79a', '#88b5a8', '#97c2b4'], roof: '#2f6f6a', frame: '#9fd0c2' },
+  { wall: ['#7d4a2c', '#8f5833', '#a0663b'], roof: '#5a2630', frame: '#9a6236' },
+  { wall: ['#a93d2c', '#bb4a34', '#c9593e'], roof: '#2c4a63', frame: '#c4513a' },
+  { wall: ['#5f7650', '#6e875b', '#7d9867'], roof: '#5b3d78', frame: '#86a46c' },
+  { wall: ['#a58d72', '#b59c7f', '#c4ab8d'], roof: '#7a4a2c', frame: '#cdb89a' },
 ]
 
 const SIDE = [-1, 1] as const
@@ -172,7 +180,98 @@ function attic(x: Ctx, w: number, h: number, ox: number, oy: number) {
   x.fill()
 }
 
-const PAINTERS = [bench, balcony, gutter, forge, attic]
+/** 6 · pale glasshouse boards under a lattice of panes, potted leaves at the sides. */
+function glasshouse(x: Ctx, w: number, h: number, ox: number, oy: number) {
+  planks(x, -ox, -oy, w, h, '#d6e6cf', 46, 141, true)
+  x.fillStyle = 'rgba(168,224,210,.5)'
+  x.fillRect(-ox, -oy, w, h)
+  x.strokeStyle = 'rgba(255,255,255,.75)'
+  x.lineWidth = 3
+  for (let px = 30; px < W; px += 90) { x.beginPath(); x.moveTo(px, 196); x.lineTo(px, H); x.stroke() }
+  for (let py = 260; py < H; py += 110) { x.beginPath(); x.moveTo(0, py); x.lineTo(W, py); x.stroke() }
+  poly(x, [40, 196, 120, 196, -10, 520, -40, 420])
+  x.fillStyle = 'rgba(255,255,240,.3)'
+  x.fill()
+  sideRails(x, oy, h, '#8a9f86')
+  for (const [px, py] of [[10, 300], [410, 450], [12, 610], [408, 250]]) {
+    block(x, px - 13, py + 6, 26, 18, 4, '#c8794f', 2)
+    for (let i = 0; i < 5; i++) leafBlob(x, px + Math.cos(Math.PI + (i / 4) * Math.PI) * 13, py - 4 + Math.sin(Math.PI + (i / 4) * Math.PI) * 11, 11, Math.PI + (i / 4) * Math.PI, '#5f9c58')
+  }
+}
+
+const SPINES = ['#b23a34', '#2f6f6a', '#d9a441', '#5b4a8a', '#6f8f4a', '#c96a2c']
+
+/** 7 · warm library floor, a parchment-coloured runner and stacks of bright book spines. */
+function library(x: Ctx, w: number, h: number, ox: number, oy: number) {
+  planks(x, -ox, -oy, w, h, '#a86b3c', 44, 151, true)
+  block(x, 34, 200, W - 68, H - 190 + oy, 6, '#e3c998', 2)
+  x.strokeStyle = 'rgba(142,47,51,.55)'
+  x.lineWidth = 3
+  x.strokeRect(46, 212, W - 92, H)
+  speckle(x, 153, 120, '255,240,200', '120,70,30')
+  const r = rng(155)
+  for (const d of SIDE) {
+    for (let py = -oy; py < h - oy; py += 17) {
+      const long = 20 + r() * 12
+      block(x, d < 0 ? -10 : W + 10 - long, py, long, 15, 3, SPINES[(r() * SPINES.length) | 0], 1.5)
+      x.fillStyle = 'rgba(255,240,200,.75)'
+      x.fillRect(d < 0 ? long - 17 : W + 14 - long, py + 3, 2.5, 9)
+    }
+  }
+  glow(x, W / 2, 330, 280, '255,226,160', 0.4)
+}
+
+/** 8 · clear blue water, a light wooden walkway, red rails and lily leaves. */
+function koiPond(x: Ctx, w: number, h: number, ox: number, oy: number) {
+  const water = x.createLinearGradient(0, -oy, 0, h - oy)
+  water.addColorStop(0, '#5fb8cf')
+  water.addColorStop(1, '#8fd6dd')
+  x.fillStyle = water
+  x.fillRect(-ox, -oy, w, h)
+  planks(x, 34, 196, W - 68, h - oy - 196, '#dcb882', 40, 161)
+  for (const px of [28, W - 40]) {
+    block(x, px, 196, 12, h - oy - 196, 4, '#c4402c', 2)
+    for (let py = 224; py < h - oy; py += 92) ball(x, px + 6, py, 9, 9, '#d9563a', 2)
+  }
+  const r = rng(163)
+  for (const [px, py, s] of [[10, 260, 15], [408, 350, 13], [12, 470, 11], [410, 560, 16], [14, 650, 14], [406, 214, 10]]) {
+    ball(x, px, py, s, s * 0.7, '#5f9c58', 1.5, r())
+    ball(x, px + 3, py - 2, s * 0.25, s * 0.22, '#ff9ac0', 1)
+  }
+}
+
+/** 9 · bright mossy boards among glowing mushrooms. */
+function mushroomWood(x: Ctx, w: number, h: number, ox: number, oy: number) {
+  planks(x, -ox, -oy, w, h, '#a9bd7c', 46, 171, true)
+  speckle(x, 173, 260, '226,255,190', '60,90,40')
+  sideRails(x, oy, h, '#6e875b')
+  for (const [px, py, s, c] of [[12, 290, 15, '#e0663c'], [406, 390, 12, '#8a5ab8'], [14, 500, 11, '#8a5ab8'], [408, 600, 16, '#e0663c'], [10, 660, 9, '#3f9d8c']] as const) {
+    glow(x, px, py, s * 3, '190,255,220', 0.75)
+    block(x, px - s * 0.35, py, s * 0.7, s * 1.1, 3, '#f1e6c8', 1.5)
+    x.beginPath()
+    x.ellipse(px, py + 2, s, s * 0.85, 0, Math.PI, 0)
+    x.closePath()
+    paint(x, c, px, py - 4, s, 1.8)
+    for (const d of [-0.45, 0.35]) ball(x, px + d * s, py - s * 0.35, s * 0.16, s * 0.13, '#fff8e0', 0)
+  }
+  glow(x, W / 2, 360, 300, '240,255,210', 0.35)
+}
+
+/** 10 · warm light cobbles at the foot of the windmill. */
+function windmill(x: Ctx, w: number, h: number, ox: number, oy: number) {
+  x.fillStyle = '#a89376'
+  x.fillRect(-ox, -oy, w, h)
+  const r = rng(181), T = 38
+  for (let py = -Math.ceil(oy / T) * T, row = 0; py < h - oy; py += T * 0.8, row++) {
+    for (let px = -Math.ceil(ox / T) * T - (row % 2) * 19; px < w - ox; px += T) {
+      ball(x, px + 19 + r() * 4, py + 15 + r() * 3, 18, 13, ['#e6d3b0', '#dcc7a2', '#ebdcbc', '#d3bd98'][(r() * 4) | 0], 1, (r() - 0.5) * 0.4)
+    }
+  }
+  sideRails(x, oy, h, '#8a5430')
+  glow(x, W * 0.25, 230, 340, '255,224,150', 0.45)
+}
+
+const PAINTERS = [bench, balcony, gutter, forge, attic, glasshouse, library, koiPond, mushroomWood, windmill]
 
 /** The ground for the whole canvas; (ox, oy) is where the logic area starts. */
 export function bakeBoard(S: number, w: number, h: number, ox: number, oy: number, area: number): Sprite {
@@ -219,6 +318,31 @@ export function ambient(x: Ctx, area: number, t: number) {
     }
   } else if (area === 4) {
     LAMPS.forEach(([px, py], i) => glow(x, px, py, 46 + Math.sin(t * 7 + i) * 5, '255,190,80', 0.5 + Math.sin(t * 11 + i * 2) * 0.12))
+  } else if (area === 8) {
+    x.strokeStyle = 'rgba(232,255,255,.7)'
+    x.lineWidth = 1.5
+    for (let i = 0; i < 10; i++) {
+      const px = i % 2 ? W - 12 : 12, py = 210 + ((i * 113 + t * 18) % 560), r = 4 + ((t * 6 + i * 5) % 9)
+      ellipsePath(x, px, py, r, r * 0.45)
+      x.stroke()
+    }
+  } else if (area === 9) {
+    for (let i = 0; i < 18; i++) {
+      const px = (i * 149 + Math.sin(t * 0.7 + i) * 24 + 420) % 420
+      const py = 780 - ((i * 71 + t * (6 + (i % 4) * 3)) % 580)
+      glow(x, px, py, 6, '200,255,220', 0.5 + 0.4 * Math.sin(t * 3 + i))
+    }
+  } else if (area === 10) {
+    // The slow shadow of the sails, up in the tower, sweeping the cobbles.
+    x.save()
+    x.translate(W / 2, 330)
+    x.rotate(t * 0.22)
+    x.fillStyle = 'rgba(70,40,14,.12)'
+    for (let i = 0; i < 4; i++) {
+      x.rotate(Math.PI / 2)
+      x.fillRect(12, -30, 300, 60)
+    }
+    x.restore()
   } else if (area === 5 || area === 2) {
     for (let i = 0; i < 16; i++) {
       const px = (i * 131 + Math.sin(t * 0.6 + i) * 20 + 420) % 420

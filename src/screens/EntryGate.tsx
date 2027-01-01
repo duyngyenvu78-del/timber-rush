@@ -20,7 +20,7 @@ function useCover() {
 }
 
 export function EntryGate({ onEnter, onReplayIntro }: { onEnter: () => void; onReplayIntro: () => void }) {
-  const { t, lang, country, languageMode, sound, toggleSound } = useApp()
+  const { t, story, lang, country, languageMode, sound, toggleSound } = useApp()
   const [settings, setSettings] = useState(false)
   const close = useCallback(() => setSettings(false), [])
   const cover = useCover()
@@ -55,7 +55,7 @@ export function EntryGate({ onEnter, onReplayIntro }: { onEnter: () => void; onR
         <ul className="features">
           <li><GateIcon /><span>{t('featGates')}</span></li>
           <li><GiantIcon /><span>{t('featGiants')}</span></li>
-          <li><MapIcon /><span>{t('featAreas')}</span></li>
+          <li><MapIcon /><span>{t('featAreas', story.areas.length)}</span></li>
         </ul>
         <button className="cta" onClick={onEnter}>{t('enter')}</button>
       </div>

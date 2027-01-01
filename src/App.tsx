@@ -4,7 +4,8 @@ import { loadLang, storyFor, translate, type Lang } from './i18n/index.ts'
 import { RECHECK_MS, deviceHints, resolveLanguage, urlOverride, type LangMode, type Resolved } from './i18n/auto.ts'
 import { fetchCountry, geoFailure } from './platform/geo.ts'
 import { loadSave, patchSave, writeSave } from './storage.ts'
-import { getLevel } from './game/levels.ts'
+import { actOf, getLevel } from './game/levels.ts'
+import { ActIntro } from './screens/ActIntro.tsx'
 import { click, setSound } from './audio.ts'
 import { BattleScreen } from './screens/BattleScreen.tsx'
 import { DEMO_LEVEL, type ResultDemo } from './game/result.ts'
@@ -19,7 +20,7 @@ const query = new URLSearchParams(location.search)
 /** ?intro=1 previews the cutscene and must not touch the save's seenIntro flag. */
 const previewIntro = query.get('intro') === '1'
 
-/** ?play=1..25 and ?loot=1 jump straight into a battle and never write to the save. */
+/** ?play=1..50 and ?loot=1 jump straight into a battle and never write to the save. */
 const testLevel = Number(query.get('play')) || 0
 const testLoot = query.get('loot') === '1'
 /** ?winDemo=1|boss|full and ?loseDemo=1 show a result panel over a staged battle, never writing to the save. */
@@ -42,6 +43,12 @@ const testBattle: Battle | null = demo
   : testLevel || testLoot
     ? { level: getLevel(testLevel || 1).id, loot: testLoot, test: true, run: 0 }
     : null
+
+/** Act 2's cutscene is owed once the save has moved past Act 1. */
+const owesAct2 = () => {
+  const save = loadSave()
+  return actOf(save.level) >= 2 && !save.seenActIntros.includes(2)
+}
 
 /** Choosing "automatic" means it: ?lang= stops applying, while ?country= still stands in for the location. */
 const autoQuery = new URLSearchParams(location.search)
@@ -154,11 +161,28 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
     setScreen('lobby')
   }, [])
 
-  const fight = useCallback((level: number, trial?: Trial) => {
+  /** Redraws once the cutscene has been marked as seen. */
+  const [, setSeen] = useState(0)
+  /** The level asked for while the act cutscene was still owed; it starts once that is over. */
+  const [waiting, setWaiting] = useState<{ level: number; trial?: Trial } | null>(null)
+  const startFight = useCallback((level: number, trial?: Trial) => {
     setTab('arena')
     setBattle((b) => ({ level, loot: false, test: b.test, run: b.run + 1, trial }))
     setScreen('battle')
   }, [])
+  // The cutscene belongs to the lobby, so no battle runs underneath it.
+  const fight = useCallback((level: number, trial?: Trial) => {
+    if (!testBattle && actOf(level) >= 2 && owesAct2()) {
+      setWaiting({ level, trial })
+      setScreen('lobby')
+    } else startFight(level, trial)
+  }, [startFight])
+  const endAct = useCallback(() => {
+    patchSave({ seenActIntros: [...loadSave().seenActIntros, 2] })
+    setWaiting(null)
+    if (waiting) startFight(waiting.level, waiting.trial)
+    else setSeen((n) => n + 1)
+  }, [waiting, startFight])
   const leaveBattle = useCallback((to?: TabId) => {
     if (to) setTab(to)
     setScreen('lobby')
@@ -180,6 +204,7 @@ export function App({ startLang, detection }: { startLang: Lang; detection: Prom
       {screen === 'intro' && <IntroCutscene onDone={introDone} />}
       {screen === 'lobby' && <LobbyScreen tab={tab} onTab={setTab} onReplayIntro={playReplay} onFight={fight} />}
       {screen === 'battle' && <BattleScreen key={battle.run} {...battle} onPlay={fight} onLeave={leaveBattle} />}
+      {screen === 'lobby' && owesAct2() && <ActIntro onDone={endAct} />}
       {replay && <IntroCutscene onDone={endReplay} />}
     </AppContext.Provider>
   )

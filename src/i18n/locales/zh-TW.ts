@@ -11,7 +11,7 @@ const locale: Locale = {
     tagline: "壯大木頭軍團 · 奪回音樂盒",
     featGates: "增倍門",
     featGiants: "3大巨獸",
-    featAreas: "5大區域",
+    featAreas: '{n}個區域',
     enter: "立即開玩",
     sound: "聲音",
     soundOn: "開",
@@ -79,7 +79,7 @@ const locale: Locale = {
     workLead: "逐一修好器物，工坊產齒輪更快。",
     bookLead: "老工匠留下的筆記。",
     bookStory: "故事",
-    bookAreas: "5大區域",
+    bookAreas: '{n}個區域',
     bookFoes: "敵人",
     bookHere: "目前位置",
     bookLocked: "未抵達",
@@ -149,7 +149,7 @@ const locale: Locale = {
     need_amber: "琥珀不足",
     need_max: "已達上限",
     bookPieces: "發條碎片收藏 {n}/5",
-    bookBosses: "5大首領",
+    bookBosses: '{n}個首領',
     unmet: "尚未遇見",
     fromLevel: "第{n}關出現",
     foe_enemy: "甲蟲小兵",
@@ -229,6 +229,12 @@ const locale: Locale = {
     skinHats: '士兵帽子', skinNote: '造型只改變外觀，不增加戰力。', buy: '購買', fromPass: '通行證20級',
     skin_oak_default: '經典橡木', skin_cannon_red: '紅漆', skin_cannon_snow: '冰雪', skin_cannon_gold: '黃金',
     skin_leaf_default: '綠葉帽', skin_hat_autumn: '秋葉帽', skin_hat_bronze: '古銅斗笠',
+    windSeal: "風之印",
+    boss_mantis: "玻璃螳螂", boss_mantisd: "一邊戰鬥一邊放出自爆蟲。",
+    boss_termite: "書蟲鐵白蟻", boss_termited: "旋轉護盾，還會吐絲封門。",
+    boss_koi: "鐵甲錦鯉", boss_koid: "旋轉護盾與自爆衝鋒。",
+    boss_spore: "孢子菇王", boss_spored: "封門與自爆同時出現。",
+    boss_miller: "風車大將", boss_millerd: "護盾、蛛絲、自爆全都有。",
   },
   story: {
     "title": "秋日玩具工坊",
@@ -243,15 +249,32 @@ const locale: Locale = {
       "花盆架",
       "花園水槽",
       "銅鐵鍛爐",
-      "王城閣樓"
+      "王城閣樓",
+      "玻璃溫室",
+      "舊書館",
+      "錦鯉池",
+      "蘑菇森林",
+      "風車塔"
     ],
     "areaNotes": [
       "木屑還有餘溫。第一批甲蟲正沿桌腳爬上來。",
       "潮濕的泥土和樹根庇護著掘地蟲。",
       "流水會沖走一切，瞄準要小心。",
       "燒紅的黃銅，蟲王在此為軍隊打造鎧甲。",
-      "工坊頂端的朽木王座守著最後一塊碎片。"
+      "工坊頂端的朽木王座守著最後一塊碎片。",
+      "透風的溫室，飛葉會先指出風向。",
+      "舊書堆得很高，書架亮起後才彈出。",
+      "燈籠映著池水，荷葉橋載軍過河。",
+      "發光蘑菇把士兵彈向另一條路。",
+      "風車轉動，木門按節拍互換位置。"
     ],
+    "act2": {
+      "title": "第二幕：風之花園",
+      "frames": [
+        "音樂盒再次響起，一陣風推開了通往風之花園的門。",
+        "可甲蟲王背後還有操線者：發條霸主！奪回5枚風之印。"
+      ]
+    },
     "giants": [
       {
         "id": "beetle",

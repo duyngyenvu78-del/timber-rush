@@ -11,7 +11,7 @@ const locale: Locale = {
     tagline: "Crea tu ejército · Recupera la Caja de música",
     featGates: "Puertas ×",
     featGiants: "3 Gigantes",
-    featAreas: "5 Zonas",
+    featAreas: '{n} zonas',
     enter: "JUGAR YA",
     sound: "Sonido",
     soundOn: "Sí",
@@ -79,7 +79,7 @@ const locale: Locale = {
     workLead: "Repara cada pieza y el taller producirá más rápido.",
     bookLead: "Las notas del viejo juguetero.",
     bookStory: "La historia",
-    bookAreas: "5 zonas",
+    bookAreas: '{n} zonas',
     bookFoes: "Enemigos",
     bookHere: "Estás aquí",
     bookLocked: "Sin llegar",
@@ -149,7 +149,7 @@ const locale: Locale = {
     need_amber: "Falta ámbar",
     need_max: "Ya al máximo",
     bookPieces: "Colección de resortes {n}/5",
-    bookBosses: "5 jefes",
+    bookBosses: '{n} jefes',
     unmet: "Sin encontrar",
     fromLevel: "Aparece en el nivel {n}",
     foe_enemy: "Escarabajo explorador",
@@ -229,6 +229,12 @@ const locale: Locale = {
     skinHats: 'Gorros de soldado', skinNote: 'Los aspectos solo cambian la apariencia.', buy: 'Comprar', fromPass: 'Nivel 20 del pase',
     skin_oak_default: 'Roble clásico', skin_cannon_red: 'Laca roja', skin_cannon_snow: 'Hielo y nieve', skin_cannon_gold: 'Oro real',
     skin_leaf_default: 'Gorro de hoja verde', skin_hat_autumn: 'Gorro de otoño', skin_hat_bronze: 'Sombrero de bronce',
+    windSeal: "Sello del Viento",
+    boss_mantis: "Mantis de cristal", boss_mantisd: "Lucha mientras envía kamikazes.",
+    boss_termite: "Termita de hierro", boss_termited: "Escudo giratorio y telarañas en tus puertas.",
+    boss_koi: "Carpa acorazada", boss_koid: "Escudo giratorio y cargas kamikaze.",
+    boss_spore: "Señor de las Esporas", boss_spored: "Telarañas y kamikazes a la vez.",
+    boss_miller: "General del Molino", boss_millerd: "Escudo, telarañas y kamikazes juntos.",
   },
   story: {
     "title": "El taller de juguetes de otoño",
@@ -243,15 +249,32 @@ const locale: Locale = {
       "El estante de macetas",
       "El canalón del jardín",
       "La fragua de latón",
-      "El desván real"
+      "El desván real",
+      "Invernadero",
+      "Vieja Biblioteca",
+      "Estanque Koi",
+      "Bosque de Setas",
+      "Torre del Molino"
     ],
     "areaNotes": [
       "El serrín aún está tibio. Los primeros escarabajos trepan por las patas.",
       "La tierra húmeda y las raíces esconden a los excavadores.",
       "El agua lo arrastra todo: apunta con cuidado.",
       "Latón al rojo donde el Rey forja sus armaduras.",
-      "Un trono carcomido guarda el último resorte."
+      "Un trono carcomido guarda el último resorte.",
+      "Un invernadero con brisa: las hojas avisan hacia dónde soplará.",
+      "Libros viejos apilados; el estante brilla antes de saltar.",
+      "Farolillos en el estanque y un puente de nenúfares.",
+      "Las setas brillantes lanzan a los soldados a otra senda.",
+      "Giran las aspas y las puertas se cambian de sitio al compás."
     ],
+    "act2": {
+      "title": "Acto 2: El Jardín del Viento",
+      "frames": [
+        "La caja de música vuelve a sonar y la brisa abre el Jardín del Viento.",
+        "Pero alguien movía los hilos del Rey Escarabajo: ¡el Señor de la Cuerda! Recupera los 5 Sellos del Viento."
+      ]
+    },
     "giants": [
       {
         "id": "beetle",

@@ -11,7 +11,7 @@ const locale: Locale = {
     tagline: "木の軍団を増やしてオルゴールを奪還",
     featGates: "倍増ゲート",
     featGiants: "3体の巨人",
-    featAreas: "5エリア",
+    featAreas: '{n}エリア',
     enter: "今すぐプレイ",
     sound: "サウンド",
     soundOn: "オン",
@@ -79,7 +79,7 @@ const locale: Locale = {
     workLead: "道具を一つずつ直すと、歯車が早く貯まります。",
     bookLead: "年老いた職人の手記。",
     bookStory: "ものがたり",
-    bookAreas: "5つのエリア",
+    bookAreas: '{n}つのエリア',
     bookFoes: "敵",
     bookHere: "現在地",
     bookLocked: "未到達",
@@ -149,7 +149,7 @@ const locale: Locale = {
     need_amber: "コハクが足りません",
     need_max: "すでに最大です",
     bookPieces: "ゼンマイ収集 {n}/5",
-    bookBosses: "5体のボス",
+    bookBosses: '{n}体のボス',
     unmet: "未遭遇",
     fromLevel: "ステージ{n}で登場",
     foe_enemy: "兵隊虫",
@@ -229,6 +229,12 @@ const locale: Locale = {
     skinHats: '兵士の帽子', skinNote: 'スキンは見た目のみ。強さは変わりません。', buy: '購入', fromPass: 'パス20段階',
     skin_oak_default: 'クラシックオーク', skin_cannon_red: '赤漆', skin_cannon_snow: '氷雪', skin_cannon_gold: '黄金',
     skin_leaf_default: '青葉の帽子', skin_hat_autumn: '紅葉の帽子', skin_hat_bronze: '古銅の笠',
+    windSeal: "風の印",
+    boss_mantis: "ガラスのカマキリ", boss_mantisd: "戦いながら自爆虫を放つ。",
+    boss_termite: "本食い鉄シロアリ", boss_termited: "回る盾と、ゲートを封じる糸。",
+    boss_koi: "装甲ニシキゴイ", boss_koid: "回る盾と自爆突撃。",
+    boss_spore: "胞子キノコ王", boss_spored: "ゲート封じと自爆虫を同時に使う。",
+    boss_miller: "風車大将", boss_millerd: "盾・糸・自爆のすべてを使う。",
   },
   story: {
     "title": "秋のおもちゃ工房",
@@ -243,15 +249,32 @@ const locale: Locale = {
       "植木鉢の棚",
       "庭の雨どい",
       "銅の鍛冶場",
-      "王城の屋根裏"
+      "王城の屋根裏",
+      "ガラス温室",
+      "古い図書室",
+      "鯉の池",
+      "キノコの森",
+      "風車の塔"
     ],
     "areaNotes": [
       "おがくずはまだ温かい。最初の兵隊虫が机の脚を登ってくる。",
       "湿った土と根が、穴掘り虫をかくまう。",
       "流れる水が何もかも押し流す。狙いを定めよう。",
       "真っ赤な銅で、王は軍の鎧を鍛える。",
-      "工房のてっぺんの朽ちた玉座に、最後のかけらが眠る。"
+      "工房のてっぺんの朽ちた玉座に、最後のかけらが眠る。",
+      "風の吹く温室。舞う葉が風向きを先に知らせる。",
+      "古書の山。棚は光ってからせり上がる。",
+      "灯籠の池。蓮の橋が水を渡す。",
+      "光るキノコが兵を別の道へ弾き飛ばす。",
+      "風車が回り、木のゲートが拍子に合わせて入れ替わる。"
     ],
+    "act2": {
+      "title": "第2幕：風の庭",
+      "frames": [
+        "オルゴールがふたたび鳴り、風が「風の庭」への扉を開いた。",
+        "だがカブト王を操る者がいた――ゼンマイの覇王！5つの風の印を取り戻そう。"
+      ]
+    },
     "giants": [
       {
         "id": "beetle",

@@ -1,7 +1,9 @@
 /** Core rules of the battle simulation, run straight from the TypeScript sources. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { LEVELS, springFor } from '../src/game/levels.ts'
+import { LEVELS, sealFor, springFor } from '../src/game/levels.ts'
+import { SWAP_ARC, beat, bridgeX, gateAt, ledgeAt, swapAt, windAt } from '../src/game/mechanics.ts'
+import { MIN_CORRIDOR, validate } from './validate-levels.mjs'
 import {
   GATE_GRACE, RED_MERCY, SHIELD_HALF, SURGE_GAP, SURGE_SIZE, SURGE_WARN, WARN_TIME, createLootState, createState, gateLocked, heat, nearMiss, revive, passGates, reward, shieldAngle, spawn, step, summonChamp,
 } from '../src/game/sim.ts'
@@ -175,8 +177,8 @@ test('Iron Pincer: throws armored beetles twice the size, seals the fortress', (
   assert.equal(s.fortHp, s.level.fortHp)
 })
 
-test('5 biomes × 5 levels are well formed', () => {
-  assert.equal(LEVELS.length, 25)
+test('10 biomes × 5 levels are well formed', () => {
+  assert.equal(LEVELS.length, 50)
   LEVELS.forEach((l, i) => {
     assert.equal(l.id, i + 1)
     assert.equal(l.area, Math.floor(i / 5) + 1)
@@ -194,6 +196,7 @@ test('5 biomes × 5 levels are well formed', () => {
   assert.equal(LEVELS[0].surge, undefined, 'no counter-attack on the first level')
   assert.deepEqual([LEVELS[1].surge.at, LEVELS[1].surge.armored, LEVELS[1].surge.first > 300], [[0.3], 0, true], 'level 2: one late, light push')
   assert.ok(LEVELS.slice(2).every((l) => l.surge && l.surge.every >= SURGE_GAP && l.surge.every <= 12))
+  assert.ok(SURGE_GAP >= 7, 'the shared surge budget')
   assert.ok(LEVELS.slice(0, 4).every((l) => !l.surge?.armored), 'no armoured waves early')
   const reds = LEVELS.flatMap((l) => l.gates.filter((g) => g.op === 'sub').map((g) => [l.id, g.n]))
   assert.ok(reds.every(([id, n]) => n <= (id <= 3 ? 2 : id <= 7 ? 3 : 6)), 'red gates stay gentle early on')
@@ -201,7 +204,7 @@ test('5 biomes × 5 levels are well formed', () => {
   assert.ok(ops(4).includes('fire1') && LEVELS[3].walls.some((w) => w.type === 'bar'))
   const has = (area, type) => LEVELS.filter((l) => l.area === area).every((l) => l.walls.some((w) => w.type === type) || l.id % 5 === 1)
   assert.ok(has(2, 'pot') && has(3, 'bridge') && has(4, 'heat'))
-  assert.deepEqual(LEVELS.filter((l) => l.boss).map((l) => l.boss.kind), ['pincer', 'cactus', 'crab', 'furnace', 'king'])
+  assert.deepEqual(LEVELS.filter((l) => l.boss).map((l) => l.boss.kind), ['pincer', 'cactus', 'crab', 'furnace', 'king', 'mantis', 'termite', 'koi', 'spore', 'miller'])
 })
 
 test('ice gate: beetles hit by frosted soldiers march 45% slower for 2.5s', () => {
@@ -342,6 +345,9 @@ test('boss web locks the gates of one side for a while, after a warning', () => 
   const s = createState(15)
   s.boss.webT = 0
   step(s, idle)
+  assert.equal(s.warnings.length, 0, 'no boss special during the opening grace')
+  s.surgeGap = 0
+  step(s, idle)
   const warning = s.warnings.find((w) => w.type === 'web')
   assert.ok(warning && !s.web)
   run(s, WARN_TIME + 0.05)
@@ -360,6 +366,7 @@ test('boss web locks the gates of one side for a while, after a warning', () => 
 test('kamikaze charge: lanes are marked 1.2s before the bombers run', () => {
   const s = createState(10)
   s.boss.kamiT = 0
+  s.surgeGap = 0 // past the opening grace
   step(s, idle)
   assert.equal(s.warnings.filter((w) => w.type === 'kami').length, 2)
   run(s, WARN_TIME - 0.1)
@@ -389,12 +396,12 @@ test('each area boss awards its Spring Piece exactly once', () => {
   assert.equal(loadSave().chestSlots.filter(Boolean).length, 3, 'wins fill the three chest slots and no more')
   assert.equal(recordWin(1, 1), null)
   assert.deepEqual(loadSave().springs, [1, 2, 3, 4, 5])
-  assert.equal(loadSave().level, 25)
+  assert.equal(loadSave().level, 26, 'Act 2 opens')
   delete globalThis.localStorage
 })
 
 test('every cannon and giant can clear every boss', () => {
-  for (const cannon of Object.keys(CANNONS)) for (const champ of Object.keys(CHAMPS)) for (const id of [5, 10, 15, 20, 25]) {
+  for (const cannon of Object.keys(CANNONS)) for (const champ of Object.keys(CHAMPS)) for (const id of BOSS_LEVELS) {
     const s = createState(id, { cannon, champ, ...zoneCards(id) })
     for (let i = 0; i < 180 / STEP && (s.phase === 'play' || s.phase === 'loot'); i++) { step(s, botInput(s)); s.events.length = 0 }
     assert.equal(s.phase, 'win', `level ${id} with ${cannon} + ${champ}`)
@@ -422,6 +429,8 @@ test('balance: the autopilot wins every level; doing nothing loses where beetles
     }
   }
 })
+
+const BOSS_LEVELS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50]
 
 /** Card levels a free player holds on arriving in a level's area. */
 const zoneCards = (id) => { const lv = Math.ceil(id / 5); return { cannonLv: lv, soldierLv: lv, champLv: lv } }
@@ -499,10 +508,11 @@ test('every level has a safe way past its red gates and walls', () => {
   for (const l of LEVELS) {
     let paired = 0, samples = 0
     for (let t = 0; t < 60; t += 0.1) {
-      const clear = lanes.filter((x) => l.gates.every((g) => g.op !== 'sub' || Math.abs(x - at(g, t)) > g.w / 2 - RED_MERCY))
+      const where = (g) => gateAt(l, l.gates.indexOf(g), t).x
+      const clear = lanes.filter((x) => l.gates.every((g) => g.op !== 'sub' || Math.abs(x - where(g)) > g.w / 2 - RED_MERCY))
       assert.ok(clear.length >= 10, `level ${l.id}: the red gates leave no room at ${t.toFixed(1)}s`)
       samples++
-      if (clear.some((x) => l.gates.some((g) => g.op !== 'sub' && Math.abs(x - at(g, t)) <= g.w / 2 + GATE_GRACE))) paired++
+      if (clear.some((x) => l.gates.some((g) => g.op !== 'sub' && Math.abs(x - where(g)) <= g.w / 2 + GATE_GRACE))) paired++
       for (const w of l.walls) {
         if (w.type === 'bridge') { assert.ok(w.w >= 100, `level ${l.id}: bridge too narrow`); continue }
         const row = l.walls.filter((o) => o.type !== 'bridge' && Math.abs(o.y - w.y) < 20)
@@ -539,9 +549,9 @@ test('anti-frustration: two straight defeats ease the beetles, a win resets, tes
 
 test('a free player reaches each area’s card level by moving forward, with no chest opened', () => {
   let m = fresh()
-  for (let level = 1; level <= 20; level++) {
+  for (let level = 1; level <= 45; level++) {
     // The level's gears and a modest coin bonus.
-    m = trainEquipped({ ...m, gears: m.gears + LEVELS[level - 1].gears + 30 })
+    m = trainEquipped({ ...m, gears: m.gears + LEVELS[level - 1].gears + 30 }, level)
     for (let again = true; again;) {
       again = false
       const low = Object.values(m.equipped).sort((a, b) => m.cards[a].level - m.cards[b].level)
@@ -584,7 +594,7 @@ test('a new player, and a Prompt 3 save, get complete data without losing progre
   assert.deepEqual([bad.gears, bad.equipped.cannon, bad.cards.chestnut.level, bad.chestSlots[0], bad.afkLastClaimAt], [0, 'chestnut', MAX_LEVEL, null, NOON])
 })
 
-test('cards: unlock, upgrade to 15, equip, and the levels reach the battle', () => {
+test('cards: unlock, upgrade to 20, equip, and the levels reach the battle', () => {
   let m = fresh({ gears: 1e6, cards: Object.fromEntries(CARD_IDS.map((id) => [id, { shards: 1e4 }])) })
   assert.equal(equipCard(m, 'twin'), null)
   const cost = cardCost(0)
@@ -605,9 +615,9 @@ test('cards: unlock, upgrade to 15, equip, and the levels reach the battle', () 
   assert.ok(max.units[0].hp > base.units[0].hp, 'tougher soldiers')
   for (const s of [base, max]) { s.rage = 1; assert.ok(summonChamp(s)) }
   const champ = (s) => s.units.find((u) => u.kind === s.champ)
-  assert.ok(Math.abs(champ(max).hp - CHAMPS.turtle.hp * (1 + 0.07 * 14)) < 1e-6, 'stronger giant')
+  assert.ok(Math.abs(champ(max).hp - CHAMPS.turtle.hp * (1 + 0.07 * (MAX_LEVEL - 1))) < 1e-6, 'stronger giant')
   const charge = (s) => { s.rage = 0; spawn(s, 'enemy', 210, 500); spawn(s, 'soldier', 210, 502); run(s, 0.02); return s.rage }
-  assert.ok(charge(createState(1, { champLv: 15 })) > charge(createState(1)), 'faster rage')
+  assert.ok(charge(createState(1, { champLv: MAX_LEVEL })) > charge(createState(1)), 'faster rage')
 })
 
 test('soldier cards behave differently, and −N still eats whole soldiers when they are trained', () => {
@@ -632,7 +642,7 @@ test('soldier cards behave differently, and −N still eats whole soldiers when 
 })
 
 test('every soldier can clear every boss at its area’s card level', () => {
-  for (const soldier of ['pine', 'bronze']) for (const id of [5, 10, 15, 20, 25]) {
+  for (const soldier of ['pine', 'bronze']) for (const id of BOSS_LEVELS) {
     const s = createState(id, { soldier, ...zoneCards(id) })
     for (let i = 0; i < 180 / STEP && (s.phase === 'play' || s.phase === 'loot'); i++) { step(s, botInput(s)); s.events.length = 0 }
     assert.equal(s.phase, 'win', `level ${id} with ${soldier}`)
@@ -1091,14 +1101,146 @@ test('result stars: one for the win, one for the giant, one for a quick win', ()
 
 test('chapter map: stages follow the save, the last level counts once its piece is won', () => {
   const mid = chapters(LEVELS, { level: 12, springs: [1, 2] })
-  assert.deepEqual(mid.map((c) => c.state), ['done', 'done', 'current', 'locked', 'locked'])
+  assert.deepEqual(mid.map((c) => c.state), ['done', 'done', 'current', ...Array(7).fill('locked')])
   assert.deepEqual(mid[2].stages.map((s) => s.state), ['done', 'current', 'locked', 'locked', 'locked'])
   assert.ok(mid.every((c) => c.stages.at(-1).boss))
   assert.equal(frontier({ level: 25, springs: [1, 2, 3, 4] }), 25)
-  assert.ok(chapters(LEVELS, { level: 25, springs: [1, 2, 3, 4, 5] }).every((c) => c.state === 'done'))
+  assert.equal(frontier({ level: 25, springs: [1, 2, 3, 4, 5] }), 26)
+  const seals = (act2) => ({ level: 50, springs: [1, 2, 3, 4, 5], actSeals: { act2, act3: 0, act4: 0 } })
+  assert.deepEqual([frontier(seals(4)), frontier(seals(5))], [50, 51])
+  assert.ok(chapters(LEVELS, seals(5)).every((c) => c.state === 'done'))
 })
 
 test('chapter map: twenty chapters make four acts', () => {
   const many = Array.from({ length: 100 }, (_, i) => ({ ...LEVELS[i % 25], id: i + 1, area: Math.floor(i / 5) + 1 }))
   assert.deepEqual(acts(chapters(many, { level: 27, springs: [1, 2, 3, 4, 5] })).map((a) => a.length), [5, 5, 5, 5])
+})
+
+/* ---------- Act 2 ---------- */
+
+const field = (mechanics, extra = {}) => createState({ id: 1, area: 1, fortHp: 1000, gears: 1, gates: [], walls: [], spawners: [], mechanics: [mechanics], ...extra })
+const gusts = { type: 'crossWind', y: 400, h: 160, force: 40, dir: 1, first: 2, every: 8, warn: 1.2, active: 3 }
+
+test('a mechanic beats: quiet, a warning of at least a second, then it acts', () => {
+  assert.deepEqual([0, 2.1, 3.3, 7].map((t) => beat(gusts, t).phase), ['calm', 'warn', 'active', 'calm'])
+  for (const l of LEVELS) for (const m of l.mechanics ?? []) if ('warn' in m) assert.ok(m.warn >= 1, `level ${l.id}`)
+})
+
+test('crossWind: warns with no push, then nudges soldiers one way and the other way next time', () => {
+  assert.equal(windAt(gusts, 2.5).push, 0)
+  assert.equal(windAt(gusts, 4.7).push, 40)
+  assert.equal(windAt(gusts, 12.7).push, -40)
+  const s = field(gusts)
+  s.time = 4.2
+  const u = spawn(s, 'soldier', 200, 420), cone = spawn(s, 'soldier', 300, 420), out = spawn(s, 'soldier', 100, 600)
+  u.age = cone.age = out.age = 1
+  cone.cone = true
+  run(s, 0.5)
+  assert.ok(u.x > 210 && u.x < 225, `${u.x}`)
+  assert.deepEqual([cone.x, out.x], [300, 100])
+})
+
+test('popBarrier: a risen shelf shoves a soldier to the side and never kills', () => {
+  const pop = { type: 'popBarrier', pads: [{ x: 210, y: 340, w: 160 }], first: 2, every: 6, warn: 1, active: 2 }
+  assert.deepEqual([1, 2.5, 3.5, 5.5].map((t) => ledgeAt(pop, 0, t).phase), ['calm', 'warn', 'active', 'calm'])
+  const s = field(pop)
+  s.time = 2.98
+  const u = spawn(s, 'soldier', 230, 342)
+  u.age = 1
+  run(s, 0.5)
+  assert.ok(!u.dead && u.y >= 340 && u.x > 250, `${u.x}, ${u.y}`)
+  run(s, 2)
+  assert.ok(!u.dead && u.y < 320, 'through once it sinks')
+})
+
+test('slidingBridge: rests at each bank, and carries whoever is on it', () => {
+  const ferry = { type: 'slidingBridge', y: 345, w: 140, from: 110, to: 310, travel: 3, dwell: 1.5 }
+  assert.deepEqual([0, 1.4, 4.5, 5.9, 9].map((t) => Math.round(bridgeX(ferry, t))), [110, 110, 310, 310, 110])
+  const s = field(ferry)
+  s.time = 2.5
+  step(s, idle)
+  const u = spawn(s, 'soldier', s.walls[0].x, 355), wait = spawn(s, 'soldier', 400, 380)
+  u.age = wait.age = 1
+  const off = u.x - s.walls[0].x
+  run(s, 0.15)
+  assert.ok(Math.abs(u.x - s.walls[0].x - off) < 6, 'still on the planks')
+  run(s, 6)
+  assert.equal(s.fortHp, 998, 'both make it across and reach the fortress: nobody is lost to the water')
+})
+
+test('bouncePad: flings a soldier towards its target once', () => {
+  const caps = { type: 'bouncePad', pads: [{ x: 60, y: 540, r: 25, toX: 210 }] }
+  const s = field(caps)
+  const u = spawn(s, 'soldier', 60, 545)
+  u.age = 1
+  step(s, idle)
+  assert.ok(u.vx > 0 && u.air > 0)
+  run(s, 1)
+  assert.ok(Math.abs(u.x - 210) < 25, `${u.x}`)
+  assert.deepEqual(u.passedGateIds, [-1])
+})
+
+test('swapGate: the two gates trade places without ever touching', () => {
+  const l = LEVELS[45]
+  const m = l.mechanics[0]
+  const [a, b] = m.pair
+  const at = (i, t) => gateAt(l, i, t)
+  assert.deepEqual([at(a, 0).x, at(b, 0).x], [l.gates[a].x, l.gates[b].x])
+  const after = m.first + m.warn + m.active + 0.1
+  assert.deepEqual([at(a, after).x, at(b, after).x], [l.gates[b].x, l.gates[a].x])
+  assert.equal(swapAt(m, after + m.every).mix, 0, 'and back again')
+  const mid = m.first + m.warn + m.active / 2
+  assert.ok(Math.abs(at(a, mid).y - at(b, mid).y - -2 * SWAP_ARC) < 1e-6)
+  const s = createState(46)
+  run(s, after)
+  assert.equal(s.gates[a].x, l.gates[b].x)
+})
+
+test('the validator passes all 50 levels and catches broken ones', () => {
+  assert.deepEqual(validate(LEVELS), [])
+  const broken = (id, patch) => validate(LEVELS.map((l) => (l.id === id ? { ...l, ...patch } : l)))
+  for (const [id, patch] of [
+    [3, { fortHp: NaN }], [3, { area: 4 }], [5, { boss: undefined }],
+    [3, { gates: [{ op: 'mul', n: 2, x: 400, y: 400, w: 120 }] }],
+    [3, { gates: [{ op: 'sub', n: 2, x: 210, y: 560, w: 100 }] }],
+    [3, { walls: [{ type: 'bar', x: 210, y: 300, w: 420 - MIN_CORRIDOR }] }],
+    [26, { mechanics: [{ ...gusts, force: 500 }] }], [31, { mechanics: [] }],
+    [41, { mechanics: [{ type: 'bouncePad', pads: [{ x: 60, y: 540, r: 25, toX: 900 }] }] }],
+  ]) assert.ok(broken(id, patch).length, `level ${id} ${JSON.stringify(patch)}`)
+})
+
+test('act seals: each Act 2 boss adds one, once, and Act 1 pieces stay as they were', () => {
+  assert.deepEqual([25, 30, 31, 50].map(sealFor), [null, { act: 2, n: 1 }, null, { act: 2, n: 5 }])
+  assert.deepEqual([25, 30, 50].map(springFor), [5, 0, 0])
+  const store = new Map()
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+  for (let level = 1; level <= 50; level++) recordWin(level, 1)
+  recordWin(30, 1)
+  recordWin(50, 1)
+  const save = loadSave()
+  assert.deepEqual([save.level, save.springs, save.actSeals], [50, [1, 2, 3, 4, 5], { act2: 5, act3: 0, act4: 0 }])
+  delete globalThis.localStorage
+})
+
+test('migration: an old save keeps its pieces and, if it had beaten level 25, opens Act 2', () => {
+  const store = new Map()
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+  const load = (save) => (store.set('timber-rush:v1', JSON.stringify(save)), loadSave())
+  const done = load({ level: 25, springs: [1, 2, 3, 4, 5], gears: 70, cards: { chestnut: { level: 15, shards: 3 } } })
+  assert.deepEqual([done.level, done.springs, done.gears, done.cards.chestnut.level], [26, [1, 2, 3, 4, 5], 70, 15])
+  assert.deepEqual([done.actSeals, done.seenActIntros], [{ act2: 0, act3: 0, act4: 0 }, []])
+  assert.equal(load({ level: 25, springs: [1, 2, 3, 4] }).level, 25)
+  assert.equal(load({ level: 12, springs: [1, 2] }).level, 12)
+  assert.deepEqual(load({ actSeals: { act2: 9, act3: -1 }, seenActIntros: [2, 2, 'x'] }).actSeals, { act2: 5, act3: 0, act4: 0 })
+  assert.equal(MAX_LEVEL, 20)
+  delete globalThis.localStorage
+})
+
+test('chapter map: fifty levels make two acts, and a third appears with its data alone', () => {
+  const save = { level: 32, springs: [1, 2, 3, 4, 5], actSeals: { act2: 1, act3: 0, act4: 0 } }
+  const two = acts(chapters(LEVELS, save))
+  assert.deepEqual(two.map((a) => a.map((c) => c.area)), [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]])
+  assert.deepEqual(two[1].map((c) => c.state), ['done', 'current', 'locked', 'locked', 'locked'])
+  const more = [...LEVELS, ...LEVELS.slice(0, 5).map((l, i) => ({ ...l, id: 51 + i, area: 11 }))]
+  assert.equal(acts(chapters(more, save)).length, 3)
 })

@@ -2,6 +2,7 @@
  * `node scripts/tune.mjs`: finds, for every level, the [pressure, length] pair that puts the curve in
  * src/game/levels.ts on its targets, and writes the TUNE table there. Check the result with `npm run balance`.
  * Uses its own seeds, so the balance check is not graded on the samples it was fitted to.
+ * Name the levels to tune (`node scripts/tune.mjs 26 27`): some are hand-nudged, see TUNE in levels.ts.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
@@ -11,10 +12,16 @@ import { isBoss, measure, spread } from './balance.mjs'
 /** Casual win rate each level is fitted to: the sawtooth itself. */
 const AIM = [
   0.99, 0.95, 0.92, 0.89, 0.7,
-  0.87, 0.81, 0.8, 0.76, 0.62,
+  0.95, 0.81, 0.8, 0.76, 0.62,
   0.8, 0.76, 0.72, 0.68, 0.56,
-  0.74, 0.7, 0.67, 0.64, 0.5,
+  0.81, 0.7, 0.67, 0.64, 0.5,
   0.68, 0.66, 0.63, 0.6, 0.47,
+  // Act 2: each area opens on a breather after the boss before it.
+  0.72, 0.68, 0.65, 0.62, 0.46,
+  0.7, 0.66, 0.63, 0.6, 0.44,
+  0.68, 0.65, 0.62, 0.59, 0.43,
+  0.67, 0.64, 0.61, 0.58, 0.42,
+  0.66, 0.62, 0.59, 0.56, 0.4,
 ]
 const RUNS = 80
 const SEED = 1000

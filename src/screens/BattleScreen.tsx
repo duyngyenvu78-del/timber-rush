@@ -3,7 +3,7 @@ import { useApp } from '../app-context.ts'
 import { click, setMusic } from '../audio.ts'
 import { coinSound, playEvents } from '../audio/sound.ts'
 import { botInput } from '../game/bot.ts'
-import { LEVELS, springFor } from '../game/levels.ts'
+import { LEVELS, sealFor, springFor } from '../game/levels.ts'
 import { isCannon, isChampId, isSoldier } from '../game/arsenal.ts'
 import { bumpQuest, chestFor, loadoutOf, tripleGears, type ChestTier } from '../game/meta.ts'
 import { createLootState, createState, nearMiss, reward, revive, spawn, step, type Loadout } from '../game/sim.ts'
@@ -19,7 +19,7 @@ import { DEMO, winStars, type ResultDemo } from '../game/result.ts'
 import type { TabId } from './LobbyScreen.tsx'
 import type { Trial } from './actions.ts'
 
-interface Hud { phase: Phase; rage: number; fortPct: number; gears: number; hint: boolean; springs: number
+interface Hud { phase: Phase; rage: number; fortPct: number; gears: number; hint: boolean; springs: number; seals: number
   /** Shown on the result panel: gears from the loot time, and how the battle went. */
   bonus: number; survivors: number; time: number; stars: number
   /** Chest dropped by a win; null when all slots were taken. */
@@ -70,7 +70,7 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
   const input = useRef({ x: W / 2, pointer: -1, lastX: 0, keys: new Set<string>(), summon: false, moved: false, tapAt: 0, tapX: 0 })
   const paused = useRef(false)
   const [isPaused, setPaused] = useState(false)
-  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot, springs: 0, bonus: 0, survivors: 0, time: 0, stars: 1, chest: null, close: false })
+  const [hud, setHud] = useState<Hud>({ phase: loot ? 'loot' : 'play', rage: 0, fortPct: 100, gears: 0, hint: level === 1 && !loot, springs: 0, seals: 0, bonus: 0, survivors: 0, time: 0, stars: 1, chest: null, close: false })
   const over = hud.phase === 'win' || hud.phase === 'lose'
 
   const pause = useCallback((on: boolean) => {
@@ -105,6 +105,9 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
     // Read before any win is banked: only a first victory over an area brings a new Spring Piece.
     const area = springFor(level)
     const newSpring = demo === 'boss' || (area > 0 && !loadSave().springs.includes(area))
+    // Seals count up in order, so this win brings a new one when fewer are held than its number.
+    const seal = sealFor(level)
+    const newSeal = !!seal && loadSave().actSeals.act2 < seal.n
     /** How the battle stood when it was decided, before the loot time. */
     let tally: { survivors: number; time: number } | null = null
     let summoned = false
@@ -157,6 +160,7 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
         hint: level === 1 && !loot && s.time < 2 && !i.moved,
         // A test battle shows what the win would give without banking it.
         springs: s.phase === 'win' && newSpring ? new Set([...loadSave().springs, area]).size : 0,
+        seals: s.phase === 'win' && newSeal ? seal!.n : 0,
         chest: s.phase === 'win' ? chest : null,
         close: s.phase === 'lose' && nearMiss(s),
       }
@@ -311,7 +315,7 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
         <ResultModal
           won={hud.phase === 'win'} level={level} last={level >= LEVELS.length} fortPct={hud.fortPct}
           gears={hud.gears} bonus={hud.bonus} tripled={tripled} stars={hud.stars} survivors={hud.survivors} time={hud.time}
-          cannon={cards.cannon ?? 'chestnut'} chest={hud.chest} springs={hud.springs} noAds={noAds}
+          cannon={cards.cannon ?? 'chestnut'} chest={hud.chest} springs={hud.springs} seals={hud.seals} noAds={noAds}
           canTriple={canReward && !tripled} canRevive={hud.close && !revived.current && canReward}
           onTriple={triple} onRevive={comeBack} onNext={() => onPlay(level + 1)} onRetry={() => onPlay(level)}
           onUpgrade={() => onLeave('cards')} onLobby={() => onLeave()}

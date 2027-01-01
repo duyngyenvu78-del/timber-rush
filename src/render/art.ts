@@ -321,7 +321,133 @@ function furnaceBody(x: Ctx) {
   gloss(x, -22, -20, 6, 10, 0.55, 0.45)
 }
 
+/** Act 2: a mantis of green window glass in a brass frame, blades folded forward. */
+function mantisBody(x: Ctx) {
+  legs(x, '#1f4a48', 48, 5)
+  for (const d of [-1, 1]) {
+    ellipsePath(x, d * 30, -16, 26, 11, d * -0.55)
+    x.fillStyle = 'rgba(190,246,236,.75)'
+    x.fill()
+    x.lineWidth = 2
+    x.strokeStyle = '#2f6f6a'
+    x.stroke()
+  }
+  oval(x, 0, -6, 21, 36, '#3f9d8c', 120)
+  x.strokeStyle = 'rgba(230,255,248,.7)'
+  x.lineWidth = 2
+  for (const py of [-26, -10, 6]) { x.beginPath(); x.moveTo(-16, py); x.lineTo(16, py + 8); x.stroke() }
+  poly(x, [-19, 20, 19, 20, 0, 46])
+  paint(x, '#4fb8a4', 0, 28, 24, 2, '#1f4a48')
+  eyes(x, 25, 11)
+  for (const d of [-1, 1]) {
+    x.beginPath()
+    x.moveTo(d * 16, 10)
+    x.quadraticCurveTo(d * 58, 0, d * 44, 44)
+    x.quadraticCurveTo(d * 42, 20, d * 20, 22)
+    x.closePath()
+    paint(x, '#c9f3e8', d * 40, 16, 26, 2, '#1f4a48')
+    ball(x, d * 17, 14, 5, 5, C.brass, 1.4)
+  }
+  gloss(x, -9, -20, 4, 14, 0.2, 0.7)
+}
+
+/** An iron termite with a red hardback strapped on. */
+function termiteBody(x: Ctx) {
+  legs(x, '#2c3040', 48, 7)
+  oval(x, 0, -10, 34, 30, '#6d7488', 121)
+  slab(x, -30, -46, 60, 34, 5, '#8e2f33', 122)
+  slab(x, -26, -42, 52, 6, 2, '#f1e2bd', 123)
+  for (const px of [-22, 16]) slab(x, px, -46, 6, 34, 2, C.brass, 124)
+  oval(x, 0, 18, 27, 21, '#8a93a8', 125)
+  for (const d of [-1, 1]) {
+    poly(x, [d * 8, 32, d * 28, 34, d * 14, 54, d * 6, 40])
+    paint(x, '#cfd6e4', d * 14, 40, 14, 2, '#2c3040')
+    x.strokeStyle = '#2c3040'
+    x.lineWidth = 2.5
+    x.beginPath()
+    x.arc(d * 11, 18, 9, 0, TAU)
+    x.stroke()
+  }
+  eyes(x, 18, 11)
+  gloss(x, -17, 4, 6, 9, 0.6, 0.5)
+}
+
+/** An armoured koi: red and cream scales under iron plates. */
+function koiBody(x: Ctx) {
+  for (const d of [-1, 1]) {
+    poly(x, [d * 26, -8, d * 62, -22, d * 54, 16, d * 24, 10])
+    paint(x, '#f0a04a', d * 42, 0, 22, 2, '#7a2a12')
+  }
+  poly(x, [-8, -30, -30, -58, 0, -48, 30, -58, 8, -30])
+  paint(x, '#f0a04a', 0, -45, 24, 2, '#7a2a12')
+  oval(x, 0, 0, 33, 40, '#d9482e', 126)
+  oval(x, -10, -14, 13, 15, '#fbe6c4', 127)
+  for (const py of [-24, -4]) slab(x, -28, py, 56, 9, 4, '#7d879c', 128)
+  for (const d of [-1, 1]) for (const py of [-19.5, 0.5]) ball(x, d * 22, py, 2.6, 2.6, '#eef2fb', 1)
+  oval(x, 0, 26, 22, 17, '#e86a3c', 129)
+  eyes(x, 24, 13)
+  ball(x, 0, 39, 8, 5, '#3b1408', 1.4)
+  for (const d of [-1, 1]) {
+    x.strokeStyle = '#f6c453'
+    x.lineWidth = 2.5
+    x.beginPath()
+    x.moveTo(d * 7, 39)
+    x.quadraticCurveTo(d * 28, 46, d * 34, 32)
+    x.stroke()
+  }
+  gloss(x, -16, -8, 5, 14, 0.4, 0.55)
+}
+
+/** The mushroom lord: a spotted violet cap over a pale stalk. */
+function sporeBody(x: Ctx) {
+  legs(x, '#4a3560', 44, 6)
+  slab(x, -20, -4, 40, 48, 16, '#efe0c0', 130)
+  eyes(x, 24, 9)
+  x.beginPath()
+  x.moveTo(-52, 6)
+  x.bezierCurveTo(-52, -66, 52, -66, 52, 6)
+  x.quadraticCurveTo(0, 20, -52, 6)
+  x.closePath()
+  paint(x, '#8a4ab0', 0, -24, 50, 3, '#3a1a52')
+  for (const [px, py, r] of [[-28, -18, 8], [4, -36, 10], [30, -12, 7], [-4, -6, 5]]) {
+    glow(x, px, py, r * 2, '170,255,220', 0.7)
+    ball(x, px, py, r, r * 0.8, '#c9ffe6', 1)
+  }
+  poly(x, [-14, 38, -8, 30, -2, 39, 4, 30, 10, 39, 14, 36])
+  x.lineWidth = 2.5
+  x.strokeStyle = '#4a2a14'
+  x.stroke()
+  gloss(x, -30, -32, 6, 12, 0.8, 0.5)
+}
+
+/** The windmill general: a little tower with four sails and a brass helmet. */
+function millerBody(x: Ctx) {
+  legs(x, '#3a2a20', 50, 8)
+  slab(x, -30, -20, 60, 62, 14, '#9a7a5c', 131)
+  for (let i = 0; i < 4; i++) {
+    x.save()
+    x.translate(0, -18)
+    x.rotate(Math.PI / 4 + (i * Math.PI) / 2)
+    slab(x, -2, 0, 4, 52, 2, '#6b4018', 132)
+    slab(x, 2, 16, 15, 36, 3, '#f1e2bd', 133 + i)
+    x.fillStyle = 'rgba(110,66,24,.6)'
+    for (let k = 22; k < 50; k += 8) x.fillRect(2, k, 15, 1.6)
+    x.restore()
+  }
+  ball(x, 0, -18, 8, 8, C.brass, 1.8)
+  slab(x, -24, 8, 48, 26, 9, '#7d879c', 137)
+  eyes(x, 20, 11)
+  poly(x, [-32, 9, 0, -8, 32, 9])
+  paint(x, C.brass, 0, 2, 30, 2, '#6b4a10')
+  gloss(x, -18, 28, 4, 9, 0.5, 0.45)
+}
+
 const BOSS_ART: Record<BossKind, (x: Ctx) => void> = {
+  mantis: mantisBody,
+  termite: termiteBody,
+  koi: koiBody,
+  spore: sporeBody,
+  miller: millerBody,
   pincer: pincerBody,
   cactus: cactusBody,
   crab: crabBody,
