@@ -1,24 +1,28 @@
 /** The wardrobe: a live stage on top, then the collector track, the filter chips and the tiles. */
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../../app-context.ts'
 import { SceneCanvas } from '../../ui/SceneCanvas.tsx'
+import { SkinPreviewStage } from '../../ui/SkinPreviewStage.tsx'
+import type { ShopGoto } from '../../ui/WardrobeModal.tsx'
+import { SKIN_ART } from './art.ts'
+import { ownsProduct } from '../../game/meta.ts'
 import { Modal } from '../../ui/Modal.tsx'
 import { RewardMark } from '../../ui/RewardMark.tsx'
 import { useReward } from '../../ui/useReward.ts'
-import { AmberIcon, KeyIcon, LockIcon, TrophyArt } from '../../ui/Icons.tsx'
-import { skinArt, stageScene } from '../../art/workshop.ts'
+import { AmberIcon, KeyIcon, LockIcon, TrophyArt, WardrobeArt } from '../../ui/Icons.tsx'
 import {
-  BUNDLES, BUNDLE_OFF, BUNDLE_SKUS, COLLECTOR, RARITY, SKINS_OF, SKIN_IDS, SKIN_KINDS, collectorPoints, kindOf, lookWith,
+  BUNDLES, BUNDLE_OFF, BUNDLE_SKUS, COLLECTOR, RARITY, SKINS_OF, SKIN_KINDS, collectorPoints, kindOf, lookWith,
   type BundleSku, type Look, type SkinId, type SkinKind,
 } from '../../game/skins.ts'
-import { SKIN_PRICE, buySkin, claimCollector, collectorReady, equipSkin, freeTrialLeft, lookOf, takeFreeTrial } from '../../game/shop.ts'
+import {
+  SKIN_PRICE, buySkin, claimCollector, collectorReady, comboWorn, equipCombo, equipSkin, freeTrialLeft, lookOf, takeFreeTrial,
+} from '../../game/shop.ts'
 import { monthlyActive } from '../../game/perks.ts'
 import { adsAvailable, billingAvailable } from '../../monetization/hooks.ts'
 import { click } from '../../audio.ts'
 import { Buy, type Ask } from './parts.tsx'
 import type { Actions, Trial } from '../actions.ts'
 
-const SKIN_ART = Object.fromEntries(SKIN_IDS.map((id) => [id, skinArt(id)])) as Record<SkinId, ReturnType<typeof skinArt>>
 const FILTERS = ['combo', ...SKIN_KINDS] as const
 type Filter = (typeof FILTERS)[number]
 const CHIP = { combo: 'chipCombo', cannon: 'chipCannon', trail: 'chipTrail', unit: 'chipUnit', squirrel: 'chipSquirrel', champ: 'chipChamp' } as const
@@ -57,7 +61,7 @@ function SkinTile({ id, seen, save, act, now, onSee, onPass, onPerks }: Props & 
   )
 }
 
-function Bundle({ sku, seen, save, onSee, onAsk }: Pick<Props, 'save' | 'onAsk'> & { sku: BundleSku; seen: boolean; onSee: () => void }) {
+function Bundle({ sku, seen, save, act, now, onSee, onAsk }: Pick<Props, 'save' | 'act' | 'now' | 'onAsk'> & { sku: BundleSku; seen: boolean; onSee: () => void }) {
   const { t } = useApp()
   const { skins, keys } = BUNDLES[sku]
   return (
@@ -74,7 +78,10 @@ function Bundle({ sku, seen, save, onSee, onAsk }: Pick<Props, 'save' | 'onAsk'>
         {keys > 0 && <span className="pic keys"><KeyIcon size="1.7rem" /><small>×{keys}</small></span>}
       </button>
       <p>{skins.map((id) => t(`skin_${id}`)).join(' · ')}</p>
-      {billingAvailable() && <Buy id={sku} save={save} onAsk={onAsk} big />}
+      {ownsProduct(save, sku) ? (
+        comboWorn(save, sku, now) ? <b className="owned worn-all">{t('wearingSet')}</b>
+          : <button className="mini wear-set" onClick={() => { click(); onSee(); act((s, at) => equipCombo(s, sku, at)) }}>{t('wearSet')}</button>
+      ) : billingAvailable() && <Buy id={sku} save={save} onAsk={onAsk} big />}
     </article>
   )
 }
@@ -118,16 +125,23 @@ function Collector({ save, take }: Pick<Actions, 'save' | 'take'>) {
   )
 }
 
-export function SkinsSection(props: Props) {
-  const { save, act, now, onFight } = props
+export function SkinsSection(props: Props & { goto?: ShopGoto | null; onWardrobe: () => void }) {
+  const { save, act, now, onFight, goto, onWardrobe } = props
   const { t } = useApp()
   const reward = useReward(save.noAds)
-  const [filter, setFilter] = useState<Filter>('combo')
+  const [filter, setFilter] = useState<Filter>(goto?.filter ?? 'combo')
   /** What is on the stage beyond the equipped set, and the piece named under it. */
-  const [tried, setTried] = useState<{ look: Look; id?: SkinId; bundle?: BundleSku }>({ look: {} })
+  const [tried, setTried] = useState<{ look: Look; id?: SkinId; bundle?: BundleSku }>(() =>
+    goto?.bundle ? { look: BUNDLES[goto.bundle].skins.reduce(lookWith, {}), id: BUNDLES[goto.bundle].skins[0], bundle: goto.bundle }
+      : goto?.id ? { look: lookWith({}, goto.id), id: goto.id } : { look: {} })
+  // Sent here from the wardrobe: bring that card into view, after the shop has reset its scroll.
+  useEffect(() => {
+    const at = goto?.bundle ? `[data-sku="${goto.bundle}"]` : goto?.id ? `[data-skin="${goto.id}"]` : null
+    if (!at) return
+    const frame = requestAnimationFrame(() => document.querySelector(`.shop ${at}`)?.scrollIntoView({ block: 'center' }))
+    return () => cancelAnimationFrame(frame)
+  }, [goto])
   const look: Look = { ...lookOf(save, now), ...tried.look }
-  const key = `${look.cannon}|${look.trail}|${look.unit}|${look.squirrel}|${look.champ}`
-  const stage = useMemo(() => stageScene(look), [key]) // eslint-disable-line react-hooks/exhaustive-deps
   const focus = tried.id ?? look.cannon!
   const free = freeTrialLeft(save, now)
   // The commander never enters the field, so there is nothing to try in a battle.
@@ -140,8 +154,7 @@ export function SkinsSection(props: Props) {
   const see = (id: SkinId) => setTried((v) => ({ look: lookWith(v.bundle ? {} : v.look, id), id }))
   return (
     <>
-      <div className="stage" data-focus={focus}>
-        <SceneCanvas draw={stage} label={t(`skin_${focus}`)} />
+      <SkinPreviewStage look={look} label={t(`skin_${focus}`)} focus={focus}>
         <div className="stage-plate">
           <span className={`rarity ${RARITY[focus]}`}>{t(`rarity_${RARITY[focus]}`)}</span>
           <b>{tried.bundle ? t(`p_${tried.bundle}`) : t(`skin_${focus}`)}</b>
@@ -150,8 +163,9 @@ export function SkinsSection(props: Props) {
               {free ? t('tryFree') : <><RewardMark noAds={save.noAds} />{t('trySkin')}</>}
             </button>
           )}
+          <button className="mini open-wardrobe" onClick={() => { click(); onWardrobe() }}><WardrobeArt />{t('wardrobe')}</button>
         </div>
-      </div>
+      </SkinPreviewStage>
       <Collector save={save} take={props.take} />
       <div className="filters" role="tablist">
         {FILTERS.map((id) => (
@@ -159,7 +173,7 @@ export function SkinsSection(props: Props) {
         ))}
       </div>
       {filter === 'combo' ? BUNDLE_SKUS.map((sku) => (
-        <Bundle key={sku} sku={sku} save={save} onAsk={props.onAsk} seen={tried.bundle === sku}
+        <Bundle key={sku} sku={sku} save={save} act={act} now={now} onAsk={props.onAsk} seen={tried.bundle === sku}
           onSee={() => setTried({ look: BUNDLES[sku].skins.reduce(lookWith, {}), id: BUNDLES[sku].skins[0], bundle: sku })} />
       )) : (
         <div className="duo">

@@ -162,17 +162,32 @@ function springLocks(x: Ctx, cx: number, top: number, u: number, t: number, coun
 /** The skins the lobby shows on its two heroes. */
 type WornLook = Pick<Look_, 'squirrel' | 'cannon'>
 
+/** A hero tapped in the lobby, and when (performance.now). */
+export interface Poke { who: 'squirrel' | 'cannon' | null; at: number }
+
+/** A short squash about the hero's feet. */
+function squash(x: Ctx, poke: Poke | undefined, who: Poke['who'], px: number, py: number, draw: () => void) {
+  const k = poke?.who === who ? (performance.now() - poke!.at) / 280 : 1
+  const s = k < 1 ? Math.sin(k * Math.PI) * 0.08 : 0
+  x.save()
+  x.translate(px, py)
+  x.scale(1 + s, 1 - s)
+  x.translate(-px, -py)
+  draw()
+  x.restore()
+}
+
 /** Lobby centrepiece: a warm autumn workshop. `fresh` pieces flash as they are fitted. */
-export const workshopScene = (springs: number, fresh: number, look: WornLook = {}) => {
+export const workshopScene = (springs: number, fresh: number, look: WornLook = {}, poke?: { current: Poke }) => {
   let start = 0
   return (x: Ctx, w: number, h: number, t: number) => {
     start ||= t
     // With reduced motion the scene is painted once: show the fitted pieces mid-flash.
-    drawWorkshop(x, w, h, t, springs, fresh, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : t - start, look)
+    drawWorkshop(x, w, h, t, springs, fresh, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : t - start, look, poke?.current)
   }
 }
 
-function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, fresh: number, since: number, worn: WornLook) {
+function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, fresh: number, since: number, worn: WornLook, poke?: Poke) {
   const u = Math.min(w / 390, h / 400)
   const floor = h * 0.66
   planks(x, 0, 0, w, floor, '#e0b47c', 34 * u + 6, 3, true)
@@ -201,8 +216,8 @@ function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, 
   x.scale(1, 0.2)
   ball(x, 0, 0, 165 * u, 165 * u, C.sage, 4)
   x.restore()
-  squirrel(x, w * 0.34, h * 0.925, 0.54 * u, t, false, worn.squirrel)
-  cannon(x, w * 0.56, h * 0.94, 0.65 * u, t, -0.62, worn.cannon)
+  squash(x, poke, 'squirrel', w * 0.34, h * 0.925, () => squirrel(x, w * 0.34, h * 0.925, 0.54 * u, t, false, worn.squirrel))
+  squash(x, poke, 'cannon', w * 0.56, h * 0.94, () => cannon(x, w * 0.56, h * 0.94, 0.65 * u, t, -0.62, worn.cannon))
   springLocks(x, w * 0.81, floor - 22 * u, u, t, springs, fresh, since)
   for (const [px, py, r] of [[0.86, 0.93, 12], [0.92, 0.955, 10], [0.88, 0.97, 11], [0.09, 0.95, 11]]) {
     shadow(x, w * px, h * py + r * u, r * u * 1.5, r * u * 0.5)

@@ -50,7 +50,7 @@ const ask = (placement: PlacementId) =>
   new Promise<boolean>((done) => (listener ? listener({ placement, done }) : done(false)))
 
 /** Test links leave the stored account alone, like the save. */
-const testLink = typeof location !== 'undefined' && /[?&](play|loot|intro|auto|shop|shopTab|vipDemo|skinDemo|chestDemo|winDemo|loseDemo|mapDemo)=/.test(location.search)
+const testLink = typeof location !== 'undefined' && /[?&](play|loot|intro|auto|shop|shopTab|vipDemo|skinDemo|chestDemo|winDemo|loseDemo|mapDemo|wardrobe)=/.test(location.search)
 
 /** Stands in for the store account, so Restore Purchases has something to find. */
 const ACCOUNT = 'timber-rush:sandbox-store'

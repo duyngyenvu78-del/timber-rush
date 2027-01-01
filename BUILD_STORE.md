@@ -64,6 +64,9 @@ plugStore({ ads: adMobProvider, billing: playBillingProvider })
 | `skin_bundle_brass` | một lần | 69.000đ / $2.99 | Pháo Đồng Cổ + Nón Đồng Cổ + Khổng Lồ Giáp Đồng |
 | `skin_bundle_wind` | một lần | 89.000đ / $3.99 | Pháo Thủy Tinh + Cánh Hoa Gió + Sóc Pháp Sư Lá Thu |
 | `skin_bundle_royal` | một lần | 149.000đ / $6.49 | Bụi Sao + Sóc Hoàng Đế + Khổng Lồ Hoàng Kim + 2 Chìa |
+| `skin_bundle_pilot` | một lần | 99.000đ / $4.49 | Sóc Phi Công Kính Đồng + Pháo Cánh Quạt Gỗ Thông + Vệt Mây Trắng Gió + Lính Mũ Phi Công |
+| `skin_bundle_pirate` | một lần | 119.000đ / $4.99 | Sóc Thuyền Trưởng Hải Tặc + Đại Bác Boong Tàu + Lính Khăn Hải Tặc + Khổng Lồ Càng Tàu Đồng Đen |
+| `skin_bundle_baker` | một lần | 89.000đ / $3.99 | Sóc Đầu Bếp Hạt Dẻ + Pháo Nồi Mật Ong Vàng + Vệt Giọt Mật Hổ Phách |
 | `amber_80` | tiêu hao (consumable) | 25.000đ / $0.99 | 80 Hổ Phách (lần đầu ×2, tính riêng từng mức) |
 | `amber_200` | tiêu hao | 49.000đ / $1.99 | 200 Hổ Phách (lần đầu ×2) |
 | `amber_550` | tiêu hao | 119.000đ / $4.99 | 550 Hổ Phách (lần đầu ×2) |

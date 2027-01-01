@@ -111,6 +111,22 @@ function soldier(x: Ctx, coat: Coat, hat: UnitSkin = 'leaf_default') {
     for (const d of [-1, 0, 1]) ball(x, d * 6, -19, 0.9, 0.9, '#fff0c8', 0)
     ball(x, 0, -30, 1.8, 1.8, '#ffd98a', 0.6)
   } else {
+    if (skin === 'un_pilot') { // a leather flying cap with little goggles
+      for (const d of [-1, 1]) oval(x, d * 6.6, -16, 2.4, 4.6, '#6b3f22', 6, d * -0.25)
+      const dome = () => { x.beginPath(); x.moveTo(-7.8, -18.5); x.bezierCurveTo(-8, -28.5, 8, -28.5, 7.8, -18.5); x.quadraticCurveTo(0, -21, -7.8, -18.5) }
+      wood(x, dome, '#7a4626', 0, -23, 8, 6)
+      slab(x, -8, -20.6, 16, 2.4, 1.2, '#fbeed0', 7)
+      for (const d of [-1, 1]) { ball(x, d * 3.2, -23, 2.9, 2.8, '#f4c04a', 0.9); ball(x, d * 3.2, -23, 1.7, 1.6, '#a8e0ea', 0.5) }
+    } else if (skin === 'un_pirate') { // a red bandana with a gold edge, knotted at one side
+      poly(x, [6, -20, 13, -22, 11.5, -18.5, 13.5, -15, 6, -18])
+      paint(x, '#c9291f', 9, -18, 6, 0.9)
+      const cloth = () => { x.beginPath(); x.moveTo(-7.6, -18.6); x.bezierCurveTo(-8, -28, 8, -28, 7.6, -18.6); x.quadraticCurveTo(0, -21.5, -7.6, -18.6) }
+      wood(x, cloth, '#d8342a', 0, -23, 8, 6)
+      x.strokeStyle = '#ffd35a'; x.lineWidth = 1.5
+      x.beginPath(); x.moveTo(-7.4, -19.4); x.quadraticCurveTo(0, -22.4, 7.4, -19.4); x.stroke()
+      ball(x, 6.6, -20, 1.8, 1.8, '#c9291f', 0.7)
+      for (const [px, py] of [[-3, -24], [2, -25.5], [1, -22.6]]) ball(x, px, py, 0.8, 0.8, '#fff0c8', 0)
+    } else {
     const own = fire ? '#ffd23f' : coat === 'ice' ? '#bdefff' : coat === 'brass' ? '#e8a860' : coat === 'pine' ? '#3f7a45' : '#5fae35'
     wood(x, leaf, skin === 'hat_autumn' ? '#e0521c' : own, 0, -23, 8, 6)
     x.strokeStyle = 'rgba(255,240,190,.85)'
@@ -119,6 +135,7 @@ function soldier(x: Ctx, coat: Coat, hat: UnitSkin = 'leaf_default') {
     x.moveTo(-6, -20.5)
     x.quadraticCurveTo(0, -23, 7.5, -26.5)
     x.stroke()
+    }
   }
   gloss(x, -2.8, -23, 2.4, 1.1, -0.4, 0.7)
   gloss(x, -4, -10.5, 1.3, 3, 0.3, 0.55)

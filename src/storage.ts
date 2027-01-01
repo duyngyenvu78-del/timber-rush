@@ -4,6 +4,7 @@ import { asCountry } from './i18n/geo.ts'
 import { ACT_SIZE, LEVELS, sealFor, springFor } from './game/levels.ts'
 import { frontier } from './game/chapters.ts'
 import { normalizeMeta, trainEquipped, winBattle, type ChestTier, type Meta } from './game/meta.ts'
+import { BUNDLES, SQUIRREL_SKINS } from './game/skins.ts'
 import { normalizeShop, openZoneOffer, type ShopState } from './game/shop.ts'
 
 export interface Save extends Meta, ShopState {
@@ -40,8 +41,8 @@ export interface ActSeals { act2: number; act3: number; act4: number }
 const sealKey = (act: number) => `act${act}` as keyof ActSeals
 
 const KEY = 'timber-rush:v1'
-/** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab, ?chestDemo, ?winDemo, ?loseDemo, ?mapDemo) read the real save but keep their changes in memory. */
-export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab|vipDemo|skinDemo|chestDemo|winDemo|loseDemo|mapDemo)=/.test(location.search)
+/** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab, ?chestDemo, ?winDemo, ?loseDemo, ?mapDemo, ?wardrobe) read the real save but keep their changes in memory. */
+export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab|vipDemo|skinDemo|chestDemo|winDemo|loseDemo|mapDemo|wardrobe)=/.test(location.search)
 let memory: string | null = null
 /** ?chestDemo=1|royal lays sample chests over the real save, in memory only. */
 const chestDemo = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('chestDemo') : null
@@ -96,7 +97,23 @@ function demoPerks(stored: string | null, vip: boolean, skins: boolean) {
   })
 }
 
+/** ?wardrobe=1 opens the wardrobe on the real save; =demo also lends every combo and commander, in memory only. */
+const wardrobeDemo = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wardrobe') === 'demo'
+
+function demoWardrobe(stored: string | null) {
+  let save: Record<string, unknown> = {}
+  try {
+    save = JSON.parse(stored ?? '{}') ?? {}
+  } catch {
+    /* a damaged save does not matter to a demo */
+  }
+  const had = Array.isArray(save.ownedSkins) ? save.ownedSkins : []
+  const lent = [...SQUIRREL_SKINS, ...Object.values(BUNDLES).flatMap((b) => b.skins)]
+  return JSON.stringify({ ...save, seenIntro: true, ownedSkins: [...new Set([...had, ...lent])] })
+}
+
 const read = () => {
+  if (wardrobeDemo && memory === null) memory = demoWardrobe(localStorage.getItem(KEY))
   const vip = perkDemo?.get('vipDemo') === '1', skins = perkDemo?.get('skinDemo') === '1'
   if ((vip || skins) && memory === null) memory = demoPerks(localStorage.getItem(KEY), vip, skins)
   if (chestDemo && memory === null) memory = demoSave(localStorage.getItem(KEY))

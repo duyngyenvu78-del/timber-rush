@@ -14,6 +14,7 @@ import { ConfirmModal, OddsModal, PassModal } from './shop/modals.tsx'
 import { ChestsSection } from './shop/ChestsSection.tsx'
 import { MarketSection } from './shop/MarketSection.tsx'
 import { SkinsSection } from './shop/SkinsSection.tsx'
+import type { ShopGoto } from '../ui/WardrobeModal.tsx'
 import { PerksSection } from './shop/PerksSection.tsx'
 import { Buy, useProductName, type Ask } from './shop/parts.tsx'
 import type { Actions, Trial } from './actions.ts'
@@ -194,7 +195,9 @@ function Currency({ save, take, onAsk }: Pick<Actions, 'save' | 'take'> & { onAs
   )
 }
 
-export function ShopTab(actions: Actions & { section: ShopSection; onSection: (s: ShopSection) => void; onFight: (level: number, trial?: Trial) => void }) {
+export function ShopTab(actions: Actions & { section: ShopSection; onSection: (s: ShopSection) => void; onFight: (level: number, trial?: Trial) => void
+  goto?: ShopGoto | null; onWardrobe: () => void
+}) {
   const { save, act, take, section, onSection } = actions
   const { t } = useApp()
   const now = useNow()
@@ -233,7 +236,7 @@ export function ShopTab(actions: Actions & { section: ShopSection; onSection: (s
       {section === 'market' && <MarketSection save={save} act={act} take={take} now={now} />}
       {section === 'currency' && <Currency save={save} take={take} onAsk={setAsk} />}
       {section === 'skins' && (
-        <SkinsSection save={save} act={act} take={take} now={now} onAsk={setAsk} onFight={actions.onFight}
+        <SkinsSection goto={actions.goto} onWardrobe={actions.onWardrobe} save={save} act={act} take={take} now={now} onAsk={setAsk} onFight={actions.onFight}
           onPass={() => setSheet('pass')} onPerks={() => onSection('perks')} />
       )}
       <footer className="shop-foot">

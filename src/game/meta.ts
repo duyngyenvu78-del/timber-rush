@@ -593,6 +593,7 @@ export function grantPurchase<T extends Meta>(m: T, id: ProductId, now: number):
 const RESTORABLE: Partial<Record<ProductId, number>> = {
   first_purchase: 25, starter_bundle_2: 49, no_ads_vip: 119, timber_pass: 199,
   skin_bundle_brass: 69, skin_bundle_wind: 89, skin_bundle_royal: 149,
+  skin_bundle_pilot: 99, skin_bundle_pirate: 119, skin_bundle_baker: 89,
 }
 /** Restore Purchases: only what lasts comes back, never the consumable part (amber, chest, keys). */
 export function restorePurchases<T extends Meta>(m: T, ids: ProductId[]): { meta: T; restored: number } {

@@ -2,8 +2,10 @@ import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CloseIcon } from './Icons.tsx'
 
-export function Modal({ title, closeLabel, onClose, children, className = '' }: {
+export function Modal({ title, closeLabel, onClose, children, className = '', aside }: {
   title: string; closeLabel: string; onClose: () => void; children: ReactNode; className?: string
+  /** Shown in the header beside the title. */
+  aside?: ReactNode
 }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -16,6 +18,7 @@ export function Modal({ title, closeLabel, onClose, children, className = '' }: 
       <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>{title}</h2>
+          {aside}
           <button className="round-btn" onClick={onClose} aria-label={closeLabel}><CloseIcon /></button>
         </header>
         {children}

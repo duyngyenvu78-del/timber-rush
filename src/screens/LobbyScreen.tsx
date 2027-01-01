@@ -13,6 +13,7 @@ import { collectorFrame } from '../game/skins.ts'
 import { useNow } from '../ui/useNow.ts'
 import { ChapterMapModal } from '../ui/ChapterMapModal.tsx'
 import { SettingsModal } from '../ui/SettingsModal.tsx'
+import { WardrobeModal, type ShopGoto, type WardTab } from '../ui/WardrobeModal.tsx'
 import { adsAvailable, billingAvailable } from '../monetization/hooks.ts'
 import { DailyModal, LootModal, QuestModal } from './rewards.tsx'
 import type { Actions, Trial } from './actions.ts'
@@ -39,6 +40,9 @@ const linked = () => {
 /** ?mapDemo= opens the chapter map once; storage.ts keeps such a visit out of the save. */
 let mapLink = new URLSearchParams(location.search).has('mapDemo')
 
+/** ?wardrobe=1|demo opens the wardrobe once. */
+let wardrobeLink = new URLSearchParams(location.search).has('wardrobe')
+
 export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
   tab: TabId
   onTab: (tab: TabId) => void
@@ -50,6 +54,17 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
   const [got, setGot] = useState<{ loot: Loot; title?: string; chest?: ChestTier } | null>(null)
   const [section, setSection] = useState<ShopSection>(linked)
   const close = useCallback(() => { mapLink = false; setModal(null) }, [])
+  const [wardrobe, setWardrobe] = useState<WardTab | null>(wardrobeLink ? 'combo' : null)
+  const closeWardrobe = useCallback(() => { wardrobeLink = false; setWardrobe(null) }, [])
+  /** The shop card the wardrobe asked to see; forgotten as soon as the player moves on by themselves. */
+  const [goto, setGoto] = useState<ShopGoto | null>(null)
+  const openSection = useCallback((id: ShopSection) => { setGoto(null); setSection(id) }, [])
+  const toShop = useCallback((to: ShopGoto) => {
+    closeWardrobe()
+    setGoto(to)
+    setSection('skins')
+    onTab('shop')
+  }, [closeWardrobe, onTab])
   // The rewards fly to the top bar as their popup goes.
   const closeLoot = useCallback(() => {
     if (got) celebrate(got.loot)
@@ -109,9 +124,10 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
 
       <main>
         {tab === 'arena' && (
-          <ArenaTab {...actions} fitting={fresh} onFight={onFight} onDaily={() => setModal('daily')} onQuests={() => setModal('quests')} onMap={() => setModal('map')} />
+          <ArenaTab {...actions} fitting={fresh} onFight={onFight} onDaily={() => setModal('daily')} onQuests={() => setModal('quests')} onMap={() => setModal('map')} onWardrobe={setWardrobe} />
         )}
-        {tab === 'shop' && <ShopTab {...actions} section={section} onSection={setSection} onFight={onFight} />}
+        {tab === 'shop' && <ShopTab key={goto ? JSON.stringify(goto) : ''} {...actions} section={section} onSection={openSection} onFight={onFight} goto={goto}
+            onWardrobe={() => setWardrobe('combo')} />}
         {tab === 'cards' && <CardsTab {...actions} />}
         {tab === 'workshop' && <WorkshopTab {...actions} />}
         {tab === 'book' && <BookTab {...actions} />}
@@ -120,7 +136,7 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
       <nav>
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} className={`${id === 'arena' ? 'hub' : ''} ${tab === id ? 'on' : ''} ${id === 'shop' && alert ? 'alert' : ''}`} aria-current={tab === id ? 'page' : undefined}
-            onClick={() => { click(); onTab(id) }}>
+            onClick={() => { click(); setGoto(null); onTab(id) }}>
             <Icon size={id === 'arena' ? '28px' : '1.7em'} />
             <span>{t(label)}</span>
           </button>
@@ -129,6 +145,10 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
 
       {modal === 'map' && (
         <ChapterMapModal level={save.level} springs={save.springs} actSeals={save.actSeals} onClose={close} onPlay={(level) => { close(); onFight(level) }} />
+      )}
+      {wardrobe && (
+        <WardrobeModal save={save} act={act} now={Date.now()} start={wardrobe} onClose={closeWardrobe} onShop={toShop}
+          onFight={(level, trial) => { closeWardrobe(); onFight(level, trial) }} />
       )}
       {modal === 'daily' && <DailyModal {...actions} onClose={close} />}
       {modal === 'quests' && <QuestModal {...actions} onClose={close} />}

@@ -12,7 +12,7 @@ import {
   bakeBoss, bakeFort, bakeGate, bakeTroops, bakeVault, bakeWall, put, type GateLook, type Skins, type Sprite, type Troops, type WallLook,
 } from './art.ts'
 import { ambient, bakeBoard, sky } from './biomes.ts'
-import { TRAIL_COLORS, cannonFx, drawTrail } from '../art/skins.ts'
+import { TRAIL_COLORS, cannonFx, champFx, drawTrail } from '../art/skins.ts'
 import type { TrailSkin } from '../game/skins.ts'
 
 export interface Labels { level: string; fire: string; ice: string; brass: string; boss: string; loot: string; gears: number; surge: string }
@@ -765,6 +765,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     for (const u of order) {
       if (!isChamp(u.kind)) continue
       drawUnit(u, false)
+      champFx(x, opts.skins?.champ ?? 'champ_wood', u.x, u.y, clock)
       // Golden giants twinkle.
       if (opts.skins?.champ === 'champ_gold') {
         for (let i = 0; i < 4; i++) glow(x, u.x + Math.sin(i * 2.4 + u.id) * u.r, u.y + Math.cos(i * 1.9) * u.r, 9 * Math.max(0, Math.sin(clock * 5 + i * 1.7)), '255,255,220', 1)

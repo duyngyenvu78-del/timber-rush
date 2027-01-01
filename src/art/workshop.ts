@@ -5,11 +5,11 @@
 import { C } from './palette.ts'
 import { ball, block, darken, ellipsePath, gear, gloss, glow, lighten, paint, planks, poly, shadow, type Ctx } from './prims.ts'
 import { chestnut, musicBox, springPiece, squirrel } from './characters.ts'
-import { cannonFx, drawTrail } from './skins.ts'
+import { cannonFx, champFx, drawTrail } from './skins.ts'
 import { dust } from './scenes.ts'
 import { bakeBoss, bakeTroops, put, type Sprite, type Troops } from '../render/art.ts'
 import type { CardId, ChestTier } from '../game/meta.ts'
-import { kindOf, lookWith, type CannonSkin, type Look, type SkinId, type SquirrelSkin, type TrailSkin } from '../game/skins.ts'
+import { kindOf, lookWith, type CannonSkin, type ChampSkin, type Look, type SkinId, type SquirrelSkin, type TrailSkin } from '../game/skins.ts'
 import type { BossKind } from '../game/types.ts'
 
 /** 0 broken · 1 repaired oak · 2 painted · 3 gilded. */
@@ -217,7 +217,7 @@ function wearing(look: Look) {
   let t = dressed.get(key)
   if (!t) {
     // The stage can try many sets: keep only the latest few.
-    if (dressed.size >= 24) dressed.delete(dressed.keys().next().value!)
+    if (dressed.size >= 40) dressed.delete(dressed.keys().next().value!)
     dressed.set(key, (t = bakeTroops(3, look)))
   }
   return t
@@ -242,7 +242,8 @@ export const skinArt = (id: SkinId) => (x: Ctx, w: number, h: number, time: numb
   }
   if (kind === 'champ') {
     framed(x, w, h, 82, 10)
-    return put(x, t.scarab, 0, 0)
+    put(x, t.scarab, 0, 0)
+    return champFx(x, id as ChampSkin, 0, 0, time)
   }
   framed(x, w, h, 82, 8)
   put(x, t.carriage, 0, 0)
@@ -260,7 +261,10 @@ export const stageScene = (look: Look) => (x: Ctx, w: number, h: number, time: n
   const floor = h * 0.62
   planks(x, 0, 0, w, floor, '#5d3a22', 26 * u + 6, 5, true)
   // A moss-green felt mat, as in the chest tray.
-  x.fillStyle = '#3f6247'
+  const felt = x.createLinearGradient(0, floor, 0, h)
+  felt.addColorStop(0, '#315340')
+  felt.addColorStop(1, '#233c2e')
+  x.fillStyle = felt
   x.fillRect(0, floor, w, h - floor)
   x.fillStyle = 'rgba(255,255,255,.07)'
   for (let i = 0; i < 90; i++) x.fillRect((i * 71) % w, floor + ((i * 37) % Math.max(1, h - floor)), 2, 2)
@@ -270,7 +274,7 @@ export const stageScene = (look: Look) => (x: Ctx, w: number, h: number, time: n
   x.save()
   x.translate(w / 2, h)
   x.scale(u, u)
-  squirrel(x, -128, -12, 0.43, time, false, look.squirrel)
+  squirrel(x, -104, -12, 0.39, time, false, look.squirrel)
   const cx = -52, cy = -30
   // Three wooden soldiers, who flinch when a volley arrives.
   const beat = (time * 1.5) % 1
@@ -300,6 +304,7 @@ export const stageScene = (look: Look) => (x: Ctx, w: number, h: number, time: n
   }
   shadow(x, 118, -12, 34, 11)
   put(x, t.scarab, 112, -38 + Math.sin(time * 2.4) * 1.5, 1.05, 1.05)
+  champFx(x, look.champ ?? 'champ_wood', 112, -38 + Math.sin(time * 2.4) * 1.5, time, 1.05)
   if (look.champ === 'champ_gold') for (let i = 0; i < 4; i++) glow(x, 112 + Math.sin(i * 2.4) * 28, -40 + Math.cos(i * 1.9) * 30, 10 * Math.max(0, Math.sin(time * 4 + i * 1.7)), '255,255,220', 1)
   x.restore()
 }

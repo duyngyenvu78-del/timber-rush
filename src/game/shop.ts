@@ -6,7 +6,7 @@ import {
   CARD_IDS, MAX_LEVEL, addPerkPoints, apply, bumpQuest, cardCost, dayKey, giftChest, grantPurchase, mergeLoot, ownsProduct,
   passState, wearSkin, PASS_TIERS, type CardId, type ChestTier, type GemSku, type Loot, type Meta, type ProductId, type SkinId, type ZoneSku,
 } from './meta.ts'
-import { BUNDLES, COLLECTOR, SKIN_PRICE, bundleRefund, collectorPoints, isBundle, type Look } from './skins.ts'
+import { BUNDLES, COLLECTOR, DEFAULT_SKINS, SKINS_OF, SKIN_KINDS, SKIN_PRICE, bundleRefund, collectorPoints, isBundle, type BundleSku, type Look } from './skins.ts'
 import {
   MONTHLY, MONTH_DAYS, badgeLevel, dailyKeys, freeRerolls, marketMult, monthlyActive, rerollPriceMult,
 } from './perks.ts'
@@ -329,6 +329,26 @@ export const lookOf = (m: Meta, now = Date.now()): Look => ({
 export function equipSkin<T extends Meta>(m: T, id: SkinId, now = Date.now()): T | null {
   return canWear(m, id, now) ? wearSkin(m, id) : null
 }
+
+/** Every piece of a pack is at hand (owned, or lent). */
+export const comboReady = (m: Meta, sku: BundleSku, now: number) => BUNDLES[sku].skins.every((id) => canWear(m, id, now))
+export const comboWorn = (m: Meta, sku: BundleSku, now: number) => {
+  const worn: string[] = Object.values(lookOf(m, now))
+  return BUNDLES[sku].skins.every((id) => worn.includes(id))
+}
+/** Puts the whole pack on; slots the pack has nothing for stay as they are. */
+export function equipCombo<T extends Meta>(m: T, sku: BundleSku, now = Date.now()): T | null {
+  return comboReady(m, sku, now) ? BUNDLES[sku].skins.reduce(wearSkin<T>, m) : null
+}
+/** A surprise outfit out of what the player already has, slot by slot. */
+export function randomizeEquipped<T extends Meta>(m: T, now = Date.now(), rng: () => number = Math.random): T {
+  return SKIN_KINDS.reduce((next, kind) => {
+    const mine = SKINS_OF[kind].filter((id) => canWear(m, id, now))
+    return wearSkin(next, mine[Math.floor(rng() * mine.length)])
+  }, m)
+}
+/** Back to the plain oak set. */
+export const resetDefaultSkins = <T extends Meta>(m: T): T => DEFAULT_SKINS.reduce(wearSkin<T>, m)
 
 /** Buys and puts it on. A skin without a price comes from the pass or the Badge only. */
 export function buySkin<T extends Meta>(m: T, id: SkinId): T | null {

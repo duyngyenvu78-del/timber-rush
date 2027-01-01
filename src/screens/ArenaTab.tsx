@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../app-context.ts'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
-import { CalendarIcon, GiantIcon, MapCompassArt, NutIcon, QuestIcon } from '../ui/Icons.tsx'
+import { CalendarIcon, GiantIcon, MapCompassArt, NutIcon, QuestIcon, WardrobeArt } from '../ui/Icons.tsx'
 import { Modal } from '../ui/Modal.tsx'
 import { RewardMark } from '../ui/RewardMark.tsx'
 import { useReward } from '../ui/useReward.ts'
 import { adsAvailable } from '../monetization/hooks.ts'
 import { useNow } from '../ui/useNow.ts'
-import { workshopScene } from '../art/scenes.ts'
+import { workshopScene, type Poke } from '../art/scenes.ts'
 import { cardArt } from '../art/workshop.ts'
 import { LEVELS, getLevel } from '../game/levels.ts'
 import { chapters } from '../game/chapters.ts'
@@ -17,8 +17,9 @@ import { click } from '../audio.ts'
 import type { Actions, Trial } from './actions.ts'
 import { ChestShelf } from './ChestShelf.tsx'
 
-export function ArenaTab({ onFight, onDaily, onQuests, onMap, fitting, ...actions }: Actions & {
+export function ArenaTab({ onFight, onDaily, onQuests, onMap, onWardrobe, fitting, ...actions }: Actions & {
   onFight: (level: number, trial?: Trial) => void; onDaily: () => void; onQuests: () => void; onMap: () => void
+  onWardrobe: (tab: 'combo' | 'squirrel' | 'cannon') => void
   /** Spring Pieces the lobby has not shown yet. */
   fitting: number
 }) {
@@ -31,11 +32,25 @@ export function ArenaTab({ onFight, onDaily, onQuests, onMap, fitting, ...action
   const count = save.springs.length
   const stages = chapters(LEVELS, save).find((c) => c.area === area)!.stages
   const { squirrel, cannon } = lookOf(save, now)
-  const scene = useMemo(() => workshopScene(count, fitting, { squirrel, cannon }), [count, fitting, squirrel, cannon])
+  /** The hero just tapped: it gives a little squash before the wardrobe opens. */
+  const poke = useRef<Poke>({ who: null, at: 0 })
+  const opening = useRef(0)
+  useEffect(() => () => clearTimeout(opening.current), [])
+  const tapHero = (who: 'squirrel' | 'cannon') => {
+    click()
+    poke.current = { who, at: performance.now() }
+    clearTimeout(opening.current)
+    opening.current = window.setTimeout(() => onWardrobe(who), 200)
+  }
+  const scene = useMemo(() => workshopScene(count, fitting, { squirrel, cannon }, poke), [count, fitting, squirrel, cannon])
   return (
     <div className="arena">
       <div className="diorama">
         <SceneCanvas draw={scene} className="fill" label={story.title} />
+        {(['squirrel', 'cannon'] as const).map((who) => (
+          <button key={who} className={`hero-tap ${who}`} aria-label={`${t('wardrobe')} · ${t(who === 'squirrel' ? 'chipSquirrel' : 'chipCannon')}`}
+            onClick={() => tapHero(who)}><i aria-hidden="true" /></button>
+        ))}
         <button className="area-sign map-sign" aria-haspopup="dialog" title={t('chapterMapTitle')}
           aria-label={`${t('area', area)} · ${story.areas[area - 1]}. ${t('chapterMapTitle')}`} onClick={() => { click(); onMap() }}>
           <MapCompassArt />
@@ -53,14 +68,19 @@ export function ArenaTab({ onFight, onDaily, onQuests, onMap, fitting, ...action
             <span>{t('sideQuests')}</span>
           </button>
         </div>
-        {(save.noAds || adsAvailable()) && (
-          <div className="side right">
+        <div className="side right">
+          {(save.noAds || adsAvailable()) && (
             <button className="side-btn trial-btn" aria-label={t('trial')} title={t('trial')} onClick={() => { click(); setTrying(true) }}>
               <i className="round-btn"><GiantIcon /></i>
               <span>{t('sideTrial')}</span>
             </button>
-          </div>
-        )}
+          )}
+          <button className="side-btn wardrobe-btn" aria-haspopup="dialog" aria-label={t('wardrobe')} title={t('wardrobe')}
+            onClick={() => { click(); onWardrobe('combo') }}>
+            <i className="round-btn"><WardrobeArt /></i>
+            <span>{t('wardrobe')}</span>
+          </button>
+        </div>
       </div>
       <ChestShelf now={now} {...actions} />
       <button className="cta" onClick={() => { click(); onFight(save.level) }}><NutIcon /><span>{t('fight', save.level)}</span><NutIcon /></button>

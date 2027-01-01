@@ -83,6 +83,17 @@ const gem = (paint: Paint, x: number, y: number, s: number) => (
   </g>
 )
 
+/** A little oak wardrobe with a brass hanger on its doors. */
+export const WardrobeArt = () => <Art body={(p) => <>
+  <path fill={p(WOOD)} d="M12 16h40v38H12z" />
+  <path fill={p(RED)} d="M9 17c2-7 12-11 23-11s21 4 23 11z" />
+  <path fill="none" d="M32 18v36M16 54v5M48 54v5" />
+  <path fill="none" stroke="#5a3419" strokeWidth="6" d="M32 29v-2c4-1 4-6 0-6-2 0-3 1-3 3M32 29L19 39h26z" />
+  <path fill="none" stroke="#ffd35a" strokeWidth="3" d="M32 29v-2c4-1 4-6 0-6-2 0-3 1-3 3M32 29L19 39h26z" />
+  <circle cx="27" cy="46" r="2.600" fill={p(BRASS)} /><circle cx="37" cy="46" r="2.600" fill={p(BRASS)} />
+  {shine('M15 20v24')}
+</>} />
+
 export const AmberArt = ({ pile = false }: { pile?: boolean }) => <Art body={(p) => pile
   ? <>{gem(p, 18, 38, 1.05)}{gem(p, 46, 39, 1)}{gem(p, 32, 31, 1.65)}<path fill="none" stroke="#fff" d="M52 12v8M48 16h8M11 16v6M8 19h6" /></>
   : <>{gem(p, 32, 32, 1.65)}<path fill="none" stroke="#fff" d="M51 11v8M47 15h8" /></>} />

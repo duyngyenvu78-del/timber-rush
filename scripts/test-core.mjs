@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  BUNDLES, DEFAULT_SKINS, SKINS_OF, SKIN_IDS, SKIN_KINDS, collectorFrame, collectorPoints, kindOf, lookWith,
+  BUNDLES, BUNDLE_SKUS, COLLECTOR, RARITY, SKIN_PRICE as PRICE_OF, DEFAULT_SKINS, SKINS_OF, SKIN_IDS, SKIN_KINDS, collectorFrame, collectorPoints, kindOf, lookWith,
 } from '../src/game/skins.ts'
 import {
   CHEST_FLOOR, afkCapOf, badgeLevel, chestTimeMult, freeRerolls, lootMult, lootPayout, maxSpeed, monthlyDaysLeft,
@@ -11,6 +11,7 @@ import { addPerkPoints, autoQueue, ownsProduct } from '../src/game/meta.ts'
 import {
   SKIN_PRICE, buyKeys, claimCollector, claimKeys, claimMonthly, claimWeekly, freeTrialLeft, lookOf, offerCost, rerollPrice, takeFreeTrial,
 } from '../src/game/shop.ts'
+import { PRODUCTS } from '../src/game/products.ts'
 import { test } from 'node:test'
 import { LEVELS, sealFor, springFor } from '../src/game/levels.ts'
 import { SWAP_ARC, beat, bridgeX, gateAt, ledgeAt, swapAt, windAt } from '../src/game/mechanics.ts'
@@ -28,7 +29,7 @@ import {
 import {
   BULK, GEAR_BAGS, PITY, RARE_CARDS, SHOP_CHESTS, VIP_AMBER, ZONE_TIME, buyGears, buyMarket, buyShopChest, buySkin, chestPrice,
   claimDailyGift, claimVip, equipSkin, gemAmount, grantProduct, normalizeShop, openShopChest, openZoneOffer, rerollMarket,
-  rollShopDay, seeded, shopAlert, zoneOffer,
+  rollShopDay, seeded, shopAlert, zoneOffer, comboReady, comboWorn, equipCombo, randomizeEquipped, resetDefaultSkins,
 } from '../src/game/shop.ts'
 import { acts, chapters, frontier } from '../src/game/chapters.ts'
 import { FAST_WIN, winStars } from '../src/game/result.ts'
@@ -1266,7 +1267,7 @@ const rich = (extra = {}) => shopper({ amber: 20_000, ...extra })
 
 test('skins: 25+ pieces in five slots, each bought and worn in its own; looks never reach the battle', () => {
   assert.ok(SKIN_IDS.length >= 25)
-  assert.deepEqual(SKIN_KINDS.map((k) => SKINS_OF[k].length), [9, 5, 5, 4, 3])
+  assert.deepEqual(SKIN_KINDS.map((k) => SKINS_OF[k].length), [12, 7, 7, 9, 4])
   let m = rich()
   const before = loadoutOf(m)
   for (const id of SKIN_IDS.filter((id) => SKIN_PRICE[id])) {
@@ -1412,6 +1413,84 @@ test('market: extra free rerolls and discounts from the Badge, No Ads and the pa
   assert.equal(rerollMarket(m, T0).amber, 84)
   assert.equal(offerCost(perked, { cost: { gears: 200 } }).gears, 180)
   assert.equal(winBattle(meta({ passPremium: true }), 1, 0, T0).meta.passPoints, 12)
+})
+
+test('wardrobe: a whole set goes on at once and leaves the other slots alone', () => {
+  for (const sku of BUNDLE_SKUS) {
+    const start = rich({ ownedSkins: [...BUNDLES[sku].skins, 'trail_ember', 'champ_gold', 'hat_autumn'], equippedTrailSkin: 'trail_ember', equippedChampSkin: 'champ_gold', equippedUnitSkin: 'hat_autumn' })
+    const worn = equipCombo(start, sku, T0)
+    assert.ok(worn && comboWorn(worn, sku, T0), sku)
+    const inSet = new Set(BUNDLES[sku].skins.map(kindOf))
+    for (const kind of SKIN_KINDS) {
+      const want = inSet.has(kind) ? BUNDLES[sku].skins.find((id) => kindOf(id) === kind) : lookOf(start, T0)[kind]
+      assert.equal(lookOf(worn, T0)[kind], want, `${sku} ${kind}`)
+    }
+    assert.equal(comboReady(rich({ ownedSkins: BUNDLES[sku].skins.slice(1) }), sku, T0), false, sku)
+    assert.equal(equipCombo(rich({ ownedSkins: BUNDLES[sku].skins.slice(1) }), sku, T0), null, sku)
+    assert.equal(worn.amber, start.amber, 'wearing costs nothing')
+  }
+})
+
+test('wardrobe: a random outfit only uses what is owned, and default goes back to plain oak', () => {
+  const m = rich({ ownedSkins: ['cn_honey', 'tr_cloud', 'un_pirate', 'sq_baker', 'ch_corsair'] })
+  const seen = new Set()
+  for (let i = 0; i < 200; i++) {
+    const look = lookOf(randomizeEquipped(m, T0, seeded(i)), T0)
+    for (const id of Object.values(look)) {
+      assert.ok(DEFAULT_SKINS.includes(id) || m.ownedSkins.includes(id), id)
+      seen.add(id)
+    }
+  }
+  assert.equal(seen.size, 10, 'every owned piece and default can come up')
+  // The edges of the random range stay inside the list.
+  for (const edge of [0, 0.999999]) assert.ok(Object.values(lookOf(randomizeEquipped(m, T0, () => edge), T0)).every(Boolean))
+  const back = resetDefaultSkins(randomizeEquipped(m, T0, () => 0.999999))
+  assert.deepEqual(Object.values(lookOf(back, T0)).sort(), [...DEFAULT_SKINS].sort())
+  assert.deepEqual(back.ownedSkins, m.ownedSkins)
+  // The lent emperor is only picked while the monthly card runs.
+  const lent = meta({ monthlyVipExpiresAt: T0 + DAY })
+  assert.equal(randomizeEquipped(lent, T0, () => 0.999999).equippedSquirrelSkin, 'squirrel_emperor')
+  assert.equal(randomizeEquipped(lent, T0 + 2 * DAY, () => 0.999999).equippedSquirrelSkin, 'squirrel_classic')
+})
+
+test('the three new packs: delivered and worn, owned pieces refunded, restorable, looks only', () => {
+  const expected = { skin_bundle_pilot: [4, 99], skin_bundle_pirate: [4, 119], skin_bundle_baker: [3, 89] }
+  for (const [sku, [size, thousands]] of Object.entries(expected)) {
+    assert.equal(BUNDLES[sku].skins.length, size)
+    assert.equal(PRODUCTS[sku].vnd, thousands * 1000)
+    const got = grantProduct(rich({ amber: 0 }), sku, T0)
+    assert.ok(comboWorn(got.meta, sku, T0) && ownsProduct(got.meta, sku), sku)
+    assert.deepEqual(loadoutOf(got.meta), loadoutOf(rich()), 'no strength comes with a pack')
+    assert.equal(grantProduct(got.meta, sku, T0), null)
+    const [first] = BUNDLES[sku].skins
+    const part = buySkin(rich({ amber: PRICE_OF[first] }), first)
+    assert.equal(grantProduct(part, sku, T0).meta.amber, PRICE_OF[first])
+    const restored = restorePurchases(meta(), [sku]).meta
+    assert.ok(ownsProduct(restored, sku))
+    assert.equal(restored.perkPoints, thousands)
+  }
+})
+
+test('five new commanders, and two higher collector steps that keep old progress', () => {
+  const NEW = { sq_pilot: [320, 'epic'], sq_pirate: [420, 'epic'], sq_baker: [280, 'rare'], sq_gardener: [360, 'epic'], sq_moon_knight: [560, 'legend'] }
+  for (const [id, [price, rarity]] of Object.entries(NEW)) {
+    assert.deepEqual([PRICE_OF[id], RARITY[id], kindOf(id)], [price, rarity, 'squirrel'], id)
+    const m = buySkin(rich({ amber: price }), id)
+    assert.equal(normalizeMeta(JSON.parse(JSON.stringify(m)), T0).equippedSquirrelSkin, id)
+  }
+  assert.deepEqual(COLLECTOR.map((c) => c.at), [5, 10, 18, 28, 40, 55, 75])
+  const old = meta({ ownedSkins: SKIN_IDS, collectorClaimed: [5, 10, 18, 28, 40] })
+  assert.deepEqual(old.collectorClaimed, [5, 10, 18, 28, 40])
+  assert.ok(collectorPoints(old.ownedSkins) >= 75)
+  const high = claimCollector(old)
+  assert.ok(high.loot.keys > 0 && high.loot.amber > 0)
+  assert.deepEqual(claimCollector(high.meta).meta.collectorClaimed, [5, 10, 18, 28, 40, 55, 75])
+})
+
+test('wardrobe test links never write the save', () => {
+  for (const file of ['../src/storage.ts', '../src/monetization/hooks.ts']) {
+    assert.match(readFileSync(new URL(file, import.meta.url), 'utf8'), /\]\(play\|[^)]*wardrobe\)=/, file)
+  }
 })
 
 test('test links for the perks never write the save', () => {

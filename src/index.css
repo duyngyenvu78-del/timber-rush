@@ -1133,3 +1133,66 @@ nav button.hub.on {
 .filters { flex-wrap: wrap; overflow-x: visible; gap: .2rem; }
 .filters button { padding: 0 .35rem; font-size: .74rem; }
 .topbar .chip svg { flex: none; }
+
+/* ---------- wardrobe: the ways in ---------- */
+.side-btn.wardrobe-btn i { display: grid; place-items: center; background: linear-gradient(#d9a05c, #8a5428); border-color: var(--brass); }
+.side-btn.wardrobe-btn .art { width: 30px; height: 30px; }
+.side-btn.wardrobe-btn span { white-space: normal; line-height: 1.15; text-align: center; }
+/* Invisible buttons over the two heroes; --u is the scene's own unit (art/scenes.ts). */
+.diorama { container-type: size; }
+.hero-tap { --u: min(100cqw / 390, 100cqh / 400); position: absolute; }
+.hero-tap.squirrel { left: calc(34cqw - 72 * var(--u)); width: calc(114 * var(--u)); bottom: 7.5cqh; height: calc(138 * var(--u)); }
+.hero-tap.cannon { left: calc(56cqw - 44 * var(--u)); width: calc(134 * var(--u)); bottom: 6cqh; height: calc(112 * var(--u)); }
+.hero-tap i { position: absolute; top: 6%; right: 8%; width: 13px; height: 13px; background: #fff6b8; filter: drop-shadow(0 0 3px #e8910f); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: ward-twinkle 2.8s ease-in-out infinite; }
+.hero-tap.squirrel i { left: 6%; right: auto; top: 22%; animation-delay: 1.4s; }
+@keyframes ward-twinkle { 0%, 55%, 100% { opacity: 0; scale: .4; } 75% { opacity: .95; scale: 1; } }
+.mini.open-wardrobe { margin-left: auto; flex: none; min-height: 36px; gap: .25rem; padding: 0 .6rem 0 .35rem; font-size: .72rem; background: linear-gradient(#fffaf0, #ffdf9c); }
+.stage-plate .try-skin ~ .open-wardrobe { margin-left: 0; }
+.open-wardrobe .art { width: 1.5rem; height: 1.5rem; }
+
+/* ---------- wardrobe: the sheet ---------- */
+.veil:has(> .wardrobe) { padding: .45rem; }
+.modal.wardrobe { height: 100%; max-height: 100%; overflow: hidden; gap: .4rem; padding: .55rem .55rem .65rem; background: linear-gradient(#6b4428, #4c2e1a); }
+.wardrobe > header { position: relative; justify-content: flex-start; flex-wrap: nowrap; gap: .4rem; }
+.wardrobe > header h2 { flex: none; font-size: 1.15rem; text-transform: uppercase; color: #fff3c4; text-shadow: 0 2px 0 #7a1a12; padding: .15rem 1.1rem; border: 3px solid #f4c04a; border-radius: .55rem; background: linear-gradient(#e2453a, #b2231c); box-shadow: 0 3px 0 var(--line), inset 0 2px 0 rgba(255,255,255,.3); }
+.ward-count { min-width: 0; margin-right: auto; padding: .1rem .55rem; border-radius: 1rem; font: 800 .72rem/1.35 var(--body); background: var(--parchment); border: 2px solid var(--brass); }
+.wardrobe > header .round-btn { flex: none; width: 40px; height: 40px; }
+.wardrobe .stage { flex: none; height: clamp(8.25rem, 23vh, 12rem); background: #233c2e; }
+.wardrobe .stage-plate b { margin: 0 auto; }
+.ward-tabs { display: flex; gap: .2rem; flex: none; overflow-x: auto; scrollbar-width: none; padding: .2rem; border-radius: .9rem; background: linear-gradient(#b57c48, var(--table)); border: 2px solid var(--brass); }
+.ward-tabs::-webkit-scrollbar { display: none; }
+.ward-tabs button { flex: 1 0 auto; min-height: 36px; padding: 0 .3rem; border-radius: .65rem; font: 800 .74rem var(--head); white-space: nowrap; color: #fff4df; text-shadow: 0 1px 1px var(--ink); border: 2px solid transparent; }
+.ward-tabs button[aria-selected='true'] { color: #a94a0a; text-shadow: none; background: linear-gradient(#fffaf0, #ffdf9c); border-color: var(--brass); box-shadow: 0 2px 0 var(--line); }
+.ward-mine { display: flex; align-self: flex-end; flex: none; max-width: 100%; padding: 2px; gap: 2px; border-radius: 1rem; background: #3a2213; border: 1.5px solid var(--brass); }
+.ward-mine button { min-height: 28px; padding: 0 .65rem; border-radius: 1rem; font: 800 .7rem var(--body); color: #ecd9b4; }
+.ward-mine button[aria-checked='true'] { color: var(--ink); background: var(--parchment); }
+/* The felt-lined tray that holds the cards. */
+.ward-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: .5rem; padding: .55rem .45rem .7rem; border-radius: .9rem; border: 3px solid #2a180c; background: linear-gradient(#315340, #233c2e); box-shadow: inset 0 5px 10px rgba(0,0,0,.4), 0 0 0 1.5px var(--brass); }
+.ward-list::-webkit-scrollbar { display: none; }
+.ward-list > * { flex: none; }
+.ward-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.ward-grid .item.stack { gap: .25rem; padding: .4rem; text-align: center; }
+.ward-grid .skin-tile .pic { height: 6.4rem; flex: none; }
+.ward-grid .skin-tile h3 { justify-content: center; font-size: .8rem; line-height: 1.2; }
+.ward-grid .skin-tile .mini, .ward-grid .worn-set { margin-top: auto; width: 100%; }
+.ward-grid .skin-tile .mini ~ .mini { margin-top: 0; }
+.ward-grid .skin-tile.missing .pic { background: radial-gradient(#efe6d2, #cdbb99); }
+.item.ward-set { flex-direction: column; align-items: stretch; gap: .35rem; padding: .45rem .55rem .55rem; text-align: center; }
+.item.ward-set h3 { justify-content: center; font-size: .92rem; }
+.item.ward-set .pics { display: flex; gap: .35rem; justify-content: center; }
+.item.ward-set .pic { position: relative; flex: 1; max-width: 5.5rem; height: 4.4rem; overflow: hidden; border-radius: .8rem; background: radial-gradient(#fff6dc, #e9d2a6); border: 2px solid var(--line); }
+.item.ward-set .pic.rare { border-color: #3f86c4; } .item.ward-set .pic.epic { border-color: #8a55b8; } .item.ward-set .pic.legend { border-color: #d0900a; }
+.item.ward-set .pic .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.item.ward-set .have { position: absolute; right: 2px; bottom: 0; color: #2f6f3a; font-size: 1rem; text-shadow: 0 0 3px #fff; }
+.item.ward-set.in-use { background: linear-gradient(#f6fae9, #dfe9cb); border-color: var(--sage); }
+.item.ward-set.seen { box-shadow: 0 0 0 3px var(--amber); }
+.worn-set, .item.bundle > .owned.worn-all { display: grid; place-items: center; min-height: 40px; padding: .1rem .5rem; border-radius: .8rem; font: 800 .8rem/1.2 var(--head); text-align: center; color: #fff; background: linear-gradient(#3fc493, #22896a); border: 2px solid #14634a; }
+.mini.wear-set, .mini.wear-one { color: #5a2a06; background: linear-gradient(#ffe27a, #ffa62b 60%, #ee7d14); border-color: #8a4a0c; box-shadow: 0 3px 0 #7a3608, inset 0 2px 0 rgba(255,255,255,.55); }
+.mini.wear-set { min-height: 40px; text-transform: uppercase; }
+.ward-empty { color: #fff4df; text-align: center; font-weight: 800; padding: 1rem; }
+.ward-foot { display: grid; grid-template-columns: 1fr 1.35fr; gap: .5rem; flex: none; }
+.ward-foot .mini { min-height: 42px; line-height: 1.2; white-space: normal; }
+
+/* The shop's last card and the skin note scroll well clear of the bar and its raised medallion. */
+.page.shop { padding-bottom: calc(96px + var(--safe-b)); }
+@media (prefers-reduced-motion: reduce) { .hero-tap i { animation: none; opacity: .8; } }
