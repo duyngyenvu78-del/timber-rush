@@ -291,6 +291,7 @@ async function smoke(chrome) {
     await expect('one reroll used', `${saved('dailyShopRerollsUsed')} === 1`)
 
     await tap('[data-sub="skins"]')
+    await tap('[data-filter="cannon"]')
     await tap('[data-skin="cannon_red"] .buy-skin')
     await expect('red lacquer bought and worn', `${saved('equippedCannonSkin')} === 'cannon_red'`)
     await shot('12g-skins')

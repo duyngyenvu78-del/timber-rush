@@ -9,6 +9,9 @@ import { bumpQuest, chestFor, loadoutOf, tripleGears, type ChestTier } from '../
 import { createLootState, createState, nearMiss, reward, revive, spawn, step, type Loadout } from '../game/sim.ts'
 import { CANNON_MAX, CANNON_MIN, W, type Phase, type State } from '../game/types.ts'
 import { createRenderer, type RendererOptions } from '../render/canvas.ts'
+import { lootMult, lootPayout, maxSpeed } from '../game/perks.ts'
+import { lookOf } from '../game/shop.ts'
+import { kindOf, lookWith } from '../game/skins.ts'
 import { easeFor, recordLoss, loadSave, patchSave, recordWin, writeSave } from '../storage.ts'
 import { runLoop } from '../ui/runLoop.ts'
 import { ChampIcon, CloseIcon, GateIcon, MuteIcon, PlayIcon, RetryIcon, ShakeIcon, SoundIcon } from '../ui/Icons.tsx'
@@ -54,12 +57,22 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
   const { t, sound, toggleSound } = useApp()
   const [shake, setShake] = useState(() => loadSave().shake)
   const options = useRef<RendererOptions | null>(null)
-  const [cards] = useState(() => ({ ...loadout(test), ...(trial && { champ: trial.champ, champLv: trial.lv }) }))
+  const [cards] = useState(() => ({ ...loadout(test), ...(trial?.champ && { champ: trial.champ, champLv: trial.lv }) }))
   const [perks] = useState(() => loadSave())
+  /** A tried skin goes over the equipped set for this battle only; nothing of it is saved. */
+  const [look] = useState(() => (trial?.skin ? lookWith(lookOf(perks), trial.skin) : lookOf(perks)))
   const noAds = perks.noAds
+  const [top] = useState(() => maxSpeed(perks, Date.now()))
   const watch = useReward(noAds)
-  const [fast, setFast] = useState(noAds && perks.speed2)
-  const speed = useRef(fast ? 2 : 1)
+  const [rate, setRate] = useState(() => Math.min(top, perks.battleSpeed))
+  const speed = useRef(rate)
+  /** Which faster speed the tooltip is pointing at, if any. */
+  const [tip, setTip] = useState<2 | 3 | null>(null)
+  useEffect(() => {
+    if (!tip) return
+    const id = setTimeout(() => setTip(null), 2200)
+    return () => clearTimeout(id)
+  }, [tip])
   const battle = useRef<State | null>(null)
   const revived = useRef(false)
   const [tripled, setTripled] = useState(false)
@@ -85,8 +98,8 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
     const s = loot ? createLootState() : createState(level, { ...cards, ease: test ? 0 : easeFor(loadSave(), level) })
     /** A revived battle that falls again is still one defeat. */
     let defeated = false
-    // A borrowed giant is ready to be called from the first second.
-    if (trial) s.rage = 1
+    // A borrowed giant, or a tried giant skin, is ready to be called from the first second.
+    if (trial?.champ || (trial?.skin && kindOf(trial.skin) === 'champ')) s.rage = 1
     battle.current = s
     const auto = test && new URLSearchParams(location.search).get('auto') === '1'
     const opts: RendererOptions = {
@@ -96,12 +109,15 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
       },
       shake: loadSave().shake && !calm(),
       onCoin: coinSound,
-      skins: { cannon: perks.equippedCannonSkin, unit: perks.equippedUnitSkin },
+      skins: look,
+      lootMult: lootMult(loadSave()),
     }
     options.current = opts
     const renderer = createRenderer(el, opts)
     let shown = '', endedFor = 0, hold = 0
     let chest: ChestTier | null = test ? chestFor(level) : null
+    /** The win's gears with the Badge's extra on Loot Time. */
+    const pay = () => lootPayout(reward(s), s.level.gears, opts.lootMult ?? 1)
     // Read before any win is banked: only a first victory over an area brings a new Spring Piece.
     const area = springFor(level)
     const newSpring = demo === 'boss' || (area > 0 && !loadSave().springs.includes(area))
@@ -134,7 +150,7 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
       const before = s.phase
       step(s, wanted)
       if (s.events.some((e) => e.type === 'bossDown')) hold = HIT_STOP
-      if (s.phase === 'win' && before !== 'win' && !test) chest = recordWin(level, reward(s))
+      if (s.phase === 'win' && before !== 'win' && !test) chest = recordWin(level, pay())
       if (s.phase === 'lose' && before !== 'lose' && !test && !defeated) { defeated = true; recordLoss(level) }
       if (s.phase === 'play') tally = null
       else tally ??= { survivors: s.units.filter((u) => u.team === 0 && !u.dead).length, time: s.time }
@@ -152,8 +168,8 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
         phase: ended && endedFor < 0.7 ? (s.phase === 'win' ? 'loot' : 'play') : s.phase,
         rage: Math.floor(s.rage * 20) / 20,
         fortPct: Math.ceil((s.fortHp / s.level.fortHp) * 100),
-        gears: s.phase !== 'win' ? 0 : staged ? staged.gears : reward(s),
-        bonus: s.phase !== 'win' ? 0 : staged ? staged.bonus : reward(s) - s.level.gears,
+        gears: s.phase !== 'win' ? 0 : staged ? staged.gears : pay(),
+        bonus: s.phase !== 'win' ? 0 : staged ? staged.bonus : pay() - s.level.gears,
         survivors: ended ? tally?.survivors ?? 0 : 0,
         time: ended ? Math.round(tally?.time ?? 0) : 0,
         stars: s.phase === 'win' ? winStars(tally?.time ?? s.time, summoned) : 0,
@@ -245,10 +261,13 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
     setShake(!shake)
     if (options.current) options.current.shake = !shake && !calm()
   }
+  /** ×1 → ×2 → ×3 as far as what is open; going past it says how to get the next one. */
   const toggleSpeed = () => {
-    speed.current = fast ? 1 : 2
-    writeSave({ ...loadSave(), speed2: !fast })
-    setFast(!fast)
+    const next = (rate < top ? rate + 1 : 1) as 1 | 2 | 3
+    if (next === 1 && top < 3) setTip((top + 1) as 2 | 3)
+    speed.current = next
+    writeSave({ ...loadSave(), battleSpeed: next })
+    setRate(next)
   }
 
   return (
@@ -270,11 +289,12 @@ export function BattleScreen({ level, loot, test, demo, trial, onPlay, onLeave }
           </button>
         </>
       )}
-      {!over && noAds && (
-        <button className={`round-btn speed-btn ${fast ? 'on' : ''}`} aria-pressed={fast} aria-label={t('speed')} onClick={() => { click(); toggleSpeed() }}>
-          ×2
+      {!over && (
+        <button className={`round-btn speed-btn ${rate > 1 ? 'on' : ''}`} aria-pressed={rate > 1} aria-label={`${t('speed')} ×${rate}`} onClick={() => { click(); toggleSpeed() }}>
+          ×{rate}
         </button>
       )}
+      {!over && tip && <p className="speed-tip" role="status">{t(tip === 2 ? 'speedNeed2' : 'speedNeed3')}</p>}
       {hud.hint && !isPaused && (
         <div className="drag-hint">
           <b>{t('dragHint')}</b>

@@ -7,10 +7,13 @@ import {
 import { SHIELD_HALF, WARN_TIME, chargeBonus, gateLocked, heat, reward, shieldAngle } from '../game/sim.ts'
 import { SWAP_ARC, find, ledgeAt, swapAt, windAt } from '../game/mechanics.ts'
 import { COVER_DEPTH, COVER_W } from '../game/arsenal.ts'
+import { lootPayout } from '../game/perks.ts'
 import {
   bakeBoss, bakeFort, bakeGate, bakeTroops, bakeVault, bakeWall, put, type GateLook, type Skins, type Sprite, type Troops, type WallLook,
 } from './art.ts'
 import { ambient, bakeBoard, sky } from './biomes.ts'
+import { TRAIL_COLORS, cannonFx, drawTrail } from '../art/skins.ts'
+import type { TrailSkin } from '../game/skins.ts'
 
 export interface Labels { level: string; fire: string; ice: string; brass: string; boss: string; loot: string; gears: number; surge: string }
 export interface RendererOptions {
@@ -20,7 +23,9 @@ export interface RendererOptions {
   /** Camera shake; off when the player or the system asks for calm. */
   shake?: boolean
   /** Golden Chestnut Cannon skin. */
-  skins?: Skins
+  skins?: Skins & { trail?: TrailSkin }
+  /** The Badge's extra on Loot Time gears, so the wallet ends on what is banked. */
+  lootMult?: number
   onCoin?: (streak: number) => void
 }
 
@@ -101,9 +106,14 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
 
   /** Turn simulation events into particles, shake and flying coins. */
   function handle(events: GameEvent[]) {
-    let clashes = 0, kills = 0
+    let clashes = 0, kills = 0, sparks = 0
+    const trail = TRAIL_COLORS[opts.skins?.trail ?? 'trail_nut']
     for (const e of events) {
-      if (e.type === 'shot') { puff(e.x - 6, e.y - 6, 9); puff(e.x + 7, e.y - 2, 7) }
+      if (e.type === 'shot') {
+        puff(e.x - 6, e.y - 6, 9)
+        puff(e.x + 7, e.y - 2, 7)
+        if (trail) burst(e.x, e.y - 8, 2, 60, trail, 'chip', 2.4)
+      } else if (e.type === 'gate' && trail && sparks < 5 && Math.random() < 0.5) { sparks++; burst(e.x, e.y, 5, 110, trail, 'chip', 3.2) }
       else if (e.type === 'gate' && Math.random() < 0.3) burst(e.x, e.y, 3, 70, ['#fff3b0', '#ffffff', '#9ff0b8'])
       else if (e.type === 'eat') burst(e.x, e.y, 2, 60, ['#ff7a66', '#d64538'])
       else if (e.type === 'charge') { if (Math.random() < 0.35) burst(e.x, e.y, 2, 80, ['#fff3a0', '#ffffff']) }
@@ -174,6 +184,8 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
   function drawUnit(u: Unit, pine: boolean) {
     const big = Math.min(1.45, 1 + (u.hp - 1) * 0.05) // merged units look a bit stronger
     if (u.kind === 'soldier') {
+      const wake = opts.skins?.trail
+      if (wake && (u.cone || (u.shot && u.age < 0.6))) drawTrail(x, wake, u.x, u.y + 4, u.id, clock, u.cone ? 30 : Math.min(30, 8 + u.age * 60))
       if (u.cone) return put(x, troops.pinecone, u.x, u.y, 1, 1)
       if (u.age < 0.14) return put(x, troops.chestnut, u.x, u.y)
       const k = Math.sin(u.age * 17 + u.id)
@@ -596,6 +608,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     put(x, troops.carriage, px, CANNON_Y)
     const r = s.recoil
     put(x, troops.barrel[s.cannon], px, CANNON_Y + 6 + r * 7, 1 + r * 0.1, 1 - r * 0.1)
+    cannonFx(x, opts.skins?.cannon ?? 'oak_default', px, CANNON_Y + 6 + r * 7, clock)
     if (r > 0.6) glow(x, px, CANNON_Y - 40, 24, '255,226,120', (r - 0.6) * 1.8)
   }
 
@@ -674,7 +687,8 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     x.textAlign = 'center'
     x.fillStyle = C.ink
     // The wallet fills up during Loot Time and ends exactly on the banked reward.
-    const earned = s.phase === 'loot' || s.phase === 'win' ? Math.round(reward(s) * (1 - s.lootT / LOOT_TIME)) : 0
+    const paid = lootPayout(reward(s), s.level.gears, opts.lootMult ?? 1)
+    const earned = s.phase === 'loot' || s.phase === 'win' ? Math.round(paid * (1 - s.lootT / LOOT_TIME)) : 0
     if (earned > tally.shown) tally.gold += earned - tally.shown
     tally.shown = earned
     x.fillText(String(L.gears + earned), 384, WALLET.y + 1)
@@ -748,7 +762,14 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: RendererOptions)
     drawSwap(s)
     drawBoss(s)
     // The giant is the star of its moment: nothing covers it.
-    for (const u of order) if (isChamp(u.kind)) drawUnit(u, false)
+    for (const u of order) {
+      if (!isChamp(u.kind)) continue
+      drawUnit(u, false)
+      // Golden giants twinkle.
+      if (opts.skins?.champ === 'champ_gold') {
+        for (let i = 0; i < 4; i++) glow(x, u.x + Math.sin(i * 2.4 + u.id) * u.r, u.y + Math.cos(i * 1.9) * u.r, 9 * Math.max(0, Math.sin(clock * 5 + i * 1.7)), '255,255,220', 1)
+      }
+    }
     for (const m of s.bombs) put(x, troops.bombSeed, m.x, m.y - m.t * 190)
     drawCannon(s)
     drawFx()

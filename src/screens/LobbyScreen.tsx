@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '../app-context.ts'
-import { AmberIcon, ArenaIcon, BookIcon, BoxIcon, CardsIcon, GearIcon, ShopIcon, WorkshopIcon } from '../ui/Icons.tsx'
+import { AmberIcon, ArenaIcon, BadgeArt, BookIcon, BoxIcon, CardsIcon, GearIcon, ShopIcon, WorkshopIcon } from '../ui/Icons.tsx'
 import { SPRING_PIECES } from '../data/story.ts'
 import { ArenaTab } from './ArenaTab.tsx'
 import { BookTab, CardsTab, WorkshopTab } from './tabs.tsx'
@@ -8,13 +8,15 @@ import { SHOP_TABS, ShopTab, useRestore, type ShopSection } from './ShopTab.tsx'
 import { ChestOpenModal } from './shop/ChestOpenModal.tsx'
 import { celebrate } from '../ui/juice.ts'
 import { shopAlert } from '../game/shop.ts'
+import { badgeLevel, goldTrim } from '../game/perks.ts'
+import { collectorFrame } from '../game/skins.ts'
 import { useNow } from '../ui/useNow.ts'
 import { ChapterMapModal } from '../ui/ChapterMapModal.tsx'
 import { SettingsModal } from '../ui/SettingsModal.tsx'
 import { adsAvailable, billingAvailable } from '../monetization/hooks.ts'
 import { DailyModal, LootModal, QuestModal } from './rewards.tsx'
 import type { Actions, Trial } from './actions.ts'
-import type { ChestTier, Loot } from '../game/meta.ts'
+import { autoQueue, type ChestTier, type Loot } from '../game/meta.ts'
 import { click } from '../audio.ts'
 import type { Key } from '../i18n/index.ts'
 import { loadSave, patchSave, writeSave } from '../storage.ts'
@@ -72,6 +74,10 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
   // Also moves the dot on at midnight while the lobby stays open.
   const now = useNow()
   const alert = shopAlert(save, now, adsAvailable())
+  // The monthly card's queue starts the next chest by itself.
+  useEffect(() => act(autoQueue), [now, save, act])
+  const badge = badgeLevel(save)
+  const frame = goldTrim(save) ? 'gold' : collectorFrame(save.collectorClaimed)
   const { gears, amber, springs } = save
   const count = springs.length
   // Fixed for this visit, so re-reading the save does not replay the flash.
@@ -82,7 +88,7 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
 
   return (
     <div className="screen lobby">
-      <header className="topbar">
+      <header className={`topbar ${goldTrim(save) ? 'trim' : ''}`}>
         {([['gears', gears, GearIcon], ['amber', amber, AmberIcon]] as const).map(([id, value, Icon]) => (
           <button key={id} className={`chip ${id}`} title={t('getMore', t(id))} aria-label={`${t(id)}: ${value}. ${t('getMore', t(id))}`}
             onClick={() => { click(); setSection('currency'); onTab('shop') }}>
@@ -92,6 +98,12 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
         <span className={`chip box ${fitting ? 'flash' : ''}`} title={t('musicBox')} aria-label={`${t('musicBox')}: ${count}/${SPRING_PIECES}`}>
           <BoxIcon size="1.2em" />{count}/{SPRING_PIECES}
         </span>
+        {(badge > 0 || frame !== 'none') && (
+          <button className={`badge-btn ${frame}`} aria-label={`${t('badgeTitle')} · ${t('badgeLv', badge)}`} title={t('badgeTitle')}
+            onClick={() => { click(); setSection('perks'); onTab('shop') }}>
+            <BadgeArt level={badge} />
+          </button>
+        )}
         <button className="round-btn settings-btn" onClick={() => setModal('settings')} aria-label={t('settings')}><GearIcon /></button>
       </header>
 
@@ -99,7 +111,7 @@ export function LobbyScreen({ tab, onTab, onReplayIntro, onFight }: {
         {tab === 'arena' && (
           <ArenaTab {...actions} fitting={fresh} onFight={onFight} onDaily={() => setModal('daily')} onQuests={() => setModal('quests')} onMap={() => setModal('map')} />
         )}
-        {tab === 'shop' && <ShopTab {...actions} section={section} onSection={setSection} />}
+        {tab === 'shop' && <ShopTab {...actions} section={section} onSection={setSection} onFight={onFight} />}
         {tab === 'cards' && <CardsTab {...actions} />}
         {tab === 'workshop' && <WorkshopTab {...actions} />}
         {tab === 'book' && <BookTab {...actions} />}

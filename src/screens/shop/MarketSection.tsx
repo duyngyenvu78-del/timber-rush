@@ -4,7 +4,8 @@ import { AmberIcon, GearIcon } from '../../ui/Icons.tsx'
 import { RewardMark } from '../../ui/RewardMark.tsx'
 import { useReward } from '../../ui/useReward.ts'
 import { adsAvailable } from '../../monetization/hooks.ts'
-import { REROLLS_PER_DAY, REROLL_AMBER, buyMarket, offerRefusal, rerollMarket } from '../../game/shop.ts'
+import { buyMarket, offerCost, offerRefusal, rerollMarket, rerollPrice, rerollsPerDay } from '../../game/shop.ts'
+import { freeRerolls } from '../../game/perks.ts'
 import { click } from '../../audio.ts'
 import { CARD_ART } from './art.ts'
 import type { Actions } from '../actions.ts'
@@ -22,6 +23,7 @@ export function MarketSection({ save, act, take, now }: Actions & { now: number 
   const reward = useReward(save.noAds)
   const reset = untilTomorrow(now)
   const used = save.dailyShopRerollsUsed
+  const free = freeRerolls(save), total = rerollsPerDay(save), cost = rerollPrice(save)
   return (
     <>
       <div className="market-head">
@@ -31,7 +33,8 @@ export function MarketSection({ save, act, take, now }: Actions & { now: number 
       <div className="trio market">
         {save.dailyMarketOffers.map((o, i) => {
           const no = offerRefusal(save, i)
-          const free = !o.cost.gears && !o.cost.amber
+          const price = offerCost(save, o)
+          const free = !price.gears && !price.amber
           return (
             <article key={i} className={`item stack offer ${o.sold ? 'sold' : ''}`} data-offer={i}>
               {o.off && <em className="off">−{o.off}%</em>}
@@ -41,27 +44,27 @@ export function MarketSection({ save, act, take, now }: Actions & { now: number 
               <button className={`mini ${free ? 'go free' : 'price'}`} disabled={!!no} title={no && no !== 'sold' ? t(`need_${no}`) : undefined}
                 onClick={() => { click(); take((s, at) => buyMarket(s, i, at)) }}>
                 {o.sold ? t('done') : free ? t('free')
-                  : o.cost.gears ? <><GearIcon size="1.1em" />{o.cost.gears}</> : <><AmberIcon size="1.1em" />{o.cost.amber}</>}
+                  : price.gears ? <><GearIcon size="1.1em" />{price.gears}</> : <><AmberIcon size="1.1em" />{price.amber}</>}
               </button>
             </article>
           )
         })}
       </div>
       <div className="reroll">
-        {used === 0 && <button className="mini go reroll-free" onClick={() => { click(); act((s, at) => rerollMarket(s, at)) }}>↻ {t('reroll')} · {t('free')}</button>}
-        {used > 0 && used < REROLLS_PER_DAY && (
+        {used < free && <button className="mini go reroll-free" onClick={() => { click(); act((s, at) => rerollMarket(s, at)) }}>↻ {t('reroll')} · {t('free')}{free - used > 1 ? ` ×${free - used}` : ''}</button>}
+        {used >= free && used < total && (
           <>
             {(save.noAds || adsAvailable()) && (
               <button className="mini go reroll-ad" onClick={() => { click(); void reward('market_reroll', () => act((s, at) => rerollMarket(s, at, true))) }}>
                 <RewardMark noAds={save.noAds} />{t('reroll')}
               </button>
             )}
-            <button className="mini price reroll-amber" disabled={save.amber < REROLL_AMBER} onClick={() => { click(); act((s, at) => rerollMarket(s, at)) }}>
-              ↻ <AmberIcon size="1.1em" />{REROLL_AMBER}
+            <button className="mini price reroll-amber" disabled={save.amber < cost} onClick={() => { click(); act((s, at) => rerollMarket(s, at)) }}>
+              ↻ <AmberIcon size="1.1em" />{cost}
             </button>
           </>
         )}
-        {used >= REROLLS_PER_DAY && <p className="note">{t('rerollDone')}</p>}
+        {used >= total && <p className="note">{t('rerollDone')}</p>}
       </div>
     </>
   )

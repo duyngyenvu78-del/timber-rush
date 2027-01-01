@@ -26,8 +26,8 @@ export interface Save extends Meta, ShopState {
   seenActIntros: number[]
   /** Camera shake. */
   shake: boolean
-  /** ×2 battle speed (No Ads pack only). */
-  speed2: boolean
+  /** The battle speed last chosen; what is actually open is perks.maxSpeed. */
+  battleSpeed: 1 | 2 | 3
   /** Defeats in a row on one level; a win clears it. */
   defeats: { level: number; count: number }
 }
@@ -41,7 +41,7 @@ const sealKey = (act: number) => `act${act}` as keyof ActSeals
 
 const KEY = 'timber-rush:v1'
 /** Test links (?play, ?loot, ?intro, ?entry, ?auto, ?shop, ?shopTab, ?chestDemo, ?winDemo, ?loseDemo, ?mapDemo) read the real save but keep their changes in memory. */
-export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab|chestDemo|winDemo|loseDemo|mapDemo)=/.test(location.search)
+export const sandbox = typeof location !== 'undefined' && /[?&](play|loot|intro|entry|auto|shop|shopTab|vipDemo|skinDemo|chestDemo|winDemo|loseDemo|mapDemo)=/.test(location.search)
 let memory: string | null = null
 /** ?chestDemo=1|royal lays sample chests over the real save, in memory only. */
 const chestDemo = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('chestDemo') : null
@@ -78,7 +78,27 @@ function mapSave(stored: string | null, demo: string) {
   return JSON.stringify({ ...save, seenIntro: true, ...MAP_SAVES[demo] })
 }
 
+/** ?vipDemo=1 shows every privilege running, ?skinDemo=1 a half-filled wardrobe; both in memory only. */
+const perkDemo = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null
+
+function demoPerks(stored: string | null, vip: boolean, skins: boolean) {
+  let save: object = {}
+  try {
+    save = JSON.parse(stored ?? '{}') ?? {}
+  } catch {
+    /* a damaged save does not matter to a demo */
+  }
+  const now = Date.now()
+  return JSON.stringify({
+    ...save, seenIntro: true,
+    ...(vip && { noAds: true, passPremium: true, starterBought: true, perkPoints: 760, goldenKeys: 5, monthlyVipExpiresAt: now + 23 * 86_400_000, monthlyClaimDate: '', passPoints: 105 }),
+    ...(skins && { amber: 2400, ownedSkins: ['cannon_red', 'cannon_porcelain', 'trail_petal', 'hat_bronze', 'squirrel_captain', 'champ_gold'], collectorClaimed: [5] }),
+  })
+}
+
 const read = () => {
+  const vip = perkDemo?.get('vipDemo') === '1', skins = perkDemo?.get('skinDemo') === '1'
+  if ((vip || skins) && memory === null) memory = demoPerks(localStorage.getItem(KEY), vip, skins)
   if (chestDemo && memory === null) memory = demoSave(localStorage.getItem(KEY))
   if (mapDemo && Object.hasOwn(MAP_SAVES, mapDemo) && memory === null) memory = mapSave(localStorage.getItem(KEY), mapDemo)
   return memory ?? localStorage.getItem(KEY)
@@ -116,7 +136,7 @@ export function loadSave(now = Date.now()): Save {
     musicShards: springs.length,
     springsSeen: Number.isInteger(raw.springsSeen) ? Math.min(Math.max(raw.springsSeen as number, 0), springs.length) : 0,
     shake: bool(raw.shake, true),
-    speed2: bool(raw.speed2, false),
+    battleSpeed: raw.battleSpeed === 2 || raw.battleSpeed === 3 ? raw.battleSpeed : raw.battleSpeed === undefined && raw.speed2 === true ? 2 : 1,
     seenIntro: raw.seenIntro === true,
     lang: isLang(raw.lang) ? raw.lang : offlineGuess(deviceHints().languages, deviceHints().timeZone).lang,
     // Saves from before this setting move to automatic.

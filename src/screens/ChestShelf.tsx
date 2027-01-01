@@ -1,7 +1,8 @@
 /** The chest tray under the diorama: three felt-lined bays and the popup of a chest that is not ready yet. */
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../app-context.ts'
-import { AmberIcon, ChestArt, ClockIcon, StarIcon } from '../ui/Icons.tsx'
+import { AmberIcon, ChestArt, ClockIcon, KeyIcon, StarIcon } from '../ui/Icons.tsx'
+import { chestTimeMult } from '../game/perks.ts'
 import { Modal } from '../ui/Modal.tsx'
 import { RewardMark } from '../ui/RewardMark.tsx'
 import { useReward } from '../ui/useReward.ts'
@@ -16,11 +17,13 @@ const TIER_NAME = { wood: 'chestTierWood', bronze: 'chestTierBronze', royal: 'ch
 /** "42:18", with hours only once there are any. */
 const countdown = (ms: number) => clock(ms).replace(/^00:/, '')
 
-function useDuration() {
+/** A tier's wait with the player's discount: "13p", "2g", "1g 7p". */
+function useDuration(mult: number) {
   const { t } = useApp()
   return (tier: ChestTier) => {
-    const minutes = CHEST_TIME[tier] / 60_000
-    return minutes < 60 ? t('chestMin', minutes) : t('chestHour', minutes / 60)
+    const minutes = Math.round((CHEST_TIME[tier] * mult) / 60_000)
+    const hours = Math.floor(minutes / 60), rest = minutes % 60
+    return [hours && t('chestHour', hours), rest && t('chestMin', rest)].filter(Boolean).join(' ')
   }
 }
 
@@ -28,7 +31,8 @@ function Bay({ slot, now, save, take, onDetail, onEmpty }: Actions & {
   slot: number; now: number; onDetail: () => void; onEmpty: () => void
 }) {
   const { t } = useApp()
-  const duration = useDuration()
+  const mult = chestTimeMult(save)
+  const duration = useDuration(mult)
   const chest = save.chestSlots[slot]
   if (!chest) {
     return (
@@ -40,7 +44,7 @@ function Bay({ slot, now, save, take, onDetail, onEmpty }: Actions & {
   }
   const ready = chestReady(chest, now)
   const state = ready ? 'ready' : chest.readyAt === null ? 'locked' : 'unlocking'
-  const left = chestLeft(chest, now)
+  const left = chestLeft(chest, now, mult)
   return (
     <button className={`slot ${chest.tier} ${state}`}
       aria-label={`${t(`chest_${chest.tier}`)} · ${ready ? t('openChest') : state === 'locked' ? duration(chest.tier) : countdown(left)}`}
@@ -57,7 +61,7 @@ function Bay({ slot, now, save, take, onDetail, onEmpty }: Actions & {
         <span className="bay-foot wait"><ClockIcon size="1.05em" />{duration(chest.tier)}</span>
       ) : (
         <span className="bay-foot gauge">
-          <i style={{ width: `${Math.min(100, Math.max(6, (1 - left / CHEST_TIME[chest.tier]) * 100))}%` }} />
+          <i style={{ width: `${Math.min(100, Math.max(6, (1 - left / (CHEST_TIME[chest.tier] * mult)) * 100))}%` }} />
           <b>{countdown(left)}</b>
         </span>
       )}
@@ -68,17 +72,18 @@ function Bay({ slot, now, save, take, onDetail, onEmpty }: Actions & {
 /** Start the timer, cut it short with an ad, or pay amber to open at once. */
 function ChestDetail({ slot, now, save, act, take, onClose }: Actions & { slot: number; now: number; onClose: () => void }) {
   const { t } = useApp()
-  const duration = useDuration()
+  const mult = chestTimeMult(save)
+  const duration = useDuration(mult)
   const reward = useReward(save.noAds)
   const chest = save.chestSlots[slot]
   if (!chest) return null
   const ready = chestReady(chest, now)
-  const cost = rushCost(chest, now)
+  const cost = rushCost(chest, now, mult)
   return (
     <Modal title={t(`chest_${chest.tier}`)} closeLabel={t('close')} onClose={onClose} className="chest-info">
       <div className="chest-info-bay">
         <ChestArt tier={chest.tier} />
-        <b>{ready ? '' : chest.readyAt === null ? <><ClockIcon size="1em" />{duration(chest.tier)}</> : countdown(chestLeft(chest, now))}</b>
+        <b>{ready ? '' : chest.readyAt === null ? <><ClockIcon size="1em" />{duration(chest.tier)}</> : countdown(chestLeft(chest, now, mult))}</b>
       </div>
       {ready ? (
         <button className="mini go" onClick={() => { click(); onClose(); take((s, at) => openChest(s, slot, at)) }}>{t('openChest')}</button>
@@ -97,6 +102,11 @@ function ChestDetail({ slot, now, save, act, take, onClose }: Actions & { slot: 
             onClick={() => { click(); onClose(); take((s, at) => openChest(s, slot, at, true)) }}>
             <AmberIcon size="1.1em" />{cost}
           </button>
+          {save.goldenKeys > 0 && (
+            <button className="mini gold use-key" onClick={() => { click(); onClose(); take((s, at) => openChest(s, slot, at, 'key'), undefined, chest.tier) }}>
+              <KeyIcon size="1.1em" />{t('useKey', save.goldenKeys)}
+            </button>
+          )}
         </div>
       )}
     </Modal>
@@ -105,7 +115,7 @@ function ChestDetail({ slot, now, save, act, take, onClose }: Actions & { slot: 
 
 export function ChestShelf({ now, ...actions }: Actions & { now: number }) {
   const { t } = useApp()
-  const duration = useDuration()
+  const duration = useDuration(chestTimeMult(actions.save))
   const [detail, setDetail] = useState<number | null>(null)
   const [help, setHelp] = useState(false)
   /** Counts taps on empty bays, so another tap restarts the toast. */

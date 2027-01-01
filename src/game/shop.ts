@@ -3,9 +3,15 @@
  * gear bags, skins and the VIP amber. Like meta.ts: no DOM, no storage; a refused action returns null.
  */
 import {
-  CARD_IDS, CANNON_SKINS, MAX_LEVEL, apply, bumpQuest, cardCost, dayKey, giftChest, grantPurchase, mergeLoot, ownsProduct,
-  passState, PASS_TIERS, type CardId, type ChestTier, type GemSku, type Loot, type Meta, type ProductId, type SkinId, type ZoneSku,
+  CARD_IDS, MAX_LEVEL, addPerkPoints, apply, bumpQuest, cardCost, dayKey, giftChest, grantPurchase, mergeLoot, ownsProduct,
+  passState, wearSkin, PASS_TIERS, type CardId, type ChestTier, type GemSku, type Loot, type Meta, type ProductId, type SkinId, type ZoneSku,
 } from './meta.ts'
+import { BUNDLES, COLLECTOR, SKIN_PRICE, bundleRefund, collectorPoints, isBundle, type Look } from './skins.ts'
+import {
+  MONTHLY, MONTH_DAYS, badgeLevel, dailyKeys, freeRerolls, marketMult, monthlyActive, rerollPriceMult,
+} from './perks.ts'
+import { PRODUCTS } from './products.ts'
+export { SKIN_PRICE }
 
 export interface MarketOffer {
   /** null: the offer is gears. */
@@ -125,8 +131,16 @@ export function claimDailyGift<T extends Shopper>(m: T, now: number): { meta: T;
 
 /* ---------- the daily market ---------- */
 
-export const REROLLS_PER_DAY = 2
 export const REROLL_AMBER = 20
+/** Free ones first, then one paid reroll. */
+export const rerollsPerDay = (m: Meta) => freeRerolls(m) + 1
+const MAX_REROLLS = 4
+export const rerollPrice = (m: Meta) => Math.round(REROLL_AMBER * rerollPriceMult(m))
+/** An offer's price with the player's discount. */
+export function offerCost(m: Meta, o: MarketOffer): MarketOffer['cost'] {
+  const cut = (v?: number) => (v === undefined ? undefined : Math.ceil(v * marketMult(m)))
+  return { gears: cut(o.cost.gears), amber: cut(o.cost.amber) }
+}
 export const FREE_SHARDS = 10
 export const DEAL_OFF = 20
 
@@ -177,8 +191,9 @@ export function rollShopDay<T extends Shopper>(m: T, now: number): T {
 export function offerRefusal(m: Shopper, i: number): 'sold' | 'gears' | 'amber' | null {
   const o = m.dailyMarketOffers[i]
   if (!o || o.sold) return 'sold'
-  if (m.gears < (o.cost.gears ?? 0)) return 'gears'
-  return m.amber < (o.cost.amber ?? 0) ? 'amber' : null
+  const cost = offerCost(m, o)
+  if (m.gears < (cost.gears ?? 0)) return 'gears'
+  return m.amber < (cost.amber ?? 0) ? 'amber' : null
 }
 
 export function buyMarket<T extends Shopper>(m: T, i: number, now: number): { meta: T; loot: Loot } | null {
@@ -186,18 +201,18 @@ export function buyMarket<T extends Shopper>(m: T, i: number, now: number): { me
   if (offerRefusal(day, i)) return null
   const o = day.dailyMarketOffers[i]
   const paid = {
-    ...day, gears: day.gears - (o.cost.gears ?? 0), amber: day.amber - (o.cost.amber ?? 0),
+    ...day, gears: day.gears - (offerCost(day, o).gears ?? 0), amber: day.amber - (offerCost(day, o).amber ?? 0),
     dailyMarketOffers: day.dailyMarketOffers.map((v, k) => (k === i ? { ...v, sold: true } : v)),
   }
   return apply(paid, o.card ? { shards: [[o.card, o.amount]] } : { gears: o.amount })
 }
 
-/** The first reroll of a day is free; the second costs amber, or a rewarded ad already watched (`ad`). */
+/** The first rerolls of a day are free (more with the Badge and the pass); then amber, or a rewarded ad (`ad`). */
 export function rerollMarket<T extends Shopper>(m: T, now: number, ad = false): T | null {
   const day = rollShopDay(m, now)
   const used = day.dailyShopRerollsUsed
-  const price = used === 0 || ad ? 0 : REROLL_AMBER
-  if (used >= REROLLS_PER_DAY || day.amber < price) return null
+  const price = used < freeRerolls(day) || ad ? 0 : rerollPrice(day)
+  if (used >= rerollsPerDay(day) || day.amber < price) return null
   const offers = rollMarket(day, day.shopDailyDate, used + 1)
   // The free slot stays claimed, or a reroll would hand it out again.
   offers[0] = day.dailyMarketOffers[0]
@@ -245,6 +260,40 @@ export function zoneOffer(m: Winner, now: number) {
 /* ---------- what a paid product hands over ---------- */
 
 export function grantProduct<T extends Shopper>(m: T, id: ProductId, now: number): { meta: T; loot: Loot } | null {
+  const got = deliver(m, id, now)
+  // Every paid pack counts towards the Badge: a point per thousand dong of its list price.
+  return got && { meta: addPerkPoints(got.meta, Math.round(PRODUCTS[id].vnd / 1000)), loot: got.loot }
+}
+
+export const KEY_PACK = { keys: 3, amber: 180 } as const
+export const STARTER2 = { amber: 450, keys: 2 } as const
+const DAY_MS = 86_400_000
+
+function deliver<T extends Shopper>(m: T, id: ProductId, now: number): { meta: T; loot: Loot } | null {
+  if (id === 'golden_key_pack') return { meta: { ...m, goldenKeys: m.goldenKeys + KEY_PACK.keys }, loot: { keys: KEY_PACK.keys } }
+  if (id === 'monthly_vip') {
+    // Buying again adds 30 days to what is left.
+    const got = apply(m, { amber: MONTHLY.amber })
+    return {
+      meta: { ...got.meta, goldenKeys: m.goldenKeys + MONTHLY.keys, monthlyVipExpiresAt: Math.max(now, m.monthlyVipExpiresAt) + MONTH_DAYS * DAY_MS },
+      loot: { amber: MONTHLY.amber, keys: MONTHLY.keys },
+    }
+  }
+  if (isBundle(id)) {
+    if (ownsProduct(m, id)) return null
+    const { skins, keys } = BUNDLES[id]
+    const back = bundleRefund(m.ownedSkins, id)
+    let meta: T = { ...m, amber: m.amber + back, goldenKeys: m.goldenKeys + keys, ownedSkins: [...new Set([...m.ownedSkins, ...skins])] }
+    for (const skin of skins) meta = wearSkin(meta, skin)
+    return { meta, loot: { amber: back || undefined, keys: keys || undefined } }
+  }
+  if (id === 'starter_bundle_2') {
+    // The second starter pack follows the first.
+    if (m.starter2Bought || !m.starterBought) return null
+    const paid = apply({ ...m, starter2Bought: true, goldenKeys: m.goldenKeys + STARTER2.keys }, { amber: STARTER2.amber })
+    const chest = giftChest(paid.meta, 'royal', now)
+    return { meta: chest.meta, loot: mergeLoot([paid.loot, { keys: STARTER2.keys }, chest.loot]) }
+  }
   const gem = GEM_TIERS.find((g) => g.sku === id)
   if (gem) {
     const got = apply(m, { amber: gemAmount(m, gem.sku) })
@@ -271,21 +320,58 @@ export function claimVip<T extends Shopper>(m: T, now: number): { meta: T; loot:
 
 /* ---------- skins (looks only) ---------- */
 
-export const SKIN_PRICE: Partial<Record<SkinId, number>> = { cannon_red: 250, cannon_snow: 350, hat_autumn: 150, hat_bronze: 220 }
-const isCannonSkin = (id: SkinId) => (CANNON_SKINS as readonly string[]).includes(id)
-
-export function equipSkin<T extends Meta>(m: T, id: SkinId): T | null {
-  if (!m.ownedSkins.includes(id)) return null
-  return isCannonSkin(id)
-    ? { ...m, equippedCannonSkin: id as T['equippedCannonSkin'] }
-    : { ...m, equippedUnitSkin: id as T['equippedUnitSkin'] }
+export const canWear = (m: Meta, id: SkinId, now: number) => m.ownedSkins.includes(id) || (id === 'squirrel_emperor' && monthlyActive(m, now))
+/** What the player is wearing right now (a lent skin goes back when its card runs out). */
+export const lookOf = (m: Meta, now = Date.now()): Look => ({
+  cannon: m.equippedCannonSkin, trail: m.equippedTrailSkin, unit: m.equippedUnitSkin, champ: m.equippedChampSkin,
+  squirrel: canWear(m, m.equippedSquirrelSkin, now) ? m.equippedSquirrelSkin : 'squirrel_classic',
+})
+export function equipSkin<T extends Meta>(m: T, id: SkinId, now = Date.now()): T | null {
+  return canWear(m, id, now) ? wearSkin(m, id) : null
 }
 
-/** Buys and puts it on. A skin without a price (the golden cannon) comes from the pass only. */
+/** Buys and puts it on. A skin without a price comes from the pass or the Badge only. */
 export function buySkin<T extends Meta>(m: T, id: SkinId): T | null {
   const price = SKIN_PRICE[id]
   if (price === undefined || m.ownedSkins.includes(id) || m.amber < price) return null
-  return equipSkin({ ...m, amber: m.amber - price, ownedSkins: [...m.ownedSkins, id] }, id)
+  return wearSkin({ ...m, amber: m.amber - price, ownedSkins: [...m.ownedSkins, id] }, id)
+}
+
+/** Whether today's free skin trial (monthly card or No Ads) is still unused. */
+export const freeTrialLeft = (m: Meta, now: number) => (m.noAds || monthlyActive(m, now)) && dayKey(now) > m.trialDate
+export const takeFreeTrial = <T extends Meta>(m: T, now: number): T | null => (freeTrialLeft(m, now) ? { ...m, trialDate: dayKey(now) } : null)
+
+export const collectorReady = (m: Meta) => COLLECTOR.find((c) => !m.collectorClaimed.includes(c.at) && collectorPoints(m.ownedSkins) >= c.at)
+export function claimCollector<T extends Meta>(m: T): { meta: T; loot: Loot } | null {
+  const step = collectorReady(m)
+  if (!step) return null
+  const got = apply({ ...m, goldenKeys: m.goldenKeys + (step.keys ?? 0), collectorClaimed: [...m.collectorClaimed, step.at] }, { amber: step.amber })
+  return { meta: got.meta, loot: { amber: step.amber, keys: step.keys } }
+}
+
+/* ---------- golden keys and privileges ---------- */
+
+export function buyKeys<T extends Meta>(m: T): { meta: T; loot: Loot } | null {
+  if (m.amber < KEY_PACK.amber) return null
+  return { meta: { ...m, amber: m.amber - KEY_PACK.amber, goldenKeys: m.goldenKeys + KEY_PACK.keys }, loot: { keys: KEY_PACK.keys } }
+}
+
+export const canClaimMonthly = (m: Meta, now: number) => monthlyActive(m, now) && dayKey(now) > m.monthlyClaimDate
+export function claimMonthly<T extends Meta>(m: T, now: number): { meta: T; loot: Loot } | null {
+  return canClaimMonthly(m, now) ? apply({ ...m, monthlyClaimDate: dayKey(now) }, { amber: MONTHLY.dailyAmber, gears: MONTHLY.dailyGears }) : null
+}
+
+export const canClaimKeys = (m: Meta, now: number) => dailyKeys(m) > 0 && dayKey(now) > m.perkKeyDate
+export function claimKeys<T extends Meta>(m: T, now: number): { meta: T; loot: Loot } | null {
+  if (!canClaimKeys(m, now)) return null
+  return { meta: { ...m, goldenKeys: m.goldenKeys + dailyKeys(m), perkKeyDate: dayKey(now) }, loot: { keys: dailyKeys(m) } }
+}
+
+/** Weeks start on Monday. */
+const weekNumber = (now: number) => Math.floor((dayNumber(dayKey(now)) + 3) / 7)
+export const canClaimWeekly = (m: Meta, now: number) => badgeLevel(m) >= 3 && weekNumber(now) > m.perkChestWeek
+export function claimWeekly<T extends Meta>(m: T, now: number): { meta: T; loot: Loot } | null {
+  return canClaimWeekly(m, now) ? giftChest({ ...m, perkChestWeek: weekNumber(now) }, 'wood', now) : null
 }
 
 /* ---------- the red dot ---------- */
@@ -294,6 +380,7 @@ export function buySkin<T extends Meta>(m: T, id: SkinId): T | null {
 export function shopAlert(m: Shopper, now: number, canWatch: boolean): boolean {
   const day = rollShopDay(m, now)
   if (!day.dailyFreeGiftClaimed || (day.dailyFreeChestUsed < 1 && (canWatch || m.noAds)) || canClaimVip(m, now)) return true
+  if (canClaimMonthly(m, now) || canClaimKeys(m, now) || canClaimWeekly(m, now)) return true
   for (let tier = 1; tier <= PASS_TIERS; tier++) {
     if (passState(m, tier, 'free') === 'ready' || passState(m, tier, 'royal') === 'ready') return true
   }
@@ -322,7 +409,7 @@ export function normalizeShop(value: unknown, meta: Meta, now: number): ShopStat
     shopDailyDate: claimedOld ? dayKey(now) : text(raw.shopDailyDate),
     dailyFreeGiftClaimed: claimedOld || raw.dailyFreeGiftClaimed === true,
     dailyFreeChestUsed: int(raw.dailyFreeChestUsed, 1),
-    dailyShopRerollsUsed: int(raw.dailyShopRerollsUsed, REROLLS_PER_DAY),
+    dailyShopRerollsUsed: int(raw.dailyShopRerollsUsed, MAX_REROLLS),
     dailyMarketOffers: offers.length === 6 ? offers.map((o) => ({ ...o, sold: o.sold === true })) : [],
     chestPityRoyal: int(raw.chestPityRoyal, PITY - 1),
     shopChestsOpened: int(raw.shopChestsOpened, Number.MAX_SAFE_INTEGER),

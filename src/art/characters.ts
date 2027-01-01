@@ -1,4 +1,6 @@
 import { C } from './palette.ts'
+import { CANNON_PAINT, cannonDeco, cannonFx } from './skins.ts'
+import type { CannonSkin, SquirrelSkin } from '../game/skins.ts'
 import { TAU, ball, block, darken, ellipsePath, gear, gloss, glow, lighten, paint, poly, shadow, type Ctx } from './prims.ts'
 
 const FUR = '#b96a2e'
@@ -24,8 +26,17 @@ export function chestnut(x: Ctx, cx: number, cy: number, r: number) {
   gloss(x, cx - r * 0.42, cy - r * 0.34, r * 0.17, r * 0.34, 0.6, 0.6)
 }
 
+/** What the commander wears: apron colour and, for the dressed-up ones, a cape. */
+const OUTFIT: Record<SquirrelSkin, { apron: string; pocket: string; cape?: string }> = {
+  squirrel_classic: { apron: C.sage, pocket: '#86a97f' },
+  squirrel_captain: { apron: '#2f5f9e', pocket: '#4a7fc0' },
+  squirrel_mage: { apron: '#6a3f8f', pocket: '#8a5ab0', cape: '#b5561f' },
+  squirrel_emperor: { apron: '#a81e30', pocket: '#d0414a', cape: '#8f1a2a' },
+}
+
 /** Brown squirrel carpenter. Feet at (0,0), about 270 units tall. */
-export function squirrel(x: Ctx, ox: number, oy: number, s: number, t = 0, torch = true) {
+export function squirrel(x: Ctx, ox: number, oy: number, s: number, t = 0, torch = true, skin: SquirrelSkin = 'squirrel_classic') {
+  const outfit = OUTFIT[skin]
   x.save()
   x.translate(ox, oy)
   x.scale(s, s)
@@ -53,6 +64,19 @@ export function squirrel(x: Ctx, ox: number, oy: number, s: number, t = 0, torch
   x.stroke()
   x.restore()
 
+  if (outfit.cape) {
+    const sway = Math.sin(t * 2) * 6
+    x.beginPath()
+    x.moveTo(-40, -108)
+    x.lineTo(40, -108)
+    x.quadraticCurveTo(82 + sway, -50, 92 + sway, -8)
+    x.quadraticCurveTo(0, 14, -92 + sway, -8)
+    x.quadraticCurveTo(-82 + sway, -50, -40, -108)
+    paint(x, outfit.cape, 0, -60, 100, 4.5)
+    if (skin === 'squirrel_emperor') { // ermine hem and gold edge
+      for (let i = -3; i <= 3; i++) { ball(x, i * 25 + sway * 0.6, -5 + Math.abs(i) * -1.4, 14, 9, '#fff8ea', 2); ball(x, i * 25 + sway * 0.6, -4, 2.4, 3.4, '#3a2012', 0) }
+    } else for (const [px, py] of [[-66, -30], [62, -44], [70, -16]]) { ellipsePath(x, px + sway, py, 11, 6, px); paint(x, '#f0b23c', px, py, 11, 2) }
+  }
   ball(x, -30, -10, 30, 15, darken(FUR, 0.12), 4)
   ball(x, 30, -10, 30, 15, darken(FUR, 0.12), 4)
   ball(x, 0, -60, 52, 56, FUR, 4)
@@ -64,8 +88,8 @@ export function squirrel(x: Ctx, ox: number, oy: number, s: number, t = 0, torch
   x.quadraticCurveTo(44, -30, 30, -14)
   x.quadraticCurveTo(0, -4, -30, -14)
   x.quadraticCurveTo(-44, -30, -28, -76)
-  paint(x, C.sage, 0, -48, 46, 3.5)
-  block(x, -16, -48, 32, 22, 7, '#86a97f', 2.5)
+  paint(x, outfit.apron, 0, -48, 46, 3.5)
+  block(x, -16, -48, 32, 22, 7, outfit.pocket, 2.5)
   gear(x, 0, -37, 8, 0.3)
 
   // ears
@@ -111,25 +135,77 @@ export function squirrel(x: Ctx, ox: number, oy: number, s: number, t = 0, torch
   x.stroke()
   block(x, -7, -118, 14, 11, 3, '#fff8ea', 2)
 
+  if (skin === 'squirrel_captain') { // a folded paper boat of a hat
+    poly(x, [-78, -184, 0, -272, 78, -184])
+    paint(x, '#fdfaf0', 0, -214, 80, 4, '#5a3419')
+    poly(x, [-78, -184, 78, -184, 54, -164, -54, -164])
+    paint(x, '#e9e2cd', 0, -174, 70, 4, '#5a3419')
+    x.strokeStyle = '#2f5f9e'
+    x.lineWidth = 7
+    x.beginPath(); x.moveTo(-50, -190); x.lineTo(50, -190); x.stroke()
+    x.strokeStyle = 'rgba(90,52,25,.45)'
+    x.lineWidth = 2.5
+    x.beginPath(); x.moveTo(0, -270); x.lineTo(0, -196); x.stroke()
+    gear(x, 0, -215, 12, 0.2, '#f4c65a', 9)
+  } else if (skin === 'squirrel_mage') { // a bent pointed hat with an autumn leaf
+    x.beginPath()
+    x.moveTo(-50, -188)
+    x.quadraticCurveTo(-18, -246, 6, -286)
+    x.quadraticCurveTo(30, -300, 58, -272)
+    x.quadraticCurveTo(28, -272, 26, -254)
+    x.quadraticCurveTo(40, -220, 50, -188)
+    x.closePath()
+    paint(x, '#6a3f8f', 0, -226, 60, 4.5)
+    ball(x, 0, -188, 82, 15, '#5a3480', 4)
+    block(x, -50, -207, 100, 13, 5, '#d9a441', 3)
+    ellipsePath(x, 20, -222, 24, 13, -0.6)
+    paint(x, '#e8641f', 20, -222, 24, 3)
+    x.strokeStyle = '#7a2a0a'; x.lineWidth = 2.5
+    x.beginPath(); x.moveTo(2, -208); x.lineTo(38, -234); x.stroke()
+  } else if (skin === 'squirrel_emperor') { // a crown over red velvet
+    ball(x, 0, -208, 46, 34, '#b81e30', 4)
+    poly(x, [-56, -184, -66, -250, -34, -216, -18, -262, 0, -222, 18, -262, 34, -216, 66, -250, 56, -184])
+    paint(x, '#ffc93c', 0, -214, 70, 4.5, '#7a4a06')
+    block(x, -58, -196, 116, 20, 8, '#ffd865', 3.5)
+    for (const [px, py] of [[-66, -252], [-18, -265], [18, -265], [66, -252]]) ball(x, px, py, 8, 8, '#fff3b0', 3)
+    for (const [px, col] of [[-34, '#3fc493'], [0, '#e8352a'], [34, '#4a90e0']] as const) ball(x, px, -186, 7, 7, col, 2.5)
+    gloss(x, -32, -226, 10, 16, 0.3, 0.6)
+  } else {
   // carpenter cap
-  x.beginPath()
-  x.moveTo(-56, -186)
-  x.bezierCurveTo(-56, -250, 56, -250, 56, -186)
-  x.quadraticCurveTo(0, -204, -56, -186)
-  paint(x, C.lacquer, 0, -214, 62, 4)
-  x.beginPath()
-  x.moveTo(-64, -184)
-  x.quadraticCurveTo(0, -210, 64, -184)
-  x.quadraticCurveTo(66, -170, 52, -172)
-  x.quadraticCurveTo(0, -192, -52, -172)
-  x.quadraticCurveTo(-66, -170, -64, -184)
-  paint(x, C.brass, 0, -188, 64, 3.5)
-  gear(x, 0, -214, 14, 0.2, '#f4c65a', 9)
-  gloss(x, -28, -224, 14, 7)
+    x.beginPath()
+    x.moveTo(-56, -186)
+    x.bezierCurveTo(-56, -250, 56, -250, 56, -186)
+    x.quadraticCurveTo(0, -204, -56, -186)
+    paint(x, C.lacquer, 0, -214, 62, 4)
+    x.beginPath()
+    x.moveTo(-64, -184)
+    x.quadraticCurveTo(0, -210, 64, -184)
+    x.quadraticCurveTo(66, -170, 52, -172)
+    x.quadraticCurveTo(0, -192, -52, -172)
+    x.quadraticCurveTo(-66, -170, -64, -184)
+    paint(x, C.brass, 0, -188, 64, 3.5)
+    gear(x, 0, -214, 14, 0.2, '#f4c65a', 9)
+    gloss(x, -28, -224, 14, 7)
+  }
 
   // arms
   ball(x, -46, -68, 16, 28, FUR, 4, 0.5)
-  if (torch) {
+  if (skin !== 'squirrel_classic') {
+    x.save()
+    x.translate(66, -82)
+    x.rotate(skin === 'squirrel_captain' ? 0.9 : 0.25)
+    if (skin === 'squirrel_captain') { // a brass spyglass
+      block(x, -11, -70, 22, 42, 6, '#d9a441', 3)
+      block(x, -8, -30, 16, 44, 5, '#a8713f', 3)
+      ball(x, 0, -70, 14, 7, '#bfe4e0', 3)
+    } else {
+      block(x, -6, -104, 12, 128, 5, skin === 'squirrel_mage' ? '#8a5430' : '#ffc93c', 3)
+      glow(x, 0, -114, 46, skin === 'squirrel_mage' ? '255,150,40' : '255,236,130', 0.8)
+      if (skin === 'squirrel_mage') for (const a of [-0.9, 0, 0.9]) { ellipsePath(x, Math.sin(a) * 16, -118 - Math.cos(a) * 8, 10, 19, a); paint(x, a ? '#e8641f' : '#f0b23c', 0, -118, 20, 2.5) }
+      else { ball(x, 0, -114, 20, 20, '#d0414a', 3.5); gear(x, 0, -114, 12, t, '#ffd865', 9) }
+    }
+    x.restore()
+  } else if (torch) {
     x.save()
     x.translate(62, -86)
     x.rotate(0.35)
@@ -157,7 +233,9 @@ export function flame(x: Ctx, cx: number, base: number, w: number, h: number) {
 }
 
 /** Chestnut cannon. Wheel base at (0,0), barrel aims up-right, about 230 wide. */
-export function cannon(x: Ctx, ox: number, oy: number, s: number, t = 0, angle = -0.62) {
+export function cannon(x: Ctx, ox: number, oy: number, s: number, t = 0, angle = -0.62, skin: CannonSkin = 'oak_default') {
+  const p = CANNON_PAINT[skin]
+  const band = p?.band ?? C.brass
   x.save()
   x.translate(ox, oy)
   x.scale(s, s)
@@ -180,18 +258,37 @@ export function cannon(x: Ctx, ox: number, oy: number, s: number, t = 0, angle =
   g.addColorStop(0.3, '#ff9334')
   g.addColorStop(0.65, C.amber)
   g.addColorStop(1, '#9c3f12')
-  x.fillStyle = g
-  x.fill()
-  x.lineWidth = 4.5
-  x.strokeStyle = '#6e2b0b'
-  x.stroke()
-  block(x, -34, -37, 18, 74, 6, C.brass, 3)
-  block(x, 40, -34, 14, 68, 5, C.brass, 3)
-  block(x, 92, -37, 24, 74, 9, C.brass, 4)
+  if (p) paint(x, p.body, 10, 0, 90, 4.5)
+  else {
+    x.fillStyle = g
+    x.fill()
+    x.lineWidth = 4.5
+    x.strokeStyle = '#6e2b0b'
+    x.stroke()
+  }
+  block(x, -34, -37, 18, 74, 6, band, 3)
+  block(x, 40, -34, 14, 68, 5, band, 3)
+  block(x, 92, -37, 24, 74, 9, band, 4)
+  if (p) {
+    x.save()
+    x.translate(6, 0)
+    x.rotate(Math.PI / 2)
+    x.translate(0, 38)
+    x.scale(1.7, 2)
+    cannonDeco(x, skin)
+    x.restore()
+  }
   ball(x, 116, 0, 12, 30, '#4a2410', 3)
   chestnut(x, 122, -1, 24)
   gloss(x, 6, -21, 40, 6, 0, 0.6)
-  gear(x, 11, 2, 19, t * 0.4)
+  if (!p) gear(x, 11, 2, 19, t * 0.4)
+  else {
+    x.save()
+    x.translate(6, 0)
+    x.rotate(Math.PI / 2)
+    cannonFx(x, skin, 0, 0, t, 2)
+    x.restore()
+  }
   x.restore()
 
   wheel(x, -28, -46, 46, '#c98a4c')

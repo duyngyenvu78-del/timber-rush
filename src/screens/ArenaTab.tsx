@@ -12,6 +12,7 @@ import { cardArt } from '../art/workshop.ts'
 import { LEVELS, getLevel } from '../game/levels.ts'
 import { chapters } from '../game/chapters.ts'
 import { QUEST_IDS, canClaimLogin, questState } from '../game/meta.ts'
+import { lookOf } from '../game/shop.ts'
 import { click } from '../audio.ts'
 import type { Actions, Trial } from './actions.ts'
 import { ChestShelf } from './ChestShelf.tsx'
@@ -29,7 +30,8 @@ export function ArenaTab({ onFight, onDaily, onQuests, onMap, fitting, ...action
   const area = getLevel(save.level).area
   const count = save.springs.length
   const stages = chapters(LEVELS, save).find((c) => c.area === area)!.stages
-  const scene = useMemo(() => workshopScene(count, fitting), [count, fitting])
+  const { squirrel, cannon } = lookOf(save, now)
+  const scene = useMemo(() => workshopScene(count, fitting, { squirrel, cannon }), [count, fitting, squirrel, cannon])
   return (
     <div className="arena">
       <div className="diorama">

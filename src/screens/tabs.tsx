@@ -11,10 +11,11 @@ import { cardArt, foeArt, musicBoxShelf, workshopRoom, type Foe } from '../art/w
 import { LEVELS, getLevel } from '../game/levels.ts'
 import { cardMods } from '../game/arsenal.ts'
 import {
-  AFK_CAP, AREAS, CARD_GROUPS, MAX_LEVEL, QUICK_PER_DAY, WORK_ITEMS, WORK_MAX, afkElapsed, afkPending, afkRate, canUpgrade,
+  AREAS, CARD_GROUPS, MAX_LEVEL, QUICK_PER_DAY, WORK_ITEMS, WORK_MAX, afkElapsed, afkPending, afkRate, canUpgrade,
   cardCost, claimAfk, claimQuickAfk, equipCard, quickAfkLeft, upgradeCard, upgradeWork, workCost,
   type CardId, type Slot,
 } from '../game/meta.ts'
+import { afkCapOf } from '../game/perks.ts'
 import { click } from '../audio.ts'
 import type { Actions } from './actions.ts'
 
@@ -97,6 +98,7 @@ export function WorkshopTab({ save, act, take }: Actions) {
   const room = useMemo(() => workshopRoom(area, [...key].map(Number), count), [area, key, count])
   const pending = afkPending(save, now)
   const elapsed = afkElapsed(save, now)
+  const cap = afkCapOf(save, now)
   return (
     <div className="workshop">
       <div className="areas" role="tablist">
@@ -113,8 +115,8 @@ export function WorkshopTab({ save, act, take }: Actions) {
       </div>
       <div className="afk">
         <div>
-          <b>{clock(elapsed >= AFK_CAP ? AFK_CAP : Math.floor(elapsed / 1000) * 1000)} / {clock(AFK_CAP)}</b>
-          <small><GearIcon size="1em" />+{pending} · {t('perHour', afkRate(save))}</small>
+          <b>{clock(elapsed >= cap ? cap : Math.floor(elapsed / 1000) * 1000)} / {clock(cap)}</b>
+          <small><GearIcon size="1em" />+{pending} · {t('perHour', afkRate(save, now))}</small>
         </div>
         {(save.noAds || adsAvailable()) && (
           <button className="mini quick" disabled={!quickLeft} aria-label={`${t('quickAfk')} · ${t('quickLeft', quickLeft)}`} title={t('quickLeft', quickLeft)}

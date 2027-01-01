@@ -52,6 +52,7 @@ export const BackIcon = icon(<path strokeWidth="3" d="M19 12H6M11 5.500L4.500 12
 
 const WOOD = ['#f0c283', '#a9662f'], BRASS = ['#ffe9a0', '#c98a22'], RED = ['#f4766a', '#a92a22'],
   GEM = ['#ffd06a', '#d9610f'], SAGE = ['#a9c9a2', '#4f7350'], PAPER = ['#fffaf0', '#e8cf9e'],
+  SILVER = ['#f4f7fb', '#8d99ad'], COPPER = ['#ffc7a0', '#a4552a'],
   STEEL = ['#cdd6e4', '#56657e']
 type Paint = (colors: string[]) => string
 
@@ -208,6 +209,53 @@ export const GearBagArt = ({ big = false }: { big?: boolean }) => <Art body={(p)
   <path fill={p(BRASS)} d="M29 30h6l1 4 4-2 4 4-2 4 4 1v6l-4 1 2 4-4 4-4-2-1 4h-6l-1-4-4 2-4-4 2-4-4-1v-6l4-1-2-4 4-4 4 2z" transform="translate(32 42) scale(.82) translate(-32 -42)" />
   <circle fill={p(WOOD)} cx="32" cy="42" r="4" />
   {shine('M15 40c1-6 4-10 8-13')}
+</>} />
+
+/* ---------- privileges ---------- */
+
+export const KeyIcon = ({ size = 24 }: { size?: number | string }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="key-icon">
+    <g stroke="#6b4208" strokeWidth="1.4" strokeLinejoin="round">
+      <path fill="#ffcb3d" d="M13.5 10.500l8 8v3h-3.500v-2.500h-2.500v-2.500H13l-2.500-2.500z" />
+      <circle fill="#ffd95a" cx="8" cy="8" r="6.300" />
+      <circle fill="#8a5430" cx="7.200" cy="7.200" r="2.200" />
+    </g>
+    <path d="M3.800 7.500c.4-2 1.900-3.400 3.800-3.700" stroke="#fff6c8" strokeWidth="1.300" fill="none" strokeLinecap="round" />
+  </svg>
+)
+
+export const KeyArt = () => <Art body={(p) => <>
+  <path fill={p(BRASS)} d="M34 28l24 24v7H48v-7h-6v-7h-7l-7-7z" />
+  <circle fill={p(BRASS)} cx="22" cy="22" r="18" />
+  <circle fill={p(WOOD)} cx="21" cy="21" r="8" />
+  <circle fill={p(RED)} cx="21" cy="21" r="3.500" />
+  {shine('M10 22c1-7 5-11 11-12')}
+</>} />
+
+export const MonthlyArt = () => <Art body={(p) => <>
+  <rect fill={p(WOOD)} x="5" y="14" width="54" height="40" rx="7" />
+  <rect fill={p(SAGE)} x="10" y="19" width="44" height="30" rx="4" />
+  <path fill={p(BRASS)} d="M19 40l-3-17 9 8 7-12 7 12 9-8-3 17z" />
+  <path fill={p(BRASS)} d="M19 39h26v7H19z" />
+  <circle fill={p(RED)} cx="32" cy="34" r="3.500" />
+  {shine('M10 22c2-3 5-4 9-4')}
+</>} />
+
+export const BadgeArt = ({ level = 0 }: { level?: number }) => <Art body={(p) => <>
+  <path fill={p(RED)} d="M18 36l-7 24 11-5 7 8 5-24zM46 36l7 24-11-5-7 8-5-24z" />
+  <circle fill={p(level >= 5 ? BRASS : level >= 3 ? SILVER : level >= 1 ? COPPER : WOOD)} cx="32" cy="28" r="23" />
+  <circle fill={p(SAGE)} cx="32" cy="28" r="15" />
+  <path fill={p(BRASS)} d="M32 16l3.600 7.600 8.200 1-6 5.700 1.600 8.200-7.400-4.100-7.400 4.100 1.600-8.200-6-5.700 8.200-1z" />
+  {shine('M13 24c2-7 7-12 14-14')}
+</>} />
+
+export const TrophyArt = () => <Art body={(p) => <>
+  <path fill={p(BRASS)} d="M17 10H6c0 12 5 18 14 19M47 10h11c0 12-5 18-14 19" />
+  <path fill={p(BRASS)} d="M16 7h32v18c0 11-7 18-16 18S16 36 16 25z" />
+  <path fill={p(BRASS)} d="M28 42h8v8h-8z" />
+  <rect fill={p(WOOD)} x="18" y="49" width="28" height="10" rx="3" />
+  <path fill={p(RED)} d="M32 15l3 6 6 1-4.500 4 1 6-5.500-3-5.500 3 1-6-4.500-4 6-1z" />
+  {shine('M21 13v11')}
 </>} />
 
 /* ---------- battle results ---------- */

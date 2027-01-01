@@ -4,10 +4,12 @@
  */
 import { C } from './palette.ts'
 import { ball, block, darken, ellipsePath, gear, gloss, glow, lighten, paint, planks, poly, shadow, type Ctx } from './prims.ts'
-import { musicBox, springPiece } from './characters.ts'
+import { chestnut, musicBox, springPiece, squirrel } from './characters.ts'
+import { cannonFx, drawTrail } from './skins.ts'
 import { dust } from './scenes.ts'
 import { bakeBoss, bakeTroops, put, type Sprite, type Troops } from '../render/art.ts'
-import { UNIT_SKINS, type CannonSkin, type CardId, type ChestTier, type SkinId, type UnitSkin } from '../game/meta.ts'
+import type { CardId, ChestTier } from '../game/meta.ts'
+import { kindOf, lookWith, type CannonSkin, type Look, type SkinId, type SquirrelSkin, type TrailSkin } from '../game/skins.ts'
 import type { BossKind } from '../game/types.ts'
 
 /** 0 broken · 1 repaired oak · 2 painted · 3 gilded. */
@@ -208,20 +210,98 @@ export const chestArt = (tier: ChestTier | null, ready: boolean) => (x: Ctx, w: 
 let baked: Troops | null = null
 const troops = () => (baked ??= bakeTroops(3))
 
-/** The shop's preview of a skin: the cannon that wears it, or a soldier in that hat. */
 const dressed = new Map<string, Troops>()
-export const skinArt = (id: SkinId) => (x: Ctx, w: number, h: number) => {
-  const unit = (UNIT_SKINS as readonly string[]).includes(id)
-  let t = dressed.get(id)
-  if (!t) dressed.set(id, (t = bakeTroops(3, unit ? { unit: id as UnitSkin } : { cannon: id as CannonSkin })))
-  if (unit) {
+/** Sprites in a given set of skins, baked once each. */
+function wearing(look: Look) {
+  const key = `${look.cannon}|${look.unit}|${look.champ}`
+  let t = dressed.get(key)
+  if (!t) {
+    // The stage can try many sets: keep only the latest few.
+    if (dressed.size >= 24) dressed.delete(dressed.keys().next().value!)
+    dressed.set(key, (t = bakeTroops(3, look)))
+  }
+  return t
+}
+
+/** A wardrobe tile: the one thing the skin changes. */
+export const skinArt = (id: SkinId) => (x: Ctx, w: number, h: number, time: number) => {
+  const kind = kindOf(id)
+  if (kind === 'squirrel') {
+    framed(x, w, h, 300, 128)
+    return squirrel(x, 0, 0, 1, time, false, id as SquirrelSkin)
+  }
+  if (kind === 'trail') {
+    framed(x, w, h, 66, -10)
+    drawTrail(x, id as TrailSkin, 0, 2, 1, time, 30)
+    return chestnut(x, 0, -8, 11)
+  }
+  const t = wearing(lookWith({}, id))
+  if (kind === 'unit') {
     framed(x, w, h, 36, 15)
-    put(x, t.soldier, 0, 0)
-    return
+    return put(x, t.soldier, 0, 0)
+  }
+  if (kind === 'champ') {
+    framed(x, w, h, 82, 10)
+    return put(x, t.scarab, 0, 0)
   }
   framed(x, w, h, 82, 8)
   put(x, t.carriage, 0, 0)
   put(x, t.barrel.chestnut, 0, 6)
+  cannonFx(x, id as CannonSkin, 0, 6, time)
+}
+
+/**
+ * The preview stage: the commander beside the cannon, volleys with their trail flying into wooden soldiers,
+ * and the giant. The same sprites as the battle, in whatever set is being looked at.
+ */
+export const stageScene = (look: Look) => (x: Ctx, w: number, h: number, time: number) => {
+  const t = wearing(look)
+  const u = Math.min(w / 340, h / 150)
+  const floor = h * 0.62
+  planks(x, 0, 0, w, floor, '#5d3a22', 26 * u + 6, 5, true)
+  // A moss-green felt mat, as in the chest tray.
+  x.fillStyle = '#3f6247'
+  x.fillRect(0, floor, w, h - floor)
+  x.fillStyle = 'rgba(255,255,255,.07)'
+  for (let i = 0; i < 90; i++) x.fillRect((i * 71) % w, floor + ((i * 37) % Math.max(1, h - floor)), 2, 2)
+  x.fillStyle = '#d9a441'
+  x.fillRect(0, floor - 3 * u, w, 4 * u)
+  glow(x, w * 0.5, h * 0.3, w * 0.5, '255,225,150', 0.4)
+  x.save()
+  x.translate(w / 2, h)
+  x.scale(u, u)
+  squirrel(x, -128, -12, 0.43, time, false, look.squirrel)
+  const cx = -52, cy = -30
+  // Three wooden soldiers, who flinch when a volley arrives.
+  const beat = (time * 1.5) % 1
+  const hit = Math.max(0, 1 - Math.abs(beat - 0.92) * 9)
+  for (const [i, [px, py]] of [[24, -62], [46, -44], [22, -22]].entries()) {
+    shadow(x, px + 3, py + 2, 11, 4)
+    put(x, t.soldier, px + hit * 4, py - hit * (3 - i), 1.35 - hit * 0.1, 1.35 + hit * 0.1)
+  }
+  shadow(x, cx + 5, cy + 22, 40, 10)
+  put(x, t.carriage, cx, cy)
+  x.save()
+  x.translate(cx, cy + 6)
+  x.rotate(1.15)
+  put(x, t.barrel.chestnut, 0, 0)
+  cannonFx(x, look.cannon ?? 'oak_default', 0, 0, time)
+  x.restore()
+  for (const lag of [0, 0.5]) {
+    const k = (beat + lag) % 1
+    const px = cx + 40 + k * 50, py = cy - 8 - Math.sin(k * Math.PI) * 30 - k * 6
+    x.save()
+    x.translate(px, py)
+    x.rotate(1.35 + k * 0.7)
+    drawTrail(x, look.trail ?? 'trail_nut', 0, 2, Math.round(lag * 4) + 1, time, 34)
+    chestnut(x, 0, 0, 7)
+    x.restore()
+    if (k > 0.9) glow(x, px + 4, py, 22, '255,240,170', (k - 0.9) * 8)
+  }
+  shadow(x, 118, -12, 34, 11)
+  put(x, t.scarab, 112, -38 + Math.sin(time * 2.4) * 1.5, 1.05, 1.05)
+  if (look.champ === 'champ_gold') for (let i = 0; i < 4; i++) glow(x, 112 + Math.sin(i * 2.4) * 28, -40 + Math.cos(i * 1.9) * 30, 10 * Math.max(0, Math.sin(time * 4 + i * 1.7)), '255,255,220', 1)
+  x.restore()
 }
 
 /** Fits `height` sprite units into the canvas with the anchor `drop` units below the middle. */

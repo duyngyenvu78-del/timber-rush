@@ -1,5 +1,16 @@
 /** Core rules of the battle simulation, run straight from the TypeScript sources. */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import {
+  BUNDLES, DEFAULT_SKINS, SKINS_OF, SKIN_IDS, SKIN_KINDS, collectorFrame, collectorPoints, kindOf, lookWith,
+} from '../src/game/skins.ts'
+import {
+  CHEST_FLOOR, afkCapOf, badgeLevel, chestTimeMult, freeRerolls, lootMult, lootPayout, maxSpeed, monthlyDaysLeft,
+} from '../src/game/perks.ts'
+import { addPerkPoints, autoQueue, ownsProduct } from '../src/game/meta.ts'
+import {
+  SKIN_PRICE, buyKeys, claimCollector, claimKeys, claimMonthly, claimWeekly, freeTrialLeft, lookOf, offerCost, rerollPrice, takeFreeTrial,
+} from '../src/game/shop.ts'
 import { test } from 'node:test'
 import { LEVELS, sealFor, springFor } from '../src/game/levels.ts'
 import { SWAP_ARC, beat, bridgeX, gateAt, ledgeAt, swapAt, windAt } from '../src/game/mechanics.ts'
@@ -739,7 +750,8 @@ test('old saves get an empty store: nothing bought, pass at zero', () => {
   const m = meta({ gears: 50 })
   assert.equal(m.noAds || m.starterBought || m.passPremium, false)
   assert.equal(m.passPoints, 0)
-  assert.deepEqual([m.ownedSkins, m.equippedCannonSkin, m.equippedUnitSkin], [['oak_default', 'leaf_default'], 'oak_default', 'leaf_default'])
+  assert.deepEqual([m.ownedSkins, m.equippedCannonSkin, m.equippedUnitSkin], [DEFAULT_SKINS, 'oak_default', 'leaf_default'])
+  assert.deepEqual([m.goldenKeys, m.monthlyVipExpiresAt, m.perkPoints, m.equippedSquirrelSkin], [0, 0, 0, 'squirrel_classic'])
   assert.deepEqual(m.passClaimed, { free: [], royal: [] })
 })
 
@@ -795,11 +807,14 @@ test('pass: points from wins and quests open tiers, royal needs the pass, tier 2
   assert.ok(!m.ownedSkins.includes('cannon_gold'))
   assert.equal(buySkin({ ...m, amber: 9999 }, 'cannon_gold'), null, 'the golden cannon cannot be bought')
   const skin = claimPass(m, 20, 'royal', T0)
-  assert.ok(skin.loot.skin && skin.meta.equippedCannonSkin === 'cannon_gold')
+  assert.ok(skin.loot.skin === 'cannon_gold' && skin.meta.equippedCannonSkin === 'cannon_gold')
 
   // With free slots the pass chests wait in the Arena; with none they open on the spot.
   const all = claimAllPass({ ...m, chestSlots: [null, null, null] }, T0)
-  assert.ok(all.loot.skin && all.loot.gears > 0 && all.loot.amber > 0 && all.loot.chests.length === 3)
+  // Tiers 5 and 15 hand over keys, tier 10 the stardust trail; the free track keeps its chest.
+  assert.ok(all.loot.skin && all.loot.gears > 0 && all.loot.amber > 0 && all.loot.chests.length === 1)
+  assert.equal(all.meta.goldenKeys, 2)
+  assert.ok(all.meta.ownedSkins.includes('trail_stardust'))
   assert.equal(claimAllPass(m, T0).loot.chests, undefined)
   assert.equal(claimAllPass(all.meta, T0), null)
   assert.equal(all.meta.passClaimed.royal.length, 20)
@@ -1243,4 +1258,163 @@ test('chapter map: fifty levels make two acts, and a third appears with its data
   assert.deepEqual(two[1].map((c) => c.state), ['done', 'current', 'locked', 'locked', 'locked'])
   const more = [...LEVELS, ...LEVELS.slice(0, 5).map((l, i) => ({ ...l, id: 51 + i, area: 11 }))]
   assert.equal(acts(chapters(more, save)).length, 3)
+})
+
+/* ---------- wardrobe and privileges ---------- */
+
+const rich = (extra = {}) => shopper({ amber: 20_000, ...extra })
+
+test('skins: 25+ pieces in five slots, each bought and worn in its own; looks never reach the battle', () => {
+  assert.ok(SKIN_IDS.length >= 25)
+  assert.deepEqual(SKIN_KINDS.map((k) => SKINS_OF[k].length), [9, 5, 5, 4, 3])
+  let m = rich()
+  const before = loadoutOf(m)
+  for (const id of SKIN_IDS.filter((id) => SKIN_PRICE[id])) {
+    m = buySkin(m, id)
+    assert.ok(m, id)
+    assert.equal(lookOf(m, T0)[kindOf(id)], id, id)
+  }
+  assert.deepEqual(loadoutOf(m), before)
+  assert.equal(equipSkin(m, 'champ_wood').equippedChampSkin, 'champ_wood')
+  for (const id of ['cannon_gold', 'cannon_master']) assert.equal(buySkin(rich(), id), null, `${id} is not for sale`)
+  // Survives a save and load.
+  const back = normalizeMeta(JSON.parse(JSON.stringify(m)), T0)
+  assert.deepEqual([[...back.ownedSkins].sort(), back.equippedTrailSkin, back.equippedSquirrelSkin], [[...m.ownedSkins].sort(), m.equippedTrailSkin, m.equippedSquirrelSkin])
+})
+
+test('combo packs: owned pieces come back as amber, and a complete pack cannot be bought again', () => {
+  const part = buySkin(rich({ amber: 420 }), 'cannon_brass')
+  const got = grantProduct(part, 'skin_bundle_brass', T0)
+  assert.equal(got.loot.amber, SKIN_PRICE.cannon_brass)
+  assert.equal(got.meta.amber, SKIN_PRICE.cannon_brass)
+  assert.deepEqual(BUNDLES.skin_bundle_brass.skins.filter((id) => !got.meta.ownedSkins.includes(id)), [])
+  assert.deepEqual([got.meta.equippedCannonSkin, got.meta.equippedUnitSkin, got.meta.equippedChampSkin], ['cannon_brass', 'hat_bronze', 'champ_brass'])
+  assert.ok(ownsProduct(got.meta, 'skin_bundle_brass'))
+  assert.equal(grantProduct(got.meta, 'skin_bundle_brass', T0), null)
+  assert.equal(grantProduct(rich(), 'skin_bundle_royal', T0).meta.goldenKeys, 2)
+  assert.equal(grantProduct(rich(), 'skin_bundle_wind', T0).meta.equippedSquirrelSkin, 'squirrel_mage')
+  const restored = restorePurchases(meta(), ['skin_bundle_wind']).meta
+  assert.ok(restored.ownedSkins.includes('cannon_glass') && restored.perkPoints === 89)
+})
+
+test('collector points follow rarity and each milestone pays once, in order', () => {
+  assert.equal(collectorPoints(DEFAULT_SKINS), 5)
+  let m = rich({ ownedSkins: ['cannon_red', 'cannon_gold'] }) // 5 + 2 + 7 = 14
+  const first = claimCollector(m)
+  assert.equal(first.loot.amber, 30)
+  const second = claimCollector(first.meta)
+  assert.equal(second.meta.goldenKeys, 1)
+  assert.equal(claimCollector(second.meta), null)
+  assert.equal(collectorFrame(second.meta.collectorClaimed), 'none')
+  assert.equal(collectorFrame([5, 10, 18, 28]), 'silver')
+})
+
+test('a free skin trial: once a day for No Ads or the monthly card, never saved as worn', () => {
+  assert.equal(freeTrialLeft(meta(), T0), false)
+  const m = meta({ noAds: true })
+  const used = takeFreeTrial(m, T0)
+  assert.equal(takeFreeTrial(used, T0), null)
+  assert.ok(freeTrialLeft(used, T0 + DAY))
+  assert.equal(used.equippedCannonSkin, 'oak_default')
+  assert.deepEqual(lookWith(lookOf(used, T0), 'cannon_dragon').cannon, 'cannon_dragon')
+  assert.equal(lookOf(used, T0).cannon, 'oak_default', 'the look of the next battle is untouched')
+})
+
+test('monthly card: gifts now and daily, 24h idle, queued chests, ×3, and the lent emperor goes back', () => {
+  const m = grantProduct(shopper({ amber: 0 }), 'monthly_vip', T0).meta
+  assert.deepEqual([m.amber, m.goldenKeys, m.perkPoints], [300, 2, 79])
+  assert.equal(monthlyDaysLeft(m, T0), 30)
+  assert.equal(monthlyDaysLeft(grantProduct(m, 'monthly_vip', T0).meta, T0), 60)
+  const day = claimMonthly(m, T0)
+  assert.deepEqual([day.meta.amber, day.meta.gears - m.gears], [360, 250])
+  assert.equal(claimMonthly(day.meta, T0), null)
+  assert.ok(claimMonthly(day.meta, T0 + DAY))
+
+  assert.equal(afkCapOf(m, T0), 24 * 3_600_000)
+  assert.equal(afkRate(m, T0), Math.round(afkRate(meta(), T0) * 1.2))
+  assert.equal(afkPending({ ...m, afkLastClaimAt: T0 - 40 * 3_600_000 }, T0), 24 * afkRate(m, T0))
+  assert.equal(maxSpeed(m, T0), 3)
+  assert.equal(maxSpeed(meta({ noAds: true }), T0), 2)
+  assert.equal(maxSpeed(meta(), T0), 1)
+
+  // One chest counts at a time; each starts where the last one ended.
+  const tray = { ...m, chestSlots: [{ tier: 'wood', readyAt: null }, { tier: 'wood', readyAt: null }, null] }
+  const queued = autoQueue(tray, T0)
+  assert.deepEqual(queued.chestSlots.map((c) => c?.readyAt ?? null), [T0 + CHEST_TIME.wood, null, null])
+  assert.equal(autoQueue(queued, T0 + 60_000), null)
+  const later = autoQueue(queued, T0 + CHEST_TIME.wood + 5 * 60_000)
+  assert.equal(later.chestSlots[1].readyAt, T0 + 2 * CHEST_TIME.wood)
+  assert.equal(autoQueue(meta({ chestSlots: [{ tier: 'wood' }] }), T0), null, 'no card, no queue')
+
+  const worn = equipSkin(m, 'squirrel_emperor', T0)
+  assert.equal(lookOf(worn, T0).squirrel, 'squirrel_emperor')
+  const after = T0 + 31 * DAY
+  assert.equal(lookOf(worn, after).squirrel, 'squirrel_classic')
+  assert.equal(normalizeMeta(worn, after).equippedSquirrelSkin, 'squirrel_classic')
+  assert.deepEqual([afkCapOf(worn, after), maxSpeed(worn, after), claimMonthly(worn, after)], [12 * 3_600_000, 1, null])
+})
+
+test('Carpenter Badge: six levels, capped chest discount, daily keys and the master cannon', () => {
+  const at = (perkPoints, extra = {}) => meta({ perkPoints, ...extra })
+  assert.deepEqual([0, 50, 150, 350, 700, 1200, 2200].map((p) => badgeLevel(at(p))), [0, 1, 2, 3, 4, 5, 6])
+  assert.equal(afkCapOf(at(150), T0), 14 * 3_600_000)
+  assert.equal(afkRate(at(700), T0), Math.round(afkRate(meta(), T0) * 1.2))
+  assert.equal(maxSpeed(at(700), T0), 3)
+  assert.deepEqual([0, 50, 1200].map((p) => lootPayout(120, 100, lootMult(at(p)))), [120, 122, 125])
+  for (const p of [0, 350, 2200]) {
+    for (const noAds of [false, true]) assert.ok(chestTimeMult(at(p, { noAds })) >= CHEST_FLOOR, `${p}`)
+  }
+  assert.equal(chestTimeMult(at(350, { noAds: true })), 0.75)
+  const chest = startUnlock(at(350, { chestSlots: [{ tier: 'royal' }] }), 0, T0)
+  assert.equal(chest.chestSlots[0].readyAt, T0 + CHEST_TIME.royal * 0.9)
+  assert.equal(claimKeys(at(700), T0), null)
+  assert.equal(claimKeys(at(1200), T0).meta.goldenKeys, 1)
+  const six = claimKeys(at(2200), T0)
+  assert.equal(six.meta.goldenKeys, 2)
+  assert.equal(claimKeys(six.meta, T0), null)
+  assert.ok(at(2200).ownedSkins.includes('cannon_master'))
+  assert.ok(addPerkPoints(at(2199), 1).ownedSkins.includes('cannon_master'))
+  assert.ok(!at(2199).ownedSkins.includes('cannon_master'))
+  const week = claimWeekly(at(350), T0)
+  assert.ok(week.loot.chests || week.loot.gears)
+  assert.equal(claimWeekly(week.meta, T0), null)
+  assert.ok(claimWeekly(week.meta, T0 + 7 * DAY))
+  // Free players climb too, slowly.
+  assert.equal(claimLogin(meta(), T0).meta.perkPoints, 3)
+  assert.equal(claimQuest(winBattle(meta(), 1, 0, T0).meta, 'win1', T0).perkPoints, 1)
+})
+
+test('golden keys open any chest at once, without amber; the key pack and the second starter pack', () => {
+  const m = meta({ goldenKeys: 1, amber: 0, chestSlots: [{ tier: 'royal' }, { tier: 'wood' }] })
+  const got = openChest(m, 0, T0, 'key')
+  assert.deepEqual([got.meta.goldenKeys, got.meta.chestSlots[0]], [0, null])
+  assert.equal(openChest(got.meta, 1, T0, 'key'), null)
+  const ready = meta({ goldenKeys: 2, chestSlots: [{ tier: 'wood', readyAt: 0 }] })
+  assert.equal(openChest(ready, 0, T0, 'key').meta.goldenKeys, 2, 'a finished chest costs no key')
+  assert.equal(buyKeys(meta({ amber: 179 })), null)
+  assert.deepEqual([buyKeys(meta({ amber: 180 })).meta.goldenKeys, buyKeys(meta({ amber: 180 })).meta.amber], [3, 0])
+  assert.equal(grantProduct(shopper(), 'golden_key_pack', T0).meta.goldenKeys, 3)
+  assert.equal(grantProduct(shopper(), 'starter_bundle_2', T0), null, 'only after the first pack')
+  const first = grantProduct(shopper(), 'first_purchase', T0).meta
+  const second = grantProduct(first, 'starter_bundle_2', T0)
+  assert.equal(second.meta.goldenKeys, 2)
+  assert.equal(grantProduct(second.meta, 'starter_bundle_2', T0), null)
+})
+
+test('market: extra free rerolls and discounts from the Badge, No Ads and the pass', () => {
+  const plain = shopper()
+  assert.deepEqual([freeRerolls(plain), rerollPrice(plain)], [1, 20])
+  const perked = shopper({ noAds: true, passPremium: true, perkPoints: 2200, amber: 100 })
+  assert.deepEqual([freeRerolls(perked), rerollPrice(perked)], [3, 16])
+  let m = rollShopDay(perked, T0)
+  for (let i = 0; i < 3; i++) m = rerollMarket(m, T0)
+  assert.equal(m.amber, 100)
+  assert.equal(rerollMarket(m, T0).amber, 84)
+  assert.equal(offerCost(perked, { cost: { gears: 200 } }).gears, 180)
+  assert.equal(winBattle(meta({ passPremium: true }), 1, 0, T0).meta.passPoints, 12)
+})
+
+test('test links for the perks never write the save', () => {
+  const source = readFileSync(new URL('../src/storage.ts', import.meta.url), 'utf8')
+  assert.match(source, /sandbox = .*vipDemo\|skinDemo/)
 })

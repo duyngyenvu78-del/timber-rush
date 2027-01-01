@@ -46,7 +46,7 @@ plugStore({ ads: adMobProvider, billing: playBillingProvider })
 ```
 
 - `AdProvider.showRewarded(placement)` → `true` **chỉ khi** SDK báo người chơi đã nhận thưởng.
-- `BillingProvider.purchase(sku)` → `true` **chỉ khi** store xác nhận; phải `acknowledge` (gói vĩnh viễn) hoặc `consume` (`amber_*`, `zone_*`), nếu không Google tự hoàn tiền sau 3 ngày. Nên kiểm chứng hóa đơn ở máy chủ.
+- `BillingProvider.purchase(sku)` → `true` **chỉ khi** store xác nhận; phải `acknowledge` (gói vĩnh viễn) hoặc `consume` (`amber_*`, `zone_*`, `monthly_vip`, `golden_key_pack`), nếu không Google tự hoàn tiền sau 3 ngày. Nên kiểm chứng hóa đơn ở máy chủ.
 - `BillingProvider.restore()` → danh sách SKU vĩnh viễn tài khoản đang sở hữu.
 - Khi có SDK thật, lấy giá bản địa hóa từ store thay cho giá gợi ý trong `priceLabel`.
 
@@ -56,8 +56,14 @@ plugStore({ ads: adMobProvider, billing: playBillingProvider })
 | SKU | Loại | Giá gợi ý | Nội dung |
 |---|---|---|---|
 | `first_purchase` | một lần (non-consumable) | 25.000đ / $0.99 | Pháo Lửa Nung + 300 Hổ Phách + 1 Rương Hoàng Gia |
-| `no_ads_vip` | một lần | 119.000đ / $4.99 | Nhận thưởng không cần xem QC + nút ×2 tốc độ |
-| `timber_pass` | một lần (một mùa duy nhất) | 199.000đ / $9.99 | 20 mốc Hoàng Gia, mốc 20: Pháo Vàng |
+| `no_ads_vip` | một lần | 119.000đ / $4.99 | Thưởng QC tức thì, ×2 tốc, +40 Hổ Phách/ngày, rương nhanh hơn 15%, làm mới Chợ rẻ hơn 20%, khung vàng TopBar |
+| `timber_pass` | một lần (một mùa duy nhất) | 199.000đ / $9.99 | 20 mốc Hoàng Gia (mốc 5, 15: Chìa Khóa Vàng; 10: vệt Bụi Sao; 20: Pháo Vàng), +15% điểm Vé, +1 làm mới Chợ |
+| `monthly_vip` | tiêu hao (mua lại bằng tay, **không** phải subscription) | 79.000đ / $3.49 | 30 ngày: +300 Hổ Phách + 2 Chìa ngay; +60 Hổ Phách + 250 Bánh Răng/ngày; treo máy 24h (+20%); tự mở rương kế; ×3 tốc; mượn Sóc Hoàng Đế |
+| `golden_key_pack` | tiêu hao | 39.000đ / $1.49 | 3 Chìa Khóa Vàng (hoặc đổi 180 Hổ Phách trong game) |
+| `starter_bundle_2` | một lần (chỉ hiện sau `first_purchase`) | 49.000đ / $1.99 | 450 Hổ Phách + 2 Chìa + 1 Rương Hoàng Gia |
+| `skin_bundle_brass` | một lần | 69.000đ / $2.99 | Pháo Đồng Cổ + Nón Đồng Cổ + Khổng Lồ Giáp Đồng |
+| `skin_bundle_wind` | một lần | 89.000đ / $3.99 | Pháo Thủy Tinh + Cánh Hoa Gió + Sóc Pháp Sư Lá Thu |
+| `skin_bundle_royal` | một lần | 149.000đ / $6.49 | Bụi Sao + Sóc Hoàng Đế + Khổng Lồ Hoàng Kim + 2 Chìa |
 | `amber_80` | tiêu hao (consumable) | 25.000đ / $0.99 | 80 Hổ Phách (lần đầu ×2, tính riêng từng mức) |
 | `amber_200` | tiêu hao | 49.000đ / $1.99 | 200 Hổ Phách (lần đầu ×2) |
 | `amber_550` | tiêu hao | 119.000đ / $4.99 | 550 Hổ Phách (lần đầu ×2) |
@@ -68,6 +74,12 @@ plugStore({ ads: adMobProvider, billing: playBillingProvider })
 | `zone_4` | tiêu hao | 129.000đ / $4.99 | 1 Rương Hoàng Gia + 600 Hổ Phách + 2.500 Bánh Răng |
 | `zone_5` | tiêu hao | 199.000đ / $7.99 | 1 Rương Hoàng Gia + 900 Hổ Phách + 4.000 Bánh Răng |
 
+Giá gói skin cố định theo SKU. Người đã có một phần của gói được hoàn Hổ Phách đúng bằng giá món đó; đã có đủ thì nút mua ẩn đi.
+
+- `monthly_vip`, `golden_key_pack` phải `consume` sau khi giao hàng. Hạn thẻ tháng lưu ở máy (`monthlyVipExpiresAt`), `restore()` không trả lại; nếu cần giữ khi cài lại thì phải lưu ở máy chủ.
+- `starter_bundle_2` và `skin_bundle_*` khôi phục được qua `restore()`.
+- Bản web: phiếu xác nhận mua ghi rõ *"Bản thử nghiệm nội bộ — chưa trừ tiền thật"*.
+
 Gói Vượt Khu hiện 24 giờ kể từ lúc thắng boss khu. Rương mua bằng Hổ Phách là vật phẩm ngẫu nhiên mua được bằng tiền: Google Play và App Store bắt buộc công bố tỷ lệ (đã có ở `Cửa Hàng → Tỷ lệ rương` và trên từng phiếu xác nhận), và một số nước (Bỉ, Hà Lan) hạn chế loại này.
 
 ### Ad Placement (AdMob → Rewarded)
@@ -77,6 +89,7 @@ Trong `PLACEMENTS` đang là **ID thử nghiệm công khai của Google** (Andr
 |---|---|---|---|
 | `loot_x3_gears` | màn Thắng | Bánh Răng ×3 | 1 lần/trận |
 | `chest_speedup_2h` | rương đang đếm | trừ 2 giờ | theo rương |
+| `trial_skin` | Skin → sân khấu xem trước | mặc thử skin 1 trận | mỗi lần xem 1 trận; chủ No Ads / Thẻ Tháng có 1 lượt miễn phí/ngày |
 | `trial_champion` | Đấu Trường | Chuồn Chuồn / Rùa cấp ≥10, 1 trận | mỗi lần xem 1 trận |
 | `revive_knockback` | thua sát nút (địch còn ≤40%) | đẩy lùi toàn bộ địch | 1 lần/trận |
 | `afk_quick_2h` | Xưởng Gỗ | 2 giờ Bánh Răng treo máy | 2 lần/ngày |

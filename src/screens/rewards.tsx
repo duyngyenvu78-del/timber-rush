@@ -1,10 +1,10 @@
 /** Popups of the retention loop: what you got, the 7-day gift and the daily quests. */
 import { useApp } from '../app-context.ts'
 import { Modal } from '../ui/Modal.tsx'
-import { AmberIcon, GearIcon } from '../ui/Icons.tsx'
+import { AmberIcon, GearIcon, KeyIcon } from '../ui/Icons.tsx'
 import { SceneCanvas } from '../ui/SceneCanvas.tsx'
 import { useNow } from '../ui/useNow.ts'
-import { cardArt, chestArt } from '../art/workshop.ts'
+import { cardArt, chestArt, skinArt } from '../art/workshop.ts'
 import {
   LOGIN_GIFTS, QUESTS, QUEST_IDS, canClaimLogin, claimLogin, claimQuest, questState, type Gift, type Loot,
 } from '../game/meta.ts'
@@ -22,7 +22,8 @@ export function LootModal({ loot, title, onClose }: { loot: Loot; title?: string
           <li key={id}><span className="pic"><SceneCanvas draw={cardArt(id)} /></span><span>{t(`card_${id}`)}</span><b>+{n}</b></li>
         ))}
         {loot.unlocked && <li><span className="pic"><SceneCanvas draw={cardArt(loot.unlocked)} /></span><span>{t('gotCard', t(`card_${loot.unlocked}`))}</span></li>}
-        {loot.skin && <li><span className="pic"><SceneCanvas draw={cardArt('chestnut')} /></span><span>{t('skinGold')}</span></li>}
+        {!!loot.keys && <li className="keys"><KeyIcon size="1.6em" /><span>{t('goldenKey')}</span><b>+{loot.keys}</b></li>}
+        {loot.skin && <li><span className="pic"><SceneCanvas draw={skinArt(loot.skin)} /></span><span>{t(`skin_${loot.skin}`)}</span></li>}
         {loot.chests?.map((tier, i) => (
           <li key={i}><span className="pic"><SceneCanvas draw={chestArt(tier, false)} /></span><span>{t(`chest_${tier}`)}</span><b>+1</b></li>
         ))}

@@ -1,5 +1,6 @@
 import { C } from './palette.ts'
 import { TAU, ball, block, darken, glow, lighten, paint, planks, poly, rng, rrect, shadow, type Ctx } from './prims.ts'
+import type { Look as Look_ } from '../game/skins.ts'
 import { beetleKing, cannon, chestnut, musicBox, springPiece, squirrel, flame } from './characters.ts'
 
 export interface Look { px: number; py: number }
@@ -158,17 +159,20 @@ function springLocks(x: Ctx, cx: number, top: number, u: number, t: number, coun
   }
 }
 
+/** The skins the lobby shows on its two heroes. */
+type WornLook = Pick<Look_, 'squirrel' | 'cannon'>
+
 /** Lobby centrepiece: a warm autumn workshop. `fresh` pieces flash as they are fitted. */
-export const workshopScene = (springs: number, fresh: number) => {
+export const workshopScene = (springs: number, fresh: number, look: WornLook = {}) => {
   let start = 0
   return (x: Ctx, w: number, h: number, t: number) => {
     start ||= t
     // With reduced motion the scene is painted once: show the fitted pieces mid-flash.
-    drawWorkshop(x, w, h, t, springs, fresh, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : t - start)
+    drawWorkshop(x, w, h, t, springs, fresh, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : t - start, look)
   }
 }
 
-function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, fresh: number, since: number) {
+function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, fresh: number, since: number, worn: WornLook) {
   const u = Math.min(w / 390, h / 400)
   const floor = h * 0.66
   planks(x, 0, 0, w, floor, '#e0b47c', 34 * u + 6, 3, true)
@@ -197,8 +201,8 @@ function drawWorkshop(x: Ctx, w: number, h: number, t: number, springs: number, 
   x.scale(1, 0.2)
   ball(x, 0, 0, 165 * u, 165 * u, C.sage, 4)
   x.restore()
-  squirrel(x, w * 0.34, h * 0.925, 0.54 * u, t, false)
-  cannon(x, w * 0.56, h * 0.94, 0.65 * u, t)
+  squirrel(x, w * 0.34, h * 0.925, 0.54 * u, t, false, worn.squirrel)
+  cannon(x, w * 0.56, h * 0.94, 0.65 * u, t, -0.62, worn.cannon)
   springLocks(x, w * 0.81, floor - 22 * u, u, t, springs, fresh, since)
   for (const [px, py, r] of [[0.86, 0.93, 12], [0.92, 0.955, 10], [0.88, 0.97, 11], [0.09, 0.95, 11]]) {
     shadow(x, w * px, h * py + r * u, r * u * 1.5, r * u * 0.5)

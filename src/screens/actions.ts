@@ -1,9 +1,10 @@
 import type { ChestTier, Loot } from '../game/meta.ts'
 import type { ChampKind } from '../game/types.ts'
+import type { SkinId } from '../game/skins.ts'
 import type { Save } from '../storage.ts'
 
-/** trial_champion: a giant lent for one battle. */
-export interface Trial { champ: ChampKind; lv: number }
+/** Something lent for one battle and never saved: a giant (trial_champion) or a skin (trial_skin). */
+export interface Trial { champ?: ChampKind; lv?: number; skin?: SkinId }
 
 /** How lobby tabs change the save: the lobby reads it fresh, applies the rule, writes and re-renders. */
 export interface Actions {

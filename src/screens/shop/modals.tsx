@@ -3,7 +3,10 @@ import { useState, type ReactNode } from 'react'
 import { useApp } from '../../app-context.ts'
 import { Modal } from '../../ui/Modal.tsx'
 import { SceneCanvas } from '../../ui/SceneCanvas.tsx'
-import { AmberIcon, GearIcon, LockIcon } from '../../ui/Icons.tsx'
+import { AmberIcon, GearIcon, KeyIcon, LockIcon } from '../../ui/Icons.tsx'
+import { skinArt } from '../../art/workshop.ts'
+import { BUNDLES, bundleRefund, isBundle } from '../../game/skins.ts'
+import { MONTHLY } from '../../game/perks.ts'
 import { isSandbox, purchase, watchAd } from '../../monetization/hooks.ts'
 import {
   PASS_STEP, PASS_TIERS, STARTER_AMBER, claimAllPass, claimPass, passReward, passState, passTier, shardTarget,
@@ -11,7 +14,7 @@ import {
 } from '../../game/meta.ts'
 import {
   COMMON_CARDS, PITY, RARE_CARDS, SHOP_CHESTS, VIP_AMBER, ZONE_OFFERS, buyShopChest, chestPrice, gemAmount, grantProduct,
-  pityLeft, GEM_TIERS,
+  pityLeft, GEM_TIERS, KEY_PACK, STARTER2,
 } from '../../game/shop.ts'
 import { click } from '../../audio.ts'
 import { CARD_ART, CHEST_ART } from './art.ts'
@@ -91,10 +94,22 @@ export function ConfirmModal({ ask, save, take, onClose }: Pick<Actions, 'save' 
           {zone && <>{line(pic(CHEST_ART.royal), t('chest_royal'))}{line(amber, `+${zone.amber} ${t('amber')}`)}{line(gears, `+${zone.gears} ${t('gears')}`)}</>}
           {ask.sku === 'first_purchase' && <>{line(pic(CARD_ART.ember), t('card_ember'))}{line(amber, `+${STARTER_AMBER} ${t('amber')}`)}{line(pic(CHEST_ART.royal), t('chest_royal'))}</>}
           {ask.sku === 'no_ads_vip' && <>{line(<b>×2</b>, t('p_no_ads_vipd'))}{line(amber, t('vipDaily', VIP_AMBER))}</>}
-          {ask.sku === 'timber_pass' && <>{line(pic(CHEST_ART.royal), t('p_timber_passd'))}{line(pic(CARD_ART.chestnut), t('skinGold'))}</>}
+          {ask.sku === 'timber_pass' && <>{line(pic(CHEST_ART.royal), t('p_timber_passd'))}{line(<KeyIcon size="1.3em" />, t('passKeys'))}{line(pic(skinArt('trail_stardust')), t('passTrail'))}{line(pic(skinArt('cannon_gold')), t('passGold'))}{line(<b>+15%</b>, t('passBonus'))}</>}
+          {ask.sku === 'monthly_vip' && <>
+            {line(amber, `${t('monthNow')}: +${MONTHLY.amber} ${t('amber')}`)}{line(<KeyIcon size="1.3em" />, `+${MONTHLY.keys} ${t('goldenKey')}`)}
+            {line(gears, `${t('monthDaily')}: +${MONTHLY.dailyGears} ${t('gears')} +${MONTHLY.dailyAmber} ${t('amber')}`)}
+            {line(<b>×3</b>, `${t('perkAfk')} · ${t('perkQueue')} · ${t('perkEmperor')}`)}
+          </>}
+          {ask.sku === 'golden_key_pack' && line(<KeyIcon size="1.3em" />, `+${KEY_PACK.keys} ${t('goldenKey')}`)}
+          {ask.sku === 'starter_bundle_2' && <>{line(amber, `+${STARTER2.amber} ${t('amber')}`)}{line(<KeyIcon size="1.3em" />, `+${STARTER2.keys} ${t('goldenKey')}`)}{line(pic(CHEST_ART.royal), t('chest_royal'))}</>}
+          {isBundle(ask.sku) && <>
+            {BUNDLES[ask.sku].skins.map((id) => <li key={id}>{pic(skinArt(id))}<span>{t(`skin_${id}`)}{save.ownedSkins.includes(id) ? ' ✓' : ''}</span></li>)}
+            {BUNDLES[ask.sku].keys > 0 && line(<KeyIcon size="1.3em" />, `+${BUNDLES[ask.sku].keys} ${t('goldenKey')}`)}
+            {bundleRefund(save.ownedSkins, ask.sku) > 0 && line(amber, t('bundleBack', bundleRefund(save.ownedSkins, ask.sku)))}
+          </>}
         </ul>
         {/* The chest in a pack is an ordinary Arena chest. */}
-        {(zone || ask.sku === 'first_purchase') && <p className="fine">{t('chestSlotNote')}</p>}
+        {(zone || ask.sku === 'first_purchase' || ask.sku === 'starter_bundle_2') && <p className="fine">{t('chestSlotNote')}</p>}
         {isSandbox() && <p className="warn sandbox-note">{t('sandboxNote')}</p>}
         <button className="cta confirm-ok" disabled={busy} onClick={() => void confirm()}>{price(ask.sku)}</button>
         <button className="link confirm-no" onClick={() => { click(); onClose() }}>{t('cancel')}</button>
@@ -119,13 +134,16 @@ export function ConfirmModal({ ask, save, take, onClose }: Pick<Actions, 'save' 
 
 /* ---------- the Music Box pass ---------- */
 
+const PASS_SKINS = { cannon_gold: skinArt('cannon_gold'), trail_stardust: skinArt('trail_stardust') }
+
 function RewardChip({ reward, save }: { reward: Reward; save: Actions['save'] }) {
   const { t } = useApp()
   if ('gears' in reward) return <><GearIcon size="1.3em" />{reward.gears}</>
   if ('amber' in reward) return <><AmberIcon size="1.3em" />{reward.amber}</>
+  if ('keys' in reward) return <><KeyIcon size="1.5em" />{reward.keys}</>
   const card = 'shards' in reward ? shardTarget(save, reward.shards) : 'chestnut'
-  const art = 'chest' in reward ? CHEST_ART[reward.chest] : CARD_ART[card]
-  const label = 'skin' in reward ? t('skinGold') : 'chest' in reward ? t(`chest_${reward.chest}`) : t(`card_${card}`)
+  const art = 'skin' in reward ? PASS_SKINS[reward.skin as keyof typeof PASS_SKINS] : 'chest' in reward ? CHEST_ART[reward.chest] : CARD_ART[card]
+  const label = 'skin' in reward ? t(`skin_${reward.skin}`) : 'chest' in reward ? t(`chest_${reward.chest}`) : t(`card_${card}`)
   return <><span className="pic"><SceneCanvas draw={art} label={label} /></span>{'shards' in reward && `+${reward.n}`}</>
 }
 

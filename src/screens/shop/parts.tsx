@@ -3,7 +3,7 @@ import { useApp } from '../../app-context.ts'
 import { priceLabel } from '../../monetization/hooks.ts'
 import { country } from '../../platform/geo.ts'
 import { GEM_TIERS } from '../../game/shop.ts'
-import { ownsProduct, type ChestTier, type Meta, type ProductId } from '../../game/meta.ts'
+import { ownsProduct, type ChestTier, type GemSku, type Meta, type ProductId, type ZoneSku } from '../../game/meta.ts'
 import { click } from '../../audio.ts'
 
 /** What the player is about to agree to; the confirm sheet spells it out. */
@@ -22,7 +22,7 @@ export function useProductName() {
     const gem = GEM_TIERS.find((g) => g.sku === id)
     if (gem) return t('p_amber', gem.amber)
     if (id.startsWith('zone_')) return t('zonePack', story.areas[Number(id.slice(5)) - 1])
-    return t(`p_${id as 'first_purchase' | 'no_ads_vip' | 'timber_pass'}`)
+    return t(`p_${id as Exclude<ProductId, GemSku | ZoneSku>}`)
   }
 }
 
